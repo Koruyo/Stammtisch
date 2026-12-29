@@ -28,7 +28,7 @@ local function release(t) c.down = false t:Fire("OnMouseUp", "LeftButton") end
 local function shake(n) for i = 1, n do c.mx, c.my = math.sin(i) * 60, math.cos(i * 1.3) * 30 w:Run(0.05) end end
 local function gap(a, b, px) return math.sqrt(((a.x - b.x) / px) ^ 2 + ((a.y - b.y) / px / SY) ^ 2) end
 
-return {
+local TESTS = {
 	["halten, wackeln, loslassen: ein Wurf, alle liegen im Feld"] = function(T)
 		for seed = 1, 20 do
 			math.randomseed(seed)
@@ -117,19 +117,6 @@ return {
 		press(t, 0, 0) w:Run(0.3) release(t) w:Run(0.1)
 		for _, d in ipairs(t.dice) do T.eq(d.mode, "hover") end
 	end,
-	["Platz des anderen bleibt frei"] = function(T)
-		local TWO = { { -66, -52 }, { 66, -52 } }
-		for seed = 1, 100 do
-			math.randomseed(seed)
-			local t = tisch(2, 62, TWO)
-			t:Toss(1, 3, "60.0")
-			w:Run(seed % 20 / 10)
-			t:Throw(2, 5)
-			w:Run(c.ns.TOSS_MAX)
-			T.eq(t.dice[1].mode, "rest") T.eq(t.dice[2].mode, "rest") T.eq(t.dice[2].x, 66)
-			T.ok(gap(t.dice[1], t.dice[2], 62) >= 1.15, "Abstand " .. gap(t.dice[1], t.dice[2], 62))
-		end
-	end,
 	["vordere Würfel liegen oben"] = function(T)
 		local t = tisch(5, 38, FIVE)
 		local lv = {}
@@ -162,3 +149,20 @@ return {
 		T.ok(log.aim) T.eq(t.dice[2].mode, "rest") T.eq(t.dice[1].mode, "hover") T.eq(t:Aim(), nil)
 	end,
 }
+-- 100 Würfe, auf fünf Tests verteilt, damit sie gleichzeitig laufen können
+for k = 1, 5 do
+	TESTS["Platz des anderen bleibt frei (" .. k .. " von 5)"] = function(T)
+		local TWO = { { -66, -52 }, { 66, -52 } }
+		for seed = k * 20 - 19, k * 20 do
+			math.randomseed(seed)
+			local t = tisch(2, 62, TWO)
+			t:Toss(1, 3, "60.0")
+			w:Run(seed % 20 / 10)
+			t:Throw(2, 5)
+			w:Run(c.ns.TOSS_MAX)
+			T.eq(t.dice[1].mode, "rest") T.eq(t.dice[2].mode, "rest") T.eq(t.dice[2].x, 66)
+			T.ok(gap(t.dice[1], t.dice[2], 62) >= 1.15, "Abstand " .. gap(t.dice[1], t.dice[2], 62))
+		end
+	end
+end
+return TESTS

@@ -45,7 +45,7 @@ function UI.BuildCase(phone, screen)
 		local q = plain and 13 or 10
 		slim:SetPoint("TOPLEFT", screen, "TOPLEFT", -q, q) slim:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", q, -q)
 		local art = ns.Style().art
-		if art then on = ns.db.opts.dragonFrame end
+		if art then on = ns.db.opts.dragonFrame or ns.Style().flat end -- „Dunkel" hat immer seinen schmalen Rand
 		case:ClearAllPoints()
 		if art then case:SetSize(art[1], art[2]) case:SetPoint("TOPLEFT", screen, "TOPLEFT", -art[3], art[4])
 		else case:SetSize(385.6, 794.3) case:SetPoint("TOP", screen, "TOP", 0, 83.2) end
@@ -122,7 +122,7 @@ function UI.BuildCase(phone, screen)
 	end)
 	function UI.Breathe(delay)
 		local st = ns.Style()
-		if st.plain and not st.mouth or not (ns.db.opts.fx and ns.db.opts.dragonFrame) then return end
+		if st.flat or st.plain and not st.mouth or not (ns.db.opts.fx and ns.db.opts.dragonFrame) then return end
 		aim = st.mouth and st.mouth[3] or 196
 		jet:ClearAllPoints()
 		jet:SetPoint("CENTER", case, "TOPLEFT", st.mouth and st.mouth[1] or MX, st.mouth and -st.mouth[2] or MY)
@@ -154,7 +154,7 @@ function UI.BuildCase(phone, screen)
 	UI.OnStyle(function(s)
 		jet:Hide()
 		glow:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.5)
-		glow:SetShown(not s.plain or s.eye ~= nil)
+		glow:SetShown(not s.flat and (not s.plain or s.eye ~= nil))
 		glow:SetPoint("CENTER", case, "TOPLEFT", s.eye and s.eye[1] or 134.5, s.eye and -s.eye[2] or -59)
 	end)
 	local cur, time = nil, 0

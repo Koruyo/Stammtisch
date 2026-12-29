@@ -26,19 +26,7 @@ local function griff(over)
 	return g, log
 end
 
-return {
-	["Würfel bleiben im Feld, überlappen nicht, werden fertig"] = function(T)
-		for seed = 1, 300 do
-			math.randomseed(seed)
-			local P = phys().New({ w = 7, h = 7, top = 2.2 })
-			local l = dice(5)
-			P:Hold(l, 0, 0, 1 / 60)
-			local a, v = math.random() * 6.283, math.random() * 30
-			P:Toss(l, math.cos(a) * v, math.sin(a) * v)
-			run(P, ns.TOSS_MAX, 1 / 60)
-			checkLanded(T, l, "Wurf " .. seed)
-		end
-	end,
+local TESTS = {
 	["kleiner Tisch mit zwei Würfeln"] = function(T)
 		for seed = 1, 200 do
 			math.randomseed(seed)
@@ -205,3 +193,19 @@ return {
 		T.eq(#log, 0)
 	end,
 }
+-- 300 Würfe, auf sechs Tests verteilt, damit sie gleichzeitig laufen können
+for k = 1, 6 do
+	TESTS["Würfel bleiben im Feld, überlappen nicht, werden fertig (" .. k .. " von 6)"] = function(T)
+		for seed = k * 50 - 49, k * 50 do
+			math.randomseed(seed)
+			local P = phys().New({ w = 7, h = 7, top = 2.2 })
+			local l = dice(5)
+			P:Hold(l, 0, 0, 1 / 60)
+			local a, v = math.random() * 6.283, math.random() * 30
+			P:Toss(l, math.cos(a) * v, math.sin(a) * v)
+			run(P, ns.TOSS_MAX, 1 / 60)
+			checkLanded(T, l, "Wurf " .. seed)
+		end
+	end
+end
+return TESTS

@@ -125,7 +125,7 @@ later.round = function(m, n)
 	r.round = n
 	ns.Fire("ROLLROUND", m)
 	if r[2] >= n then thrown(m, 2, r.aim) end
-	C_Timer.After(ns.AUTO_ROLL + 3, function() if m.roll == r and r.round == n and r[2] < n then r[2] = n thrown(m, 2) end end)
+	C_Timer.After(ns.AUTO_ROLL + 3, function() if m.roll == r and m.state == "play" and r.round == n and r[2] < n then r[2] = n thrown(m, 2) end end)
 	C_Timer.After(ns.AUTO_ROLL, function() if m.roll == r and r.round == n then ns.Throw(m, ns.HandAim and ns.HandAim(m)) end end)
 end
 function ns.RollOff(m)

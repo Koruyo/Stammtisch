@@ -55,6 +55,7 @@ local function create()
 	body:SetPoint("CENTER")
 	body:SetFrameLevel(lv + 1)
 	UI.Slice(body, 13, C.white, 1, "BACKGROUND", -2, 0, 0, 0, 0, "panel2"):Window()
+	UI.Back(body, -3, true, { 0, 0, 0, 0 })
 	inner = UI.Frame(body, W, WH)
 	inner:SetPoint("CENTER")
 	inner:SetFrameLevel(lv + 2)
@@ -94,6 +95,7 @@ local function create()
 	-- Kurze Meldungen, wenn das Handy zu ist
 	local n = UI.Frame(win, W - 30, 36)
 	n:SetFrameLevel(lv + 120)
+	UI.Back(n, -2, true)
 	UI.Slice(n, 11, UI.hex("14151f"), 0.96)
 	n.t = UI.Text(n, 12, "") n.t:SetWordWrap(true) n.t:SetWidth(W - 52) n.t:SetPoint("CENTER")
 	n:Hide()
@@ -176,7 +178,7 @@ function UI.Dock(quiet)
 end
 function UI.TogglePop(game) if UI.popped == game then UI.Dock() else UI.PopOut(game) end end
 function UI.WindowShown(game) return win ~= nil and win:IsShown() and UI.popped ~= nil and (game == nil or UI.popped == game) end
-function UI.WindowCrown() if win then win.crown:SetShown(ns.db.opts.dragonFrame and not ns.Style().plain) end end
+function UI.WindowCrown() if win then win.crown:SetShown(ns.db.opts.dragonFrame and not ns.Style().plain and not ns.Style().flat) end end
 
 function UI.BuildWindow()
 	ns.On("MATCH", function(game) if UI.popped == game and not ns.matches[game] then UI.Dock(true) end end)

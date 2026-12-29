@@ -63,7 +63,7 @@ local function setLayer(v)
 		d.frame:SetPoint("TOPLEFT", 0, -UI.PAGE_TOP - g * 30 - (1 - c) * 560)
 		d.frame:SetAlpha((1 - g) * (d.depth == 0 and 1 or math.max(0, (c - 0.45) / 0.55)))
 		d.frame:SetShown(c > 0 and g < 1)
-		d.dockFrame:SetPoint("BOTTOM", 0, -3 - math.min(1, g + 1 - c) * 80)
+		d.dockFrame:SetPoint("BOTTOM", 0, (ns.Style().flat and 3 or -3) - math.min(1, g + 1 - c) * 80)
 		d.dockFrame:SetShown(c > 0 and g < 1)
 	end
 	paint()
@@ -298,6 +298,7 @@ local function buildToast()
 	toast:EnableMouse(true)
 	toast:Hide()
 	UI.Slice(toast, 34, C.black, 0.55, "BACKGROUND", -2, -14, -10, -14, -20, "shadow")
+	UI.Back(toast, 0, true)
 	UI.Slice(toast, 11, UI.hex("1b1d2a"), 0.96, "BACKGROUND", 1)
 	toast.avatar = UI.Avatar(toast, 44)
 	toast.avatar:SetPoint("LEFT", 15, 0)
@@ -491,6 +492,9 @@ function ns.CreateUI()
 		df:SetFrameLevel(screen:GetFrameLevel() + 80)
 		df:EnableMouse(true)
 		d.dockFrame = df
+		-- „Dunkel": die Symbole liegen auf einer runden Glasleiste
+		local shelf = UI.Slice(df, 11, C.white, 1, "BACKGROUND", -1, -4, 3, -4, 1, "panel2")
+		UI.OnStyle(function(s) shelf:Shown(s.flat or false) df:SetPoint("BOTTOM", 0, s.flat and 3 or -3) end)
 		local sub = d.depth > 0
 		d.x0 = sub and 38 or 1
 		d.cw = (244 - (sub and 37 or 0)) / d.show
@@ -522,7 +526,11 @@ function ns.CreateUI()
 		d.knob:SetFrameLevel(df:GetFrameLevel() + 1)
 		local kg = UI.Tex(d.knob, "glow", "BACKGROUND", 0, 1, 0.42, 0.10, 0.85)
 		kg:SetPoint("CENTER") kg:SetSize(d.isize * 2.1, d.isize * 2.1) kg:SetBlendMode("ADD")
-		UI.OnStyle(function(s) kg:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.8) end)
+		UI.OnStyle(function(s)
+			local z = d.isize * (s.flat and 1.42 or 2.1)
+			kg:SetTexture(ns.PATH .. "Textures\\" .. (s.flat and "nd_sq_d" or "glow")) kg:SetBlendMode(s.flat and "BLEND" or "ADD") kg:SetSize(z, z)
+			if s.flat then kg:SetVertexColor(1, 1, 1, 1) else kg:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.8) end
+		end)
 		for i, icon in ipairs(d.icons) do
 			d.dock[i] = item(icon, d.x0 + (i - 1) * d.cw, d.cw, function() UI.GoKey(d.keys[i]) end, d.strip)
 		end

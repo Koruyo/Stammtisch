@@ -30,6 +30,10 @@ function UI.DieColor(who)
 	return g[3] > g[1] and FOE[2] or FOE[1]
 end
 local function tint(d, who)
+	d.who = who
+	local bright = who == 1 and ns.Style().flat or false
+	if bright ~= (d.bright or false) then d.bright = bright d.body:SetTexture(ns.PATH .. "Textures\\" .. (bright and "nd_dice_b" or "dice_b")) end
+	if bright then d.body:SetVertexColor(0.95, 0.95, 0.98) d.pip:SetVertexColor(0.10, 0.11, 0.14) return end
 	local c = UI.DieColor(who)
 	-- warme Farben kräftiger rot, damit sie sich vom Holz abheben
 	local warm = c[1] > c[2] and c[1] > c[3]
@@ -45,7 +49,8 @@ function UI.Die(parent, size)
 	d.flip = false
 	function d:Set(v) show(d, HOVER + FRAMES - 1, v) end
 	function d:Tint(who) tint(d, who) end
-	d:Set(1) d:Tint(1)
+	d:Set(1) d.who = 1
+	UI.OnStyle(function() tint(d, d.who) end)
 	return d
 end
 
@@ -62,7 +67,7 @@ end)
 local WOOD = "Interface\\Gamepad\\WoodTile"
 function UI.DiceTable(parent, w, h, edge, count)
 	local t = UI.Frame(parent, w, h, "Button")
-	UI.Back(t, -8)
+	UI.Back(t, -8, false, { -5, -5, -5, -5 })
 	UI.Slice(t, 11, C.white, 1, "BACKGROUND", -6, -5, -5, -5, -5, "panel2")
 	local inner = UI.Frame(t, w - 10, h - 10)
 	inner:SetPoint("CENTER")
@@ -71,15 +76,18 @@ function UI.DiceTable(parent, w, h, edge, count)
 	top:SetPoint("CENTER")
 	local wood = top:CreateTexture(nil, "BACKGROUND", nil, 0)
 	wood:SetPoint("TOPLEFT", -8, 8) wood:SetPoint("BOTTOMRIGHT", 8, -8)
-	if not GetFileIDFromPath or (GetFileIDFromPath(WOOD) or 0) ~= 0 then
-		wood:SetTexture(WOOD)
-		wood:SetTexCoord(0.004, 0.496, 0.004, 0.004 + 0.492 * math.min(1, h / w))
-		wood:SetVertexColor(1, 0.93, 0.80)
-	else
-		wood:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
-		wood:SetTexCoord(0.02, 0.5, 0.02, 0.5)
-		wood:SetVertexColor(0.8, 0.55, 0.4)
-	end
+	UI.OnStyle(function(s)
+		if s.flat then wood:SetColorTexture(1, 1, 1, 1) wood:SetTexCoord(0, 1, 0, 1) wood:SetVertexColor(0.17, 0.18, 0.22) return end
+		if not GetFileIDFromPath or (GetFileIDFromPath(WOOD) or 0) ~= 0 then
+			wood:SetTexture(WOOD)
+			wood:SetTexCoord(0.004, 0.496, 0.004, 0.004 + 0.492 * math.min(1, h / w))
+			wood:SetVertexColor(1, 0.93, 0.80)
+		else
+			wood:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
+			wood:SetTexCoord(0.02, 0.5, 0.02, 0.5)
+			wood:SetVertexColor(0.8, 0.55, 0.4)
+		end
+	end)
 	-- Kerzenlicht: dunkler Rand, warme Mitte
 	for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT", 0, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, -1 }, { "TOPLEFT", "BOTTOMLEFT", -1, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 1, 0 } }) do
 		local s = UI.Tex(top, "glow", "BACKGROUND", 1, 0, 0, 0, 0.6)
@@ -88,7 +96,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 		s:SetPoint("CENTER", top, "CENTER", side[3] * w / 2, side[4] * h / 2)
 	end
 	local light = UI.Tex(top, "glow", "BACKGROUND", 2) light:SetBlendMode("ADD") light:SetSize(w * 1.25, h * 1.1) light:SetPoint("CENTER", 0, -h * 0.08)
-	UI.OnStyle(function(s) light:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.14) end)
+	UI.OnStyle(function(s) light:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0.10 or 0.14) end)
 
 	t.dice, t.top = {}, top
 	local px = edge

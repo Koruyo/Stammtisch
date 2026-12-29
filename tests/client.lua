@@ -20,9 +20,11 @@ local STD = { "assert", "error", "getmetatable", "ipairs", "next", "pairs", "pca
 
 -- Fenster ohne Bild: merkt sich Skripte, Ereignisse, Text, Größe und wer sichtbar ist. Alles andere tut nichts.
 local NUM = { GetWidth = 100, GetHeight = 100, GetStringWidth = 40, GetStringHeight = 12, GetEffectiveScale = 1, GetFrameLevel = 1, GetAlpha = 1, GetLeft = 0, GetRight = 100, GetTop = 100, GetBottom = 0 }
-local NEW = { CreateTexture = true, CreateFontString = true, CreateMaskTexture = true, CreateAnimationGroup = true, CreateAnimation = true, CreateLine = true }
-local function frame(c, parent)
-	local f = { scripts = {}, events = {}, shown = true, kids = {}, parent = parent, enabled = true, text = "" }
+local NEW = { CreateTexture = "tex", CreateFontString = "font", CreateMaskTexture = "mask", CreateAnimationGroup = "anim", CreateAnimation = "anim", CreateLine = "tex" }
+local FX = { TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 }, LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 }, BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 } }
+local rect
+local function frame(c, parent, kind)
+	local f = { _kind = kind, _points = {}, _level = parent and (parent._level or 0) + 1 or 0, _n = #c.frames, scripts = {}, events = {}, shown = true, kids = {}, parent = parent, enabled = true, text = "" }
 	local function run(o, k, ...) if o.scripts[k] then o.scripts[k](o, ...) end end
 	local function tell(o, k) run(o, k) for _, x in ipairs(o.kids) do if x.shown then tell(x, k) end end end
 	function f:SetScript(k, fn) self.scripts[k] = fn end
@@ -38,9 +40,64 @@ local function frame(c, parent)
 	function f:SetSize(w, h) self.w, self.h = w, h end
 	function f:SetWidth(w) self.w = w end
 	function f:SetHeight(h) self.h = h end
-	function f:GetWidth() return self.w and self.w > 0 and self.w or 100 end
-	function f:GetHeight() return self.h or 100 end
-	function f:SetPoint(...) self.point = { ... } end
+	function f:GetWidth() if self.w and self.w > 0 then return self.w end local r = c.o.layout and rect(self) return r and r[3] - r[1] or 100 end
+	function f:GetHeight() if self.h and self.h > 0 then return self.h end local r = c.o.layout and rect(self) return r and r[4] - r[2] or 100 end
+	function f:SetPoint(p, ...)
+		self.point = { p, ... }
+		local a = { ... }
+		local rel, rp, x, y = self.parent, p, 0, 0
+		if type(a[1]) == "table" then rel = table.remove(a, 1) end
+		if type(a[1]) == "string" then rp = table.remove(a, 1) end
+		if a[1] then x, y = a[1], a[2] or 0 end
+		self._points[p] = { rel, rp, x, y }
+	end
+	function f:ClearAllPoints() self._points = {} end
+	function f:SetAllPoints(o) o = type(o) == "table" and o or self.parent self._points = { TOPLEFT = { o, "TOPLEFT", 0, 0 }, BOTTOMRIGHT = { o, "BOTTOMRIGHT", 0, 0 } } end
+	-- Aussehen, wird für Bilder und für den Vergleich der Styles gemerkt
+	function f:SetTexture(t) self._tex, self._fill = t, nil end
+	function f:SetColorTexture(r, g, b, a) self._tex, self._fill = nil, { r, g, b, a or 1 } end
+	function f:SetVertexColor(r, g, b, a) self._vc = { r, g, b } self._alpha = a or 1 end
+	function f:GetVertexColor() local v = self._vc or { 1, 1, 1 } return v[1], v[2], v[3], self._alpha or 1 end
+	function f:SetAlpha(a) self._alpha = a end
+	function f:GetAlpha() return self._alpha or 1 end
+	function f:SetTexCoord(...) self._uv = { ... } end
+	function f:SetFont(p, z) self._font, self._fontsize = p, z return true end
+	function f:GetFont() return self._font, self._fontsize, "" end
+	function f:SetTextColor(r, g, b, a) self._tc = { r, g, b, a or 1 } end
+	function f:GetTextColor() local t = self._tc or { 1, 1, 1, 1 } return t[1], t[2], t[3], t[4] end
+	function f:SetShadowColor(r, g, b, a) self._shadow = { r, g, b, a or 1 } end
+	function f:SetBlendMode(m) self._blend = m end
+	function f:SetDrawLayer(l, n) self._layer, self._sub = l, n or 0 end
+	function f:SetRotation(r) self._rot = r end
+	function f:SetJustifyH(j) self._justify = j end
+	function f:SetWordWrap(w) self._wrap = w end
+	function f:SetClipsChildren(v) self._clips = v end
+	function f:SetFrameStrata(v) self._strata = v end
+	function f:AddMaskTexture(m) self._masks = self._masks or {} self._masks[m] = true end
+	function f:RemoveMaskTexture(m) if self._masks then self._masks[m] = nil end end
+	function f:GetFrameLevel() return self._level end
+	function f:SetFrameLevel(n)
+		local d = n - self._level
+		local function move(o) o._level = o._level + d for _, k in ipairs(o.kids) do if not k._kind then move(k) end end end
+		move(self)
+	end
+	function f:GetStringWidth()
+		local m = c.o.metrics and c.o.metrics[self._font and self._font:match("([^\\]+)$")]
+		if not m then return 40 end
+		local best = 0
+		for line in (self.text .. "\n"):gmatch("(.-)\n") do
+			local w = 0
+			for ch in line:gmatch("[%z\1-\127\194-\244][\128-\191]*") do w = w + (m[ch] or 0.5) end
+			best = math.max(best, w)
+		end
+		return best * (self._fontsize or 12)
+	end
+	function f:GetStringHeight()
+		local z, n = self._fontsize or 10, 0
+		for _ in (self.text .. "\n"):gmatch("(.-)\n") do n = n + 1 end
+		if self._wrap ~= false and self.w and self.w > 0 then n = math.max(n, math.ceil(self:GetStringWidth() / self.w)) end
+		return z * 1.2 * n
+	end
 	function f:SetText(t) self.text = tostring(t or "") end
 	function f:GetText() return self.text end
 	function f:Enable() self.enabled = true end
@@ -50,15 +107,50 @@ local function frame(c, parent)
 	function f:GetScale() return self.scale or 1 end
 	function f:GetCenter() return 0, 0 end
 	function f:GetParent() return self.parent end
-	function f:SetParent(p) self.parent = p end
+	function f:SetParent(p)
+		if self.parent and self.parent.kids then for i, k in ipairs(self.parent.kids) do if k == self then table.remove(self.parent.kids, i) break end end end
+		self.parent = p
+		if p and p.kids then p.kids[#p.kids + 1] = self end
+	end
 	function f:Fire(k, ...) run(self, k, ...) end -- nur für Tests: tun, als wäre es geschehen
 	c.frames[#c.frames + 1] = f
 	if parent and parent.kids then parent.kids[#parent.kids + 1] = f end
 	return setmetatable(f, { __index = function(_, k)
-		if NEW[k] then return function(o) return frame(c, o) end end
+		if NEW[k] then return function(o, _, layer, _, sub) local x = frame(c, o, NEW[k]) x._layer, x._sub = layer or "ARTWORK", sub or 0 return x end end
 		if type(k) == "string" and k:find("^%u") then return function() return NUM[k] end end
 	end })
 end
+
+-- Lage in Punkten vom Mittelpunkt des Bildschirms: links, unten, rechts, oben
+local function scaleOf(f) local s = 1 while f do s = s * (f.scale or 1) f = f.parent end return s end
+rect = function(f, deep)
+	deep = deep or 0
+	if not f.parent then return { -960, -540, 960, 540 } end
+	if deep > 60 then return end
+	local s = scaleOf(f)
+	local w = (f.w and f.w > 0 and f.w or f._kind == "font" and f:GetStringWidth()) or nil
+	local h = (f.h and f.h > 0 and f.h or f._kind == "font" and f:GetStringHeight()) or nil
+	local xs, ys = {}, {}
+	for p, a in pairs(f._points) do
+		local r = rect(a[1] or f.parent, deep + 1)
+		if not r then return end
+		local q, me = FX[a[2]], FX[p]
+		xs[me[1]] = r[1] + (r[3] - r[1]) * q[1] + a[3] * s
+		ys[me[2]] = r[2] + (r[4] - r[2]) * q[2] + a[4] * s
+	end
+	local function span(t, size)
+		if t[0] and t[1] then return t[0], t[1] end
+		if not size then return end
+		size = size * s
+		if t[0] then return t[0], t[0] + size end
+		if t[1] then return t[1] - size, t[1] end
+		if t[0.5] then return t[0.5] - size / 2, t[0.5] + size / 2 end
+	end
+	local x0, x1 = span(xs, w)
+	local y0, y1 = span(ys, h)
+	if x0 and y0 then return { x0, y0, x1, y1 } end
+end
+Client.rect, Client.scaleOf = rect, scaleOf
 
 function Client:Load()
 	local w, o, live = self.world, self.o, {}

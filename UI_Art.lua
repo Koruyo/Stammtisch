@@ -5,7 +5,7 @@ local C = UI.C
 local TEX = ns.PATH .. "Textures\\"
 
 ---------------------------------------------------------------- Knopffläche
--- kind: r rot, g grün, d dunkel. Breite Knöpfe haben Spitzen, schmale sind quadratisch.
+-- kind: r Hauptknopf, x Ablehnen (nur bei „Dunkel" eine eigene Farbe, sonst wie r), g grün, d dunkel. Breite Knöpfe haben Spitzen, schmale sind quadratisch.
 function UI.Hex(parent, kind, w, h)
 	local o = {}
 	local square, shown, lit = w / h < 1.5, true, false
@@ -25,6 +25,7 @@ function UI.Hex(parent, kind, w, h)
 	function o:Shown(s) shown = s and true or false show() return o end
 	function o:Paint(s)
 		plain = s.plain or false
+		local kind = kind == "x" and not s.flat and "r" or kind
 		tint = plain and (kind == "g" and { 0.05, 0.46, 0.10, 0.55 } or kind == "r" and s.btn) or nil
 		if tint then leaf:SetVertexColor(tint[1], tint[2], tint[3], tint[4]) end
 		local file, a, b, y0, y1 = TEX .. s.id .. (square and "_sq_" or "_btn_") .. kind, square and 1 or 0.13, square and 0 or 0.87, 0, 1
@@ -83,6 +84,7 @@ function UI.Piece(parent, size, id)
 	f.photo = UI.Tex(f, nil, "ARTWORK", 1) f.photo:SetBlendMode("ADD") f.photo:SetPoint("CENTER") f.photo:Hide()
 	f.square = UI.Tex(f, nil, "ARTWORK") f.square:SetPoint("CENTER")
 	f.edge = UI.STex(f, "iconframe", "OVERLAY", 0) f.edge:SetAllPoints()
+	UI.Round(f, f.square, "nd_maske")
 	f.sign = UI.Tex(f, "n_K", "OVERLAY", 2) f.sign:SetPoint("BOTTOMRIGHT", 1, -1)
 	if f.CreateMaskTexture then
 		f.mask = f:CreateMaskTexture()

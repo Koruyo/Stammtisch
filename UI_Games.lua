@@ -34,7 +34,7 @@ function UI.AskLevel(game)
 		for i, d in ipairs({ { "e", "Leicht", "Macht Fehler und denkt kaum voraus.", "INV_Misc_Head_Kobold_01", "INV_Gizmo_02" }, { "h", "Schwer", "Plant voraus, ist aber zu schlagen.", "INV_Misc_Head_Dragon_01", "INV_Gizmo_02" } }) do
 			local b = UI.Frame(ask.p, W - 32, 92, "Button") b:SetPoint("TOP", 0, -56 - (i - 1) * 100)
 			b.bg = UI.Slice(b, 11, C.white, 1, "BACKGROUND", 0, 0, 0, 0, 0, "panel2")
-			local ic = UI.Icon(b, 56, "bot") ic:SetPoint("LEFT", 16, 0) ns.SetIconFile(ic.t, d[4])
+			local ic = UI.Icon(b, 56, "bot") ic:SetPoint("LEFT", 16, 0) ic:File(d[4])
 			local t = UI.Text(b, 19, d[2], C.gold, UI.DISPLAY, "LEFT") t:SetPoint("TOPLEFT", 86, -18)
 			local s = UI.Text(b, 11.5, d[3], C.white, UI.TEXT, "LEFT") s:SetWordWrap(true) s:SetWidth(W - 32 - 100) s:SetPoint("TOPLEFT", 86, -44)
 			b:SetScript("OnEnter", function() b:SetAlpha(1) end)
@@ -68,8 +68,12 @@ local function buildIdle(page, game)
 	local art = UI.STex(card, "drache", "ARTWORK")
 	art:SetSize(168, 168)
 	art:SetPoint("LEFT", 3, 1)
+	UI.OnStyle(function(s) -- „Dunkel": statt des Drachen das Symbol des Spiels
+		if s.flat then art:SetTexture(ns.PATH .. "Textures\\nd_i_" .. game) end
+		art:SetSize(s.flat and 84 or 168, s.flat and 84 or 168) art:SetPoint("LEFT", s.flat and 34 or 3, s.flat and 0 or 1)
+	end)
 	local gl = UI.Tex(card, "glow", "BORDER") gl:SetSize(170, 170) gl:SetPoint("CENTER", 70, 0) gl:SetBlendMode("ADD")
-	UI.OnStyle(function(s) gl:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.3) end)
+	UI.OnStyle(function(s) gl:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.3) end)
 	local props = {}
 	local list = UI.PROPS[game]
 	for i, id in ipairs(list) do
@@ -344,7 +348,7 @@ local function buildResult(page, game)
 		elseif game == "ttt" then file = lose and m.oppMark or m.myMark or "x"
 		elseif game == "ssp" then file = ({ r = "rock", p = "paper", s = "scissors" })[lose and m.oppPick or m.myPick] or "rock" end
 		art:Set(file)
-		rays:SetVertexColor(1, 0.8, 0.35, win and 0.6 or 0.12)
+		if ns.Style().flat then rays:SetVertexColor(0.40, 0.70, 1, win and 0.45 or 0) else rays:SetVertexColor(1, 0.8, 0.35, win and 0.6 or 0.12) end
 		f:Show()
 		UI.Tween("res" .. game, 0.5, 0, 1, function(v)
 			f:SetAlpha(math.max(0, math.min(1, v * 1.5)))
@@ -488,6 +492,7 @@ local function buildArena(tab)
 	local pill = UI.Frame(a, 178, 58)
 	pill:SetPoint("CENTER", a, "TOP", 0, -72)
 	pill:SetFrameLevel(a:GetFrameLevel() + 8)
+	UI.Back(pill, -2, true)
 	UI.Slice(pill, 29, UI.hex("14100f"), 0.96)
 	pill:Hide()
 	local function say(t) shout:SetText(t) pill:SetShown(t ~= "" and t ~= " ") end

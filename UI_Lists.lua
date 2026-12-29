@@ -227,7 +227,7 @@ local function buildHub()
 		UI.Slice(face, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
 		local glow = UI.Tex(face, "glow", "BORDER", 0, C.white, 0.35)
 		glow:SetBlendMode("ADD")
-		UI.OnStyle(function(s) glow:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.38) end)
+		UI.OnStyle(function(s) glow:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.38) end)
 		glow:SetSize(84, 84)
 		glow:SetPoint("CENTER", wide and 62 or 0, 10)
 		local art = {}

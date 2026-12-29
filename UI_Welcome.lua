@@ -33,6 +33,9 @@ local function create()
 	win:SetScript("OnDragStop", function() win:StopMovingOrSizing() win:SetUserPlaced(false) end)
 	win:Hide()
 	local art = UI.Tex(win, "w_frame", "BACKGROUND") art:SetAllPoints()
+	-- „Dunkel": Glasfenster statt Drachenrahmen
+	UI.Back(win, -3, true, { 58, 92, 58, 52 })
+	local pane = UI.Slice(win, 11, C.white, 1, "BACKGROUND", -2, 58, 92, 58, 52, "panel2")
 	local eye = UI.Tex(win, "glow", "ARTWORK", 1, 1, 0.45, 0.08, 0.6)
 	eye:SetBlendMode("ADD")
 	eye:SetPoint("CENTER", win, "TOPLEFT", 705 * K, -88 * K)
@@ -48,6 +51,10 @@ local function create()
 		bits[i] = { t = t, x = math.random() * 740 + 80, y = math.random() * 330, v = 14 + math.random() * 22, z = 4 + math.random() * 6, p = math.random() * 6 }
 		t:SetSize(bits[i].z, bits[i].z)
 	end
+	UI.OnStyle(function(s)
+		art:SetShown(not s.flat) eye:SetShown(not s.flat) pane:Shown(s.flat or false)
+		for _, b in ipairs(bits) do b.t:SetShown(not s.flat) end
+	end)
 	win:SetScript("OnUpdate", function(_, dt)
 		time = time + math.min(dt, 0.1)
 		eye:SetAlpha(0.6 + 0.35 * math.sin(time * 2.1))
@@ -101,13 +108,14 @@ local function create()
 	first:SetPoint("CENTER") more:SetPoint("CENTER") more:Hide()
 	local at = 0
 	for i, st in ipairs(ns.STYLES) do do
-		local slot = st.plain and at + 1 or i
-		if st.plain then at = slot end
-		local c = UI.Frame(st.plain and more or first, 434 * K, 246 * K, "Button")
+		local later = st.plain or st.flat -- zweite Seite
+		local slot = later and at + 1 or i
+		if later then at = slot end
+		local c = UI.Frame(later and more or first, 434 * K, 246 * K, "Button")
 		c:SetPoint("TOPLEFT", spot(slot))
 		c.glow = UI.Tex(c, "glow", "BACKGROUND", 0, st.glow, 0.9)
 		c.glow:SetBlendMode("ADD") c.glow:SetSize(400, 260) c.glow:SetPoint("CENTER")
-		if st.art then
+		if st.art and st.plain then
 			-- Vorschau: der obere Teil des Rahmens, dahinter der Bildschirm
 			local a = st.art
 			local k = 434 * K / a[1]
@@ -121,7 +129,7 @@ local function create()
 		local m = UI.Text(c, 11.5, MOTTO[st.id] or st.motto or "", C.white) m:SetPoint("CENTER", 62, -14)
 		c.state = UI.Text(c, 11.5, "", C.white) c.state:SetPoint("CENTER", 62, -42)
 		c.ok = UI.Tex(c, "i_check", "OVERLAY", 0, C.green, 1) c.ok:SetSize(15, 15) c.ok:SetPoint("RIGHT", c.state, "LEFT", -5, 0)
-		if st.art then -- Text in die Mitte des kleinen Bildschirms
+		if st.art and st.plain then -- Text in die Mitte des kleinen Bildschirms
 			local k = 434 * K / st.art[1]
 			local x, y = (st.art[3] + 144 - st.art[1] / 2) * k, -st.art[4] * k
 			n:ClearAllPoints() n:SetPoint("TOP", x, y - 12) UI.Fit(n, 150, 15, UI.DISPLAY)
@@ -148,7 +156,7 @@ local function create()
 	flip:SetPoint("TOPLEFT", 126, -471)
 	mark()
 	-- Rahmen an oder aus zeigt die dritte Seite nur für die sechs Drachen
-	local on = UI.Button(step[2], 300, 48, "Weiter", "gold", nil, function() if ns.Style().plain then win:Hide() ns.OpenPhone("apps") else show(3) end end, 19)
+	local on = UI.Button(step[2], 300, 48, "Weiter", "gold", nil, function() if ns.Style().plain or ns.Style().flat then win:Hide() ns.OpenPhone("apps") else show(3) end end, 19)
 	on:SetPoint("TOPRIGHT", -100, -470)
 	local tip = UI.Text(step[3], 12.5, "Ändern kannst du alles später\nunter dem Zahnrad im Handy.", C.white)
 	tip:SetWordWrap(true) tip:SetPoint("CENTER", step[3], "TOPLEFT", 250, -494) tip:SetAlpha(0.8)

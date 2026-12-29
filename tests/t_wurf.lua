@@ -12,16 +12,18 @@ local function paar(o, oa)
 end
 -- wie paar, aber für jedes Spiel, beide mit Oberfläche
 local function spiel(game, tie)
+	local w = W.New()
+	local a, b = Client.New(w, "Anna", { ui = true }), Client.New(w, "Bert", {})
+	w:Run(20) a.ns.OpenPhone(game) w:Run(1)
+	-- neue Partien, bis der gesuchte Wurf dabei ist
 	for _ = 1, 60 do
-		local w = W.New()
-		local a, b = Client.New(w, "Anna", { ui = true }), Client.New(w, "Bert", {})
-		w:Run(20) a.ns.OpenPhone(game) w:Run(1)
 		a.ns.Invite(game, "Bert") w:Run(2)
 		local id = next(b.ns.incoming)
 		assert(id, game .. ": keine Einladung")
 		b.ns.Accept(id) w:Run(0.5)
 		local m = a.ns.matches[game]
 		if game == "ssp" or #m.roll.dice == (tie and 2 or 1) then return w, a, b, m end
+		a.ns.Forfeit(game) w:Run(1) a.ns.CloseMatch(game) b.ns.CloseMatch(game) w:Run(1)
 	end
 	error("kein passender Wurf für " .. game)
 end
@@ -65,7 +67,15 @@ local function reihe(c)
 	return l
 end
 
-return {
+local TESTS = {
+	["aufgegeben beim Auswürfeln: die alte Partie würfelt nicht in der neuen weiter"] = function(T)
+		local w, a, b = paar()
+		local l = lauscht(a, "THROW")
+		local old = a.ns.matches.ttt
+		a.ns.Forfeit("ttt") w:Run(1) a.ns.CloseMatch("ttt") b.ns.CloseMatch("ttt") w:Run(1)
+		w:Run(40)
+		T.ok(old.state ~= "play") T.eq(#l, 0)
+	end,
 	["Richtung reist mit"] = function(T)
 		local w, a, b = paar()
 		local l = lauscht(b, "THROW")
@@ -208,29 +218,6 @@ return {
 		c.down = false w:Run(4)
 		T.eq(t.held, false)
 	end,
-	["in jedem Spiel: Würfel schweben, lassen sich nehmen und fallen erst beim Loslassen"] = function(T)
-		local n = 0
-		for _, game in ipairs(Client.New(W.New(), "Anna", {}).ns.GAMES) do
-			local w, a, b, m = spiel(game)
-			local t = tisch(a, 2)
-			if game == "ssp" then T.eq(t, nil, "Schere Stein Papier hat keine Würfel")
-			else
-				n = n + 1
-				T.ok(t, game .. ": Tisch sichtbar")
-				local l = lauscht(a, "THROW")
-				w:Run(3)
-				T.eq(#l, 0, game .. ": fällt nicht von selbst") T.eq(t.dice[1].mode, "hover", game)
-				press(a, t) w:Run(0.4) T.eq(t.dice[1].mode, "hand", game) T.eq(#l, 0, game)
-				for i = 1, 5 do a.mx = i * 9 w:Run(0.05) end
-				release(a, t) w:Run(0.1)
-				T.eq(#l, 1, game) T.ok(l[1].aim, game) T.eq(t.dice[1].mode, "fly", game)
-				b.ns.Throw(b.ns.matches[game]) w:Run(8)
-				T.eq(m.roll, nil, game) T.eq(m.state, "play", game) T.eq(t:IsShown(), false, game)
-				T.ok(m.turn == 1 or m.turn == 2 or m.turn == nil, game)
-			end
-		end
-		T.eq(n, 10)
-	end,
 	["Gleichstand: in der zweiten Runde geht es genauso"] = function(T)
 		local w, a, b, m = spiel("schach", true)
 		local t, l = tisch(a, 2), lauscht(a, "THROW")
@@ -260,3 +247,25 @@ return {
 		T.eq(k.label.text, "Feld auswählen") T.eq(k.enabled, false)
 	end,
 }
+-- für jedes Spiel ein eigener Test
+local GAMES = { "ttt", "ssp", "vier", "dame", "murmel", "schub", "schach", "raub", "schiff", "kniffel", "flug" }
+for _, game in ipairs(GAMES) do
+	TESTS["Wer fängt an in " .. game .. ": schwebt, lässt sich nehmen, fällt erst beim Loslassen"] = function(T)
+		local w, a, b, m = spiel(game)
+		T.eq(table.concat(a.ns.GAMES, " "), table.concat(GAMES, " "), "alle Spiele geprüft")
+		local t = tisch(a, 2)
+		if game == "ssp" then T.eq(t, nil, "Schere Stein Papier hat keine Würfel") return end
+		T.ok(t, "Tisch sichtbar")
+		local l = lauscht(a, "THROW")
+		w:Run(3)
+		T.eq(#l, 0, "fällt nicht von selbst") T.eq(t.dice[1].mode, "hover")
+		press(a, t) w:Run(0.4) T.eq(t.dice[1].mode, "hand") T.eq(#l, 0)
+		for i = 1, 5 do a.mx = i * 9 w:Run(0.05) end
+		release(a, t) w:Run(0.1)
+		T.eq(#l, 1) T.ok(l[1].aim) T.eq(t.dice[1].mode, "fly")
+		b.ns.Throw(b.ns.matches[game]) w:Run(8)
+		T.eq(m.roll, nil) T.eq(m.state, "play") T.eq(t:IsShown(), false)
+		T.ok(m.turn == 1 or m.turn == 2 or m.turn == nil)
+	end
+end
+return TESTS

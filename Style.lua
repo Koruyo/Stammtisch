@@ -47,6 +47,12 @@ classic({ id = "ne", name = "Nebeldrache", motto = "Ruhe im Sturm.", glow = { 1,
 classic({ id = "kr", name = "Arkankristall", motto = "Die Macht ist mein.", glow = { 0.62, 0.36, 1 }, n = 16, gold = { 1, 0.84, 0.50 }, title = { 0.84, 0.82, 1 }, label = { 0.93, 0.89, 1 }, head = "INV_Misc_Gem_Amethyst_01",
 	art = { 428.6, 672.2, 97.4, 52.8 }, btn = { 0.28, 0.08, 0.66, 0.74 },
 	snd = { ring = "roar", win = "fanfare", msg = "ice", lose = "growl", notify = "bell" } }, { 0.70, 0.58, 0.98 }, { 0.62, 0.54, 0.88 })
+-- Dunkel: Glas auf dunklem Verlauf, runde Ecken, flache Symbole. Bilder aus tools/dunkel.py
+-- flat: schlichte Schrift, keine Funken, kein Leuchten. tone: Schriftfarben statt Gold und Sand (alle leicht verschieden, damit das Umfärben sie auseinanderhält)
+ns.STYLES[#ns.STYLES + 1] = { id = "nd", name = "Dunkel", motto = "Schlicht, mit Glas.", flat = true, glow = { 0.30, 0.64, 1 }, fx = "p_ember", dir = 1, n = 0, art = { 308, 620, 10, 10 },
+	tone = { gold = { 0.40, 0.70, 1 }, title = { 0.97, 0.98, 1 }, label = { 0.99, 0.97, 0.99 }, sign = { 0.93, 0.96, 1 }, text = { 0.92, 0.93, 0.96 }, cream = { 0.88, 0.90, 0.95 },
+		sand = { 0.79, 0.80, 0.85 }, dim = { 0.66, 0.67, 0.73 }, note = { 0.72, 0.73, 0.79 }, faint = { 0.52, 0.53, 0.59 } },
+	snd = { ring = "bell", win = "harp", msg = "page", notify = "bell", online = "bell", lose = "stone", draw = "stone", breath = "tap", fall = "stone", place = "tap", move = "tap" } }
 function ns.Style()
 	for _, s in ipairs(ns.STYLES) do if s.id == ns.db.opts.style then return s end end
 	return ns.STYLES[1]
@@ -167,11 +173,17 @@ local function exists(path)
 	end
 	return ok[path]
 end
+-- merkt sich, welches Symbol wo liegt, damit es beim Wechsel zu „Dunkel" und zurück mitwechselt
+local icons = setmetatable({}, { __mode = "k" })
+function ns.NoIcon(t) icons[t] = nil end
+function ns.RestyleIcons() for t, name in pairs(icons) do ns.SetIcon(t, name) end end
 function ns.SetIcon(t, name)
+	icons[t] = name
+	if ns.Style().flat then t:SetTexture(ns.PATH .. "Textures\\nd_i_" .. name) t:SetTexCoord(0, 1, 0, 1) return end
 	local own = ns.ICONS[name] and ns.ICONS[name]:match("^!(.+)")
 	if own then t:SetTexture(ns.PATH .. "Textures\\" .. own) t:SetTexCoord(0.03, 0.97, 0.03, 0.97) return end
 	-- Gilde: das Banner der eigenen Fraktion
-	if name == "guild" then ns.SetIconFile(t, UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and "INV_BannerPVP_02" or "INV_BannerPVP_01") return end
+	if name == "guild" then ns.SetIconFile(t, UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and "INV_BannerPVP_02" or "INV_BannerPVP_01") icons[t] = name return end
 	local path, first
 	for file in (ns.ICONS[name] or ""):gmatch("[^|]+") do
 		first = first or "Interface\\Icons\\" .. file
@@ -183,11 +195,13 @@ end
 
 -- Kopf des Styles: für Minimap, Schwebeknopf und die Auswahlliste
 function ns.SetHead(t, st)
+	icons[t] = nil
 	if st.head then ns.SetIconFile(t, st.head) return end
 	t:SetTexture(ns.PATH .. "Textures\\" .. st.id .. "_kopf")
 	t:SetTexCoord(0, 1, 0, 1)
 end
 function ns.SetIconFile(t, file, own)
+	icons[t] = nil
 	local path = "Interface\\Icons\\" .. file
 	t:SetTexture(exists(path) and path or own and ns.PATH .. "Textures\\" .. own or "Interface\\Icons\\INV_Misc_QuestionMark")
 	t:SetTexCoord(0.07, 0.93, 0.07, 0.93)

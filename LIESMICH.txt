@@ -25,4 +25,4 @@ Die Wochenliste zeigt nur Leute mit Addon, die seit dem Reset online waren. Wer 
 Testkonten (Trial, Veteran) dürfen in Forever keine Addon-Nachrichten senden.
 In manchen Kämpfen hält WoW Addon-Nachrichten an. Züge und Chats kommen danach von selbst an.
 
-Schriften: Cinzel und Alegreya Sans, SIL Open Font License (siehe Fonts\LICENSE.txt)
+Schriften: Cinzel, Alegreya Sans und Schlicht (aus Adwaita Sans/Inter), SIL Open Font License (siehe Fonts\LICENSE.txt)

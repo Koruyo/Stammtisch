@@ -20,7 +20,7 @@ local function sheet(height, title)
 	local p = UI.Frame(s, W, height)
 	p:EnableMouse(true)
 	-- deckender Grund, damit die Seite dahinter nicht durchscheint
-	local base = UI.Tex(p, nil, "BACKGROUND", -1, 0.05, 0.035, 0.03) base:SetPoint("TOPLEFT", 4, -6) base:SetPoint("BOTTOMRIGHT", -4, 0)
+	local base = UI.Ground(UI.Tex(p, nil, "BACKGROUND", -1), 1, 0.97) base:SetPoint("TOPLEFT", 4, -6) base:SetPoint("BOTTOMRIGHT", -4, 0)
 	UI.Slice(p, 10, UI.hex("1b1d2a"), 1, "BACKGROUND", 1, 1, 0, 1, -14)
 	s.p = p
 	local t = UI.Text(p, 16, title, C.gold, UI.DISPLAY, "LEFT")
@@ -109,7 +109,7 @@ local function buildSettings()
 	switch(t, -2 - 4 * gap - 92, "dragons", "Drachenschach", "Drachen und Welpen als Schachfiguren", function() ns.Fire("PIECES") end)
 	-- nicht jeder Style hat einen gemalten Rahmen und Funken
 	UI.OnStyle(function(st)
-		for b, can in pairs({ [d1] = not st.plain or st.art ~= nil, [d2] = st.n > 0 }) do
+		for b, can in pairs({ [d1] = not st.flat and (not st.plain or st.art ~= nil), [d2] = st.n > 0 }) do
 			if can then b:Enable() else b:Disable() end
 			b:SetAlpha(can and 1 or 0.4)
 		end
@@ -192,6 +192,7 @@ local function buildPics()
 			b.fill = UI.Tex(b, nil, "BORDER", 0, 0.12, 0.09, 0.07) b.fill:SetPoint("TOPLEFT", 4, -4) b.fill:SetPoint("BOTTOMRIGHT", -4, 4)
 			b.t = UI.Tex(b, "on_kopf", "ARTWORK") b.t:SetPoint("TOPLEFT", 4, -4) b.t:SetPoint("BOTTOMRIGHT", -4, 4)
 			b.edge = UI.STex(b, "iconframe", "OVERLAY") b.edge:SetAllPoints()
+			UI.Round(b, b.fill, "nd_maske") UI.Round(b, b.t, "nd_maske")
 			b.l = UI.Text(b, 20, "", C.white, UI.DISPLAY) b.l:SetPoint("CENTER")
 			b:SetScript("OnClick", function() ns.Sound("tap") pick(b.n) end)
 			r.c[k] = b

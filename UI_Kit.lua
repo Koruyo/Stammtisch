@@ -7,6 +7,12 @@ UI.W, UI.H = 288, 600 -- Bildschirm des Handys
 local TEX = ns.PATH .. "Textures\\"
 UI.DISPLAY = ns.PATH .. "Fonts\\Titel.ttf"
 UI.TEXT = ns.PATH .. "Fonts\\Lesen2.ttf"
+-- Schrift und Größe im Style: die schlichte Schrift ist breiter und wird deshalb etwas kleiner gesetzt
+function UI.Face(font, size)
+	if not ns.Style().flat then return font, size end
+	if font == UI.DISPLAY then return ns.PATH .. "Fonts\\SchlichtFett.ttf", size * 0.9 end
+	return ns.PATH .. "Fonts\\Schlicht.ttf", size * 0.86
+end
 
 ---------------------------------------------------------------- Farben
 local function hex(h)
@@ -21,7 +27,11 @@ UI.C = {
 	green = hex("4fd675"), greenLip = hex("1f8a47"), greenInk = hex("0c3a1e"),
 	red = hex("ff5f57"), redLip = hex("a82538"),
 	x = hex("ff7a5c"), o = hex("7fe7ff"),
+	sand = hex("e8d8b8"), dim = hex("c9b48c"), note = hex("d8c49a"), faint = hex("a08a60"),
 }
+-- die Sandtöne der Nebentexte gehören zum Style, deshalb immer dieselbe Tabelle
+local WARM = { e8d8b8 = UI.C.sand, c9b48c = UI.C.dim, d8c49a = UI.C.note, a08a60 = UI.C.faint }
+function UI.hex(h) return WARM[h] or hex(h) end
 function UI.ClassColor(class)
 	local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 	if c then return c.r, c.g, c.b end
@@ -72,10 +82,11 @@ function UI.Stop(key) tweens[key] = nil end
 function UI.Animating(key) return tweens[key] ~= nil end
 
 ---------------------------------------------------------------- Grundbausteine
+local tints = setmetatable({}, { __mode = "k" }) -- Bilder, die mit einer Farbe aus UI.C gefärbt sind
 function UI.Tex(parent, file, layer, sub, r, g, b, a)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
 	if file then t:SetTexture(TEX .. file) else t:SetColorTexture(1, 1, 1, 1) end
-	if type(r) == "table" then t:SetVertexColor(r[1], r[2], r[3], g or 1)
+	if type(r) == "table" then t:SetVertexColor(r[1], r[2], r[3], g or 1) tints[t] = r
 	elseif r then t:SetVertexColor(r, g, b, a or 1) end
 	return t
 end
@@ -87,11 +98,14 @@ local texts = setmetatable({}, { __mode = "k" })
 local base -- Schriftfarben der gemalten Styles
 -- Gold und Titelfarbe gehören zum Style. Umgefärbt wird nur, was gerade noch die alte Farbe trägt.
 local function recolor(s)
-	base = base or { gold = { unpack(UI.C.gold) }, title = { unpack(UI.C.title) }, label = { unpack(UI.C.label) }, sign = { unpack(UI.C.sign) } }
-	local tone = s.gold and { gold = s.gold, title = s.title or s.gold, label = s.label or s.gold, sign = s.label or s.gold } or base
+	if not base then
+		base = {}
+		for _, k in ipairs({ "gold", "title", "label", "sign", "text", "cream", "sand", "dim", "note", "faint" }) do base[k] = { unpack(UI.C[k]) } end
+	end
+	local tone = s.tone or s.gold and { gold = s.gold, title = s.title or s.gold, label = s.label or s.gold, sign = s.label or s.gold } or base
 	local swap = {}
 	for k, old in pairs(base) do
-		local want = tone[k]
+		local want = tone[k] or old
 		local c = UI.C[k]
 		if c[1] ~= want[1] or c[2] ~= want[2] or c[3] ~= want[3] then
 			swap[#swap + 1] = { c[1], c[2], c[3], want, k }
@@ -100,15 +114,33 @@ local function recolor(s)
 	end
 	if not swap[1] then return end
 	for f, kind in pairs(texts) do
-		local r, g, b = f:GetTextColor()
+		local r, g, b, a = f:GetTextColor()
 		local hit
 		for _, w in ipairs(swap) do
 			if (not hit or kind == w[5]) and math.abs(r - w[1]) + math.abs(g - w[2]) + math.abs(b - w[3]) < 0.02 then hit = w end
 		end
-		if hit then f:SetTextColor(hit[4][1], hit[4][2], hit[4][3], 1) texts[f] = hit[5] end
+		if hit then f:SetTextColor(hit[4][1], hit[4][2], hit[4][3], a or 1) texts[f] = hit[5] end
+	end
+	for t, c in pairs(tints) do
+		for _, w in ipairs(swap) do
+			if c == UI.C[w[5]] then
+				local r, g, b, a = t:GetVertexColor()
+				if math.abs(r - w[1]) + math.abs(g - w[2]) + math.abs(b - w[3]) < 0.02 then t:SetVertexColor(c[1], c[2], c[3], a) end
+			end
+		end
 	end
 end
-function UI.Restyle() local s = ns.Style() recolor(s) for _, fn in ipairs(styled) do fn(s) end end
+-- Überschriften haben einen Schatten, nur nicht in der schlichten Schrift
+local function shade(f)
+	if f.shaded then f:SetShadowColor(0, 0, 0, ns.Style().flat and 0 or 0.85) f:SetShadowOffset(1, -1) end
+end
+local flat = false
+local function refont(s)
+	if (s.flat or false) == flat then return end
+	flat = s.flat or false
+	for f in pairs(texts) do f:SetFont(f.face, f.points, "") shade(f) end
+end
+function UI.Restyle() local s = ns.Style() recolor(s) refont(s) ns.RestyleIcons() for _, fn in ipairs(styled) do fn(s) end end
 local STYLED = { panel = true, panel2 = true, iconframe = true, frame = true, line = true, div = true, drache = true, krone = true, kopf = true,
 	btn_r = true, btn_g = true, btn_d = true, sq_r = true, sq_g = true, sq_d = true }
 local parts = setmetatable({}, { __mode = "k" })
@@ -142,16 +174,21 @@ UI.STYLED = STYLED
 
 function UI.Text(parent, size, text, color, font, justify)
 	local f = parent:CreateFontString(nil, "OVERLAY")
+	-- jede Schriftwahl läuft über UI.Face, gemerkt wird die gewünschte Größe
+	local raw = f.SetFont
+	function f:SetFont(p, z, flags)
+		f.face, f.points = p, z
+		local q, k = UI.Face(p, z)
+		return raw(f, q, k, flags or "")
+	end
 	f:SetFont(font or UI.TEXT, size, "")
 	f:SetJustifyH(justify or "CENTER")
 	f:SetWordWrap(false)
 	color = color or UI.C.white
 	if color == UI.C.white then color = font == UI.DISPLAY and UI.C.title or UI.C.text end
 	f:SetTextColor(color[1], color[2], color[3], 1)
-	if font == UI.DISPLAY and color ~= UI.C.ink then
-		f:SetShadowColor(0, 0, 0, 0.85)
-		f:SetShadowOffset(1, -1)
-	end
+	f.shaded = font == UI.DISPLAY and color ~= UI.C.ink
+	shade(f)
 	f:SetText(text or "")
 	texts[f] = color == UI.C.gold and "gold" or color == UI.C.title and "title" or "?"
 	return f
@@ -166,20 +203,63 @@ function UI.Fit(f, w, size, font, min)
 	if f:GetStringWidth() > w then f:SetWidth(w) end
 	return f
 end
--- Deckende Unterlage für halb durchsichtige Flächen, spart die abgeschrägten Ecken aus
-function UI.Back(f, sub)
-	for i, p in ipairs({ { 9, 2 }, { 2, 9 } }) do
-		local b = UI.Tex(f, nil, "BACKGROUND", sub, 0.05, 0.035, 0.03)
-		b:SetPoint("TOPLEFT", p[1], -p[2]) b:SetPoint("BOTTOMRIGHT", -p[1], p[2])
+-- Dunkler Grund hinter Menüs und Fenstern, passend zum Style
+function UI.Ground(t, a, flatA)
+	UI.OnStyle(function(s) if s.flat then t:SetVertexColor(0.075, 0.085, 0.135, flatA or a or 1) else t:SetVertexColor(0.05, 0.035, 0.03, a or 1) end end)
+	return t
+end
+-- Deckende Unterlage für halb durchsichtige Flächen, spart die abgeschrägten Ecken aus.
+-- only: nur im Style „Dunkel" zu sehen. pad: Abstand nach innen wie bei UI.Slice, gilt nur bei „Dunkel"
+function UI.Back(f, sub, only, pad)
+	local b, dark = {}, nil
+	if not only then
+		for i, p in ipairs({ { 9, 2 }, { 2, 9 } }) do
+			b[i] = UI.Tex(f, nil, "BACKGROUND", sub, 0.05, 0.035, 0.03)
+			b[i]:SetPoint("TOPLEFT", p[1], -p[2]) b[i]:SetPoint("BOTTOMRIGHT", -p[1], p[2])
+		end
 	end
+	local back = {}
+	function back:Shown(on) self.off = not on if dark then dark:Shown(on and ns.Style().flat or false) end end
+	UI.OnStyle(function(s)
+		for _, t in ipairs(b) do t:SetShown(not s.flat) end
+		if s.flat and not dark then
+			local p = pad or { 1, 1, 1, 1 }
+			dark = UI.Slice(f, 9, UI.C.white, 1, "BACKGROUND", sub, p[1], p[2], p[3], p[4], "nd_back", 0.2)
+			dark:Color(0.095, 0.105, 0.165, 0.975)
+			local h = f:GetHeight() - p[2] - p[4]
+			local z = math.min(15.4, h > 0 and h / 2 or 15.4)
+			for i = 1, 4 do dark[i]:SetSize(z, z) end
+		end
+		if dark then dark:Shown(s.flat and not back.off or false) end
+	end)
+	return back
+end
+-- Bei „Dunkel" ein Bild rund zuschneiden: file ist die Form (nd_maske oder mask)
+function UI.Round(f, t, file)
+	local mask, on
+	UI.OnStyle(function(s)
+		local want = s.flat and f.CreateMaskTexture and true or false
+		if want == (on or false) then return end
+		on = want
+		if on and not mask then
+			mask = f:CreateMaskTexture()
+			mask:SetTexture(TEX .. file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			mask:SetAllPoints(t)
+		end
+		if on then t:AddMaskTexture(mask) else t:RemoveMaskTexture(mask) end
+	end)
 end
 -- Kleiner roter Punkt mit Goldrand, liegt immer über dem Bild daneben. Mit Zahl, wenn number gesetzt ist.
 function UI.Dot(parent, size, number)
 	local f = UI.Frame(parent, size, size)
 	f:SetFrameLevel(parent:GetFrameLevel() + 12)
-	local r = UI.Tex(f, "round", "ARTWORK", 0, 0.24, 0.12, 0.03, 1) r:SetPoint("TOPLEFT", -1, 1) r:SetPoint("BOTTOMRIGHT", 1, -1)
-	local g = UI.Tex(f, "round", "ARTWORK", 1, 0.95, 0.73, 0.35, 1) g:SetAllPoints()
-	local q = UI.Tex(f, "round", "ARTWORK", 2, 0.76, 0.09, 0.07, 1) q:SetPoint("TOPLEFT", 2, -2) q:SetPoint("BOTTOMRIGHT", -2, 2)
+	local r = UI.Tex(f, "round", "ARTWORK", 0) r:SetPoint("TOPLEFT", -1, 1) r:SetPoint("BOTTOMRIGHT", 1, -1)
+	local g = UI.Tex(f, "round", "ARTWORK", 1) g:SetAllPoints()
+	local q = UI.Tex(f, "round", "ARTWORK", 2) q:SetPoint("TOPLEFT", 2, -2) q:SetPoint("BOTTOMRIGHT", -2, 2)
+	UI.OnStyle(function(s)
+		if s.flat then r:SetVertexColor(0, 0, 0, 0) g:SetVertexColor(1, 0.27, 0.23, 1) q:SetVertexColor(1, 0.27, 0.23, 1)
+		else r:SetVertexColor(0.24, 0.12, 0.03, 1) g:SetVertexColor(0.95, 0.73, 0.35, 1) q:SetVertexColor(0.76, 0.09, 0.07, 1) end
+	end)
 	if number then f.count = UI.Text(f, number, "", UI.C.white) f.count:SetPoint("CENTER", 0, 0) f.count:SetTextColor(1, 0.96, 0.86, 1) end
 	return f
 end
@@ -216,6 +296,11 @@ function Slice:Paint(s)
 	if plain == (self.plain or false) and self.id == s.id then return end
 	self.plain, self.id = plain, s.id
 	local z = plain and (self.big and 24 or 13) or self.radius
+	if s.flat then -- rundere Ecken, soweit die Fläche hoch genug ist
+		local h = self.parent:GetHeight() - self.pad[2] - self.pad[4]
+		z = math.max(z, math.min(z * 1.4, h > 0 and h / 2 or z))
+	end
+	self.hot = nil
 	for i = 1, 4 do self[i]:SetSize(z, z) end
 	local l, t, r, b = unpack(self.pad)
 	self[9]:ClearAllPoints()
@@ -252,7 +337,15 @@ function Slice:Color(r, g, b, a)
 		self[9]:SetVertexColor(v, v * 0.95, v * 0.88, self.panel == 2 and 0.92 or 0.6)
 		return self
 	end
-	if type(r) == "table" then
+	if self.panel and self.file and type(r) == "table" and ns.Style().flat then -- Glas: Ausgewähltes blau, sonst nur heller oder schwächer
+		local hot = r == UI.C.gold
+		if hot ~= (self.hot or false) then
+			self.hot = hot
+			for i = 1, 9 do self[i]:SetTexture(TEX .. ns.Style().id .. "_" .. (hot and "panelh" or self.file)) end
+		end
+		local v = (hot or (g or 1) > 0.35) and 1 or 0.85
+		if hot then r, g, b, a = r[1], r[2], r[3], 1 else r, g, b, a = 1, 1, 1, v end
+	elseif type(r) == "table" then
 		if self.panel then -- Lederfläche mit Goldrand: nur heller oder dunkler, nie umfärben
 			a = 1
 			if r == UI.C.gold or (g or 1) > 0.35 then r, g, b = 1, 1, 1 else r, g, b = 0.8, 0.76, 0.76 end
@@ -312,9 +405,9 @@ function UI.Slice(parent, radius, color, alpha, layer, sub, l, t, r, b, file, cu
 	if STYLED[file] then
 		s.uv, s.file, s.parent, s.radius, s.layer, s.sub, s.pad = uv, file, parent, radius, layer or "BACKGROUND", sub or 0, { l, t, r, b }
 		s.id = ns.Style().id
-		if ns.Style().plain then s.id = nil s:Paint(ns.Style()) end
+		if ns.Style().plain or ns.Style().flat then s.id = nil s:Paint(ns.Style()) end
 		UI.Self(s)
-	end
+	elseif color == UI.C.cream then UI.OnStyle(function() s:Color(color, alpha or 1) end) end
 	return s
 end
 -- großer Fensterrand statt des dünnen, nur im schlichten Look zu sehen
@@ -334,7 +427,7 @@ end
 
 ---------------------------------------------------------------- Knöpfe
 local C_LABEL, C_SIGN = UI.C.label, UI.C.sign
-local KIND = { gold = "r", red = "r", green = "g", glass = "d" }
+local KIND = { gold = "r", red = "x", green = "g", glass = "d" }
 
 function UI.Button(parent, w, h, text, style, icon, onClick, size)
 	local b = UI.Frame(parent, w, h, "Button")
@@ -364,7 +457,7 @@ function UI.Button(parent, w, h, text, style, icon, onClick, size)
 		b.label:SetFont(UI.DISPLAY, z, "")
 		while z > 8 and b.label:GetStringWidth() > room do z = z - 0.5 b.label:SetFont(UI.DISPLAY, z, "") end
 	end
-	fit()
+	UI.OnStyle(fit)
 	local function press(d) face:SetPoint("CENTER", d, -d) end
 	b:SetScript("OnMouseDown", function() if b:IsEnabled() then press(1) end end)
 	b:SetScript("OnMouseUp", function() press(0) end)
@@ -394,6 +487,9 @@ function UI.Icon(parent, size, name)
 	f.t:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
 	f.edge = UI.STex(f, "iconframe", "OVERLAY")
 	f.edge:SetAllPoints()
+	UI.Round(f, f.t, "nd_maske")
+	-- festes Bild aus dem Spiel, wechselt nicht mit dem Style
+	function f:File(file) ns.SetIconFile(f.t, file) end
 	function f:Set(n) f.name = n f.t:SetVertexColor(1, 1, 1, 1) ns.SetIcon(f.t, n) end
 	if name then f:Set(name) end
 	return f
@@ -414,12 +510,18 @@ function UI.Avatar(parent, size)
 	f.pic:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
 	f.edge = UI.Tex(f, "iconframe2", "OVERLAY", 1)
 	f.edge:SetAllPoints()
+	-- bei „Dunkel" rund mit feinem Ring
+	UI.Round(f, f.fill, "mask") UI.Round(f, f.pic, "mask")
+	local sign
+	local function rim(s) if sign then if s.flat then f.edge:SetVertexColor(1, 1, 1, 0.25) else f.edge:SetVertexColor(0.92, 0.72, 0.36, 1) end end end
+	UI.OnStyle(function(s) f.edge:SetTexture(TEX .. (s.flat and "nd_ring" or "iconframe2")) rim(s) end)
 	f.letter = UI.Text(f, math.floor(size * 0.48), "", UI.C.white, UI.DISPLAY)
 	f.letter:SetPoint("CENTER", 0, 0)
 	f.bot = { SetTexture = function() end, Show = function() end }
 	-- name: voller Name, damit das Profilbild gefunden wird
 	function f:Set(name, class, isBot)
 		local r, g, b = UI.ClassColor(class)
+		sign = nil
 		f.edge:SetVertexColor(r, g, b, 1)
 		f.fill:SetVertexColor(r * 0.42, g * 0.42, b * 0.42, 1)
 		f.pic:SetVertexColor(1, 1, 1, 1)
@@ -428,6 +530,7 @@ function UI.Avatar(parent, size)
 		f.pic:SetShown(isBot or path ~= nil)
 		if isBot then ns.SetIcon(f.pic, "bot")
 		elseif path then
+			ns.NoIcon(f.pic)
 			f.pic:SetTexture(path)
 			if game then f.pic:SetTexCoord(0.07, 0.93, 0.07, 0.93) else f.pic:SetTexCoord(0, 1, 0, 1) end
 		end
@@ -437,7 +540,7 @@ function UI.Avatar(parent, size)
 		f.letter:SetText("")
 		f.pic:Show()
 		ns.SetIcon(f.pic, name)
-		f.edge:SetVertexColor(0.92, 0.72, 0.36, 1)
+		sign = true rim(ns.Style())
 		f.fill:SetVertexColor(0, 0, 0, 1)
 	end
 	f.dot = UI.Frame(f, size * 0.36, size * 0.36)
@@ -452,7 +555,7 @@ function UI.Avatar(parent, size)
 	function f:Halo(on)
 		if f.haloOn == on then return end
 		f.haloOn = on
-		UI.Tween("halo" .. tostring(f), 0.3, on and 0 or 0.95, on and 0.95 or 0, function(v) f.halo:SetVertexColor(1, 0.85, 0.4, v) end)
+		UI.Tween("halo" .. tostring(f), 0.3, on and 0 or 0.95, on and 0.95 or 0, function(v) if ns.Style().flat then f.halo:SetVertexColor(0.30, 0.64, 1, v * 0.7) else f.halo:SetVertexColor(1, 0.85, 0.4, v) end end)
 	end
 	return f
 end
@@ -509,7 +612,7 @@ end
 function UI.Edit(parent, w, h, size, placeholder, maxBytes)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetSize(w, h)
-	e:SetFont(UI.TEXT, size, "")
+	UI.OnStyle(function() local q, k = UI.Face(UI.TEXT, size) e:SetFont(q, k, "") end)
 	e:SetAutoFocus(false)
 	e:SetMaxBytes(maxBytes or 200)
 	e:SetTextColor(1, 1, 1, 1)
