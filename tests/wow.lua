@@ -18,6 +18,14 @@ end
 function W:Send(from, prefix, text, chan, to)
 	assert(#text <= 255, "Nachricht zu lang (" .. #text .. "): " .. text)
 	if self.lock then return 11 end
+	if self.limit then -- der Server lässt kurz zehn durch, dann eine je Sekunde
+		local k = from.name .. prefix
+		self.bucket = self.bucket or {}
+		local b = self.bucket[k] or { n = 10, t = self.now } self.bucket[k] = b
+		b.n, b.t = math.min(10, b.n + self.now - b.t), self.now
+		if b.n < 1 then self.choked = (self.choked or 0) + 1 return 3 end
+		b.n = b.n - 1
+	end
 	self.sent[#self.sent + 1] = { t = self.now, from = from.name, to = to, chan = chan, prefix = prefix, text = text }
 	if chan == "WHISPER" then
 		local c = self.clients[to]
@@ -26,6 +34,14 @@ function W:Send(from, prefix, text, chan, to)
 			return 0
 		end
 		self.mail[#self.mail + 1] = { at = self.now + LAG, to = to, ev = { "CHAT_MSG_ADDON", prefix, text, chan, from.name } }
+	elseif chan == "PARTY" or chan == "RAID" then
+		assert((chan == "RAID") == from.env.IsInRaid(), "falscher Gruppenkanal")
+		if not from.group then return 5 end
+		for name in pairs(self.clients) do
+			local with = name == from.name
+			for _, n in ipairs(from.group) do with = with or n == name end
+			if with and not self.drop[name] then self.mail[#self.mail + 1] = { at = self.now + LAG, to = name, ev = { "CHAT_MSG_ADDON", prefix, text, chan, from.name } } end
+		end
 	else
 		for name, c in pairs(self.clients) do
 			if c.guild and c.guild == from.guild then self.mail[#self.mail + 1] = { at = self.now + LAG, to = name, ev = { "CHAT_MSG_ADDON", prefix, text, chan, from.name } } end

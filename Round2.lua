@@ -1,5 +1,5 @@
 -- Stammtisch – Round2: Regeln der großen Runden für 2 bis 20 Leute. Gobbo-Bombe, Lavaboden, Roulette
--- Wie in Round.lua ist der Chat des Servers das Protokoll. 101 bis 150 heißt „dieses Ziel, dieses Feld, dieser Einsatz", 1 bis 50000 ist die Lava.
+-- Wie in Round.lua ist der Chat des Servers das Protokoll. 101 bis 200 heißt „dieses Ziel, dieses Feld, dieser Einsatz", 1 bis 50000 ist die Lava.
 local _, ns = ...
 local K = ns.RoundRules
 local AT, LAVA, FIELDS, PASS = 100, 50000, 16, 50
@@ -157,6 +157,9 @@ function K:Fits(i, spot)
 	end
 	return true
 end
+-- Zeichen für einen Einsatz. Gerade Drehungen haben andere Zahlen als ungerade: Wer zu spät setzt, landet nicht in der nächsten.
+local function base(s) return AT + (s.nr % 2 == 0 and PASS or 0) end
+function K:Spot(spot) return base(self) + spot end
 function R.begin(s) nets(s) spinNext(s) end
 function R.entry(s, i, v, max, t)
 	local bank = bankOf(s)
@@ -171,7 +174,7 @@ function R.entry(s, i, v, max, t)
 		if s.opt.cap and -s.net[bank] >= s.opt.cap then s:Push("broke", bank) finish(s) else spinNext(s) end
 		return true
 	end
-	local spot = max - AT
+	local spot = max - base(s)
 	if not s.due[i] or spot < 1 or spot > PASS then return end
 	if not s:Fits(i, spot) then s:Push("full", i, { spot = spot }) return true end
 	s.t, s.due[i] = t, nil

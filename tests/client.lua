@@ -196,7 +196,8 @@ function Client:Load()
 	env.GetBuildInfo = function() return "1.60.1", "1", "x", 16001 end
 	env.UnitName = function(u) if u == "player" then return self.first, self.last end
 		local i = u:match("^party(%d)$") if i then return (self.group or {})[tonumber(i)] end
-		if u:find("^raid") then return end return self.npc and self.npc[1], self.npc and self.npc[2] end
+		local k = tonumber(u:match("^raid(%d+)$") or nil)
+		if k then if not env.IsInRaid() then return end if k == 1 then return self.first, self.last end return self.group[k - 1] end return self.npc and self.npc[1], self.npc and self.npc[2] end
 	env.UnitClass = function() return "Krieger", "WARRIOR" end
 	env.UnitGUID = function() return "Player-" .. self.name end
 	env.UnitLevel = function() return 60 end
@@ -216,7 +217,8 @@ function Client:Load()
 	env.GetPlayerTradeMoney = function() return self.give or 0 end
 	env.GetTargetTradeMoney = function() return self.get or 0 end
 	env.PlaySound, env.PlaySoundFile = function() end, function() end
-	env.IsInGroup, env.IsInRaid = function() return self.group ~= nil end, function() return false end
+	-- ab sechs Leuten ist es ein Schlachtzug. kind 2: Instanzgruppe, gibt es hier nicht
+	env.IsInGroup, env.IsInRaid = function(kind) return kind ~= 2 and self.group ~= nil end, function() return self.group ~= nil and #self.group > 4 end
 	env.UnitInParty = function(n) for _, g in ipairs(self.group or {}) do if g == n then return true end end return false end
 	env.UnitIsConnected = function(u) local n = env.UnitName(u) or u return w.clients[n] ~= nil and not w.drop[n] end
 	env.C_PartyInfo = env.C_PartyInfo or {}
@@ -237,7 +239,7 @@ function Client:Load()
 		if not line:find("^%s*#") and line:find("%.lua%s*$") and (o.ui or not line:find("^UI_")) then
 			local file = line:match("^%s*(.-)%s*$")
 			setfenv(assert(loadstring(source(file, o.tag), "@" .. (o.tag and o.tag .. "/" or "") .. file)), env)("Stammtisch", ns)
-			if file == "Core.lua" and not o.tag then ns.VERSION = o.version or "1.1.0" end
+			if file == "Core.lua" and not o.tag then ns.VERSION = o.version or "1.2.0" end
 		end
 	end
 	if not o.ui then ns.CreateUI = function() end end

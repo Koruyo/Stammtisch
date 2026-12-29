@@ -1,0 +1,209 @@
+-- Große Runden im Netz: bis zu zwanzig Leute über den Gruppenkanal, Weggehen, Gold, alte Versionen
+local W, Client = ...
+local L = assert(loadfile("tests/gruppe.lua"))(W, Client)
+local stand, G = L.stand, 10000
+local function heard(c, s) for _, t in ipairs(c.notices) do if t:find(s, 1, true) then return true end end return false end
+local function group(n, o)
+	local w, c = L.group(n, o) w.limit = true
+	return w, c
+end
+-- alle bis auf skip machen mit, jeder braucht etwas anders lang
+local function lobby(w, c, game, mode, stake, cap, skip)
+	c[1].ns.RoundOpen(game, mode, stake and stake * 100, cap and cap * 100)
+	w:Run(2)
+	for i = 2, #c do if not (skip and skip[i]) then local id = next(c[i].ns.incoming) if id then c[i].ns.Accept(id, true) end if i % 3 == 0 then w:Run(0.5) end end end
+	w:Run(8)
+end
+local function start(T, w, c, ...)
+	lobby(w, c, ...)
+	T.eq(#c[1].ns.round.seats, #c, "alle da")
+	c[1].ns.RoundStart()
+	for _ = 1, 60 do w:Run(0.5) local all = true for _, x in ipairs(c) do all = all and x.ns.round and x.ns.round.state == "play" end if all then break end end
+	for i, x in ipairs(c) do T.eq(x.ns.round and x.ns.round.state, "play", x.name) T.eq(x.ns.round.me, x == c[1] and 1 or x.ns.round.me, i) end
+end
+local function act(x)
+	local r = x.ns.round
+	if not r or r.state ~= "play" then return end
+	local S, N = r.S, x.ns
+	if r.game == "bombe" then
+		if N.RoundMine() then local j repeat j = math.random(#r.seats) until j ~= r.me and S.live[j] N.RoundPass(j) end
+	elseif r.game == "lava" then
+		if N.RoundMine() then local f repeat f = math.random(16) until S.floor[f] N.RoundPick(f) end
+	elseif r.me == (r.bank or 1) then if N.RoundMine() then N.RoundSpin() end
+	elseif N.RoundMine() then N.RoundBet(math.random(50)) end
+end
+local function play(T, w, c, max)
+	for _ = 1, max or 900 do
+		local on
+		for _, x in ipairs(c) do act(x) on = on or x.ns.round and x.ns.round.state == "play" end
+		if not on then return end
+		w:Run(0.5)
+	end
+	T.ok(false, "wird nicht fertig")
+end
+-- jeder Verlierer schuldet dem Sieger genau den Einsatz, sonst nichts
+local function paid(T, c, stake)
+	local win
+	for i, x in ipairs(c) do if stand(x, c[i % #c + 1].name) > 0 then win = i end end
+	T.ok(win, "einer bekommt")
+	for i, x in ipairs(c) do for j, y in ipairs(c) do if i ~= j then T.eq(stand(x, y.name), i == win and stake or j == win and -stake or 0, x.name .. "/" .. y.name) end end end
+	return win
+end
+-- Stand mit der Bank, Platz für Platz
+local function banked(T, c, stake)
+	local sum = 0
+	for i = 2, #c do
+		local a, b = stand(c[i], c[1].name), stand(c[1], c[i].name)
+		T.ok(math.abs(a + b) < 1e-6, c[i].name .. " " .. a .. "/" .. b)
+		sum = sum + a
+		for j = 2, #c do if i ~= j then T.eq(stand(c[i], c[j].name), 0) end end
+	end
+	return sum
+end
+
+return {
+	["Zu zwanzigst: Bombe um Gold, jeder schuldet dem Sieger den Einsatz"] = function(T)
+		local w, c = group(20)
+		start(T, w, c, "bombe", "5", 10) play(T, w, c) w:Run(40)
+		paid(T, c, 10)
+	end,
+	["Zu zwanzigst: Lavaboden, alle sehen dasselbe"] = function(T)
+		local w, c = group(20)
+		start(T, w, c, "lava", "g", 10)
+		play(T, w, c)
+		for _, x in ipairs(c) do T.eq(x.ns.round.S.win[1], c[1].ns.round.S.win[1]) for f = 1, 16 do T.eq(x.ns.round.S.floor[f], c[1].ns.round.S.floor[f]) end end
+		w:Run(40) paid(T, c, 10)
+	end,
+	["Zu zwanzigst: Roulette, gebucht wird nur mit der Bank und nie über ihre Grenze"] = function(T)
+		local w, c = group(20)
+		start(T, w, c, "roulette", "3", 10, 400)
+		T.eq(c[7].ns.round.S.opt.cap, 40) play(T, w, c) w:Run(40)
+		T.ok(banked(T, c, 10) <= 400) local S = c[1].ns.round.S
+		for i = 2, 20 do local k = c[i].ns.round.me T.eq(stand(c[i], "Anna"), S.net[k] * 10) end
+	end,
+	["Der Start dauert zu zwanzigst nur Sekunden und WoW drosselt nichts"] = function(T)
+		local w, c = group(20)
+		lobby(w, c, "bombe", "5") local t = w.now
+		c[1].ns.RoundStart()
+		repeat w:Run(0.25) until c[20].ns.round.state == "play" or w.now > t + 30
+		T.ok(w.now - t < 8, "nach " .. w.now - t) T.eq(w.choked, nil)
+	end,
+	["Nachrichten gehen verloren, trotzdem sitzen am Ende alle gleich"] = function(T)
+		math.randomseed(5)
+		local w, c = group(12)
+		local send = w.Send
+		w.Send = function(self, ...) local n = #self.mail local r = send(self, ...) for i = #self.mail, n + 1, -1 do if self.mail[i].ev[1] == "CHAT_MSG_ADDON" and math.random(4) == 1 then table.remove(self.mail, i) end end return r end
+		c[1].ns.RoundOpen("lava", "w", 1000)
+		for _ = 1, 20 do w:Run(1) for i = 2, 12 do local id = next(c[i].ns.incoming) if id then c[i].ns.Accept(id, true) end end end
+		T.eq(#c[1].ns.round.seats, 12)
+		for _ = 1, 4 do if c[1].ns.round.state == "lobby" then c[1].ns.RoundStart() end w:Run(35) end
+		for i = 1, 12 do T.eq(c[i].ns.round.state, "play", i) end
+		play(T, w, c) w:Run(60) paid(T, c, 10)
+	end,
+	["Bombe und Lavaboden brauchen drei, Roulette reichen zwei"] = function(T)
+		local w, c = group(2)
+		lobby(w, c, "bombe", "5") c[1].ns.RoundStart() T.eq(c[1].ns.round.state, "lobby") T.ok(heard(c[1], "mindestens drei"))
+		c[1].ns.RoundLeave() w:Run(3) T.eq(c[2].ns.round, nil)
+		start(T, w, c, "roulette", "3") play(T, w, c)
+	end,
+	["Mit einer älteren Version kommt keine Einladung an"] = function(T)
+		local w, c = group(4, { nil, nil, nil, { tag = "v1.1.1" } })
+		lobby(w, c, "bombe", "5") T.eq(#c[1].ns.round.seats, 3) T.eq(next(c[4].ns.incoming), nil)
+		w, c = group(2, { nil, { tag = "v1.1.1" } })
+		c[1].ns.RoundOpen("bombe", "5") T.eq(c[1].ns.round, nil) T.ok(heard(c[1], "Stammtisch 1.2"))
+	end,
+	["Absagen, gehen, auflösen, und wer nur zuhört, bekommt nichts"] = function(T)
+		local w, c = group(8)
+		lobby(w, c, "lava", "g", nil, nil, { [7] = true, [8] = true })
+		c[7].ns.Decline((next(c[7].ns.incoming))) w:Run(3) T.eq(c[1].ns.round.nope, 1) T.eq(c[8].ns.round, nil)
+		c[3].ns.RoundLeave() w:Run(6) T.eq(#c[1].ns.round.seats, 5) for i = 2, 6 do if i ~= 3 then T.eq(#c[i].ns.round.seats, 5) end end
+		c[1].ns.RoundAsk() w:Run(3) T.ok(next(c[3].ns.incoming), "darf wieder gefragt werden")
+		c[1].ns.RoundLeave() w:Run(3) for i = 2, 8 do T.eq(c[i].ns.round, nil) T.eq(next(c[i].ns.incoming), nil) end
+	end,
+	["Wer schon in einer Runde ist, wird nicht gestört"] = function(T)
+		local w, c = group(6)
+		lobby(w, c, "bombe", "5", nil, nil, { [6] = true }) T.eq(c[6].ns.RoundOpen("lava", "g"), true) w:Run(8)
+		for i = 1, 5 do T.eq(c[i].ns.round.game, "bombe") T.eq(next(c[i].ns.incoming), nil) end
+	end,
+	["Fremde: ohne Gold egal, mit Gold bleibt nur der Neue draußen"] = function(T)
+		-- Emil ist nicht in der Gilde, nur mit Anna befreundet
+		local function strange()
+			local w, c = group(5, { nil, nil, nil, nil, { guild = false } })
+			c[1].ns.Mine().friends.Emil = { state = "ok", since = 1 } c[5].ns.Mine().friends.Anna = { state = "ok", since = 1 }
+			c[1].ns.GreetFriends() c[5].ns.GreetFriends() w:Run(10)
+			return w, c
+		end
+		local w, c = strange()
+		start(T, w, c, "bombe", "5") play(T, w, c)
+		w, c = strange()
+		lobby(w, c, "bombe", "5", 10) w:Run(5) T.eq(#c[1].ns.round.seats, 4) T.eq(c[5].ns.round, nil) T.ok(heard(c[5], "müssen sich alle kennen")) for i = 2, 4 do T.eq(#c[i].ns.round.seats, 4) end
+	end,
+	["Roulette: Grenze der Bank und Risiko der Mitspieler werden geprüft"] = function(T)
+		local w, c = group(3)
+		T.ok(not c[1].ns.RoundOpen("roulette", "3", 1000, 900)) T.ok(heard(c[1], "mindestens"))
+		T.ok(not c[1].ns.RoundOpen("roulette", "3", 1000)) c[1].money = 50 * G
+		T.ok(not c[1].ns.RoundOpen("roulette", "3", 1000, 6000)) T.ok(heard(c[1], "nicht dabei"))
+		T.eq(c[1].ns.RoundRisk("roulette", "10", 1000), 10000) T.eq(c[1].ns.RoundRisk("bombe", "10", 1000), 1000)
+		c[1].money = 1000 * G c[2].money = 25 * G c[3].ns.db.opts.goldMax = 25
+		T.ok(c[1].ns.RoundOpen("roulette", "3", 1000, 6000)) w:Run(3) T.eq(next(c[3].ns.incoming), nil, "3 mal 10 ist über seiner Grenze")
+		local i = c[2].ns.incoming[(next(c[2].ns.incoming))] T.eq(i.cap, 6000) T.eq(i.risk, 3000) c[2].ns.Accept(i.id, true) T.eq(c[2].ns.round, nil) T.ok(heard(c[2], "nicht dabei"))
+	end,
+	["Wer geht, zahlt, der Rest spielt weiter"] = function(T)
+		local w, c = group(10)
+		start(T, w, c, "bombe", "10", 10)
+		c[4].ns.RoundLeave() c[9].ns.RoundLeave() w:Run(1) L.ungroup(w, c[6].name, "leave") w:Run(8)
+		T.eq(c[1].ns.round.S.gone[c[2].ns.round.me], nil) play(T, w, c) w:Run(80)
+		local win = paid(T, c, 10) T.ok(win ~= 4 and win ~= 9 and win ~= 6)
+	end,
+	["Neu geladen: das Ergebnis kommt nach, auch beim Roulette"] = function(T)
+		for _, g in ipairs({ { "lava", "g" }, { "roulette", "3" } }) do
+			local w, c = group(9)
+			start(T, w, c, g[1], g[2], 10, g[1] == "roulette" and 400 or nil)
+			for _ = 1, 3 do for _, x in ipairs(c) do act(x) end w:Run(1) end
+			local alive = c[1].ns.round and c[1].ns.round.state == "play" c[5]:Reload() w:Run(5) T.eq(c[5].ns.round, nil)
+			for _ = 1, 400 do
+				for i, x in ipairs(c) do if i ~= 5 then act(x) end end w:Run(0.5)
+				if not c[1].ns.round or c[1].ns.round.state ~= "play" then break end
+				c[2].ns.RoundKickAll()
+			end
+			T.eq(c[1].ns.round.state, "over") w:Run(100) T.eq(next(c[5].ns.Mine().rounds) ~= nil, true)
+			if g[1] == "lava" then paid(T, c, 10) else banked(T, c, 10) for _, e in pairs(c[5].ns.Mine().rounds) do T.ok(e.win) end end
+		end
+	end,
+	["Mehrere, die schlafen, fliegen zusammen raus"] = function(T)
+		local w, c = group(8)
+		start(T, w, c, "lava", "g", 10)
+		for i = 1, 4 do act(c[i]) end w:Run(20) c[1].ns.RoundKickAll() w:Run(2) for i = 1, 8 do T.eq(c[1].ns.round.S.gone[i], nil) end
+		w:Run(25) c[1].ns.RoundKickAll() w:Run(4) local n = 0 for i = 1, 8 do if c[2].ns.round.S.out[i] == "kick" then n = n + 1 end end T.eq(n, 4)
+		play(T, w, { c[1], c[2], c[3], c[4] }) w:Run(40) T.ok(paid(T, c, 10) <= 4)
+	end,
+	["Den Lavawurf macht einer, fällt er aus, der nächste"] = function(T)
+		local w, c = group(5)
+		start(T, w, c, "lava", "g")
+		local n = #w.rolls w:Run(20) T.eq(#w.rolls, n, "vor der Wahl würfelt nichts")
+		for i = 1, 5 do act(c[i]) end w:Run(2.5) local lava = 0 for k = n + 1, #w.rolls do if w.rolls[k].hi == 50000 then lava = lava + 1 end end T.eq(lava, 1)
+		if c[1].ns.round.state ~= "play" then return end
+		for _, x in ipairs(c) do act(x) end c[1].env.RandomRoll = function() end w:Run(12)
+		T.ok(c[2].ns.round.S.nr > 2 or c[2].ns.round.state == "over")
+	end,
+	["Beim Roulette dreht nur die Bank, geht sie, zählt der Stand"] = function(T)
+		local w, c = group(6)
+		start(T, w, c, "roulette", "10", 10, 400)
+		local n = #w.rolls w:Run(20) T.eq(#w.rolls, n) for i = 2, 6 do c[i].ns.RoundBet(38) end w:Run(2) T.eq(#w.rolls, n + 5, "noch nicht gedreht")
+		c[1].ns.RoundSpin() w:Run(2) T.eq(c[3].ns.round.S.nr, 2) for i = 2, 6 do c[i].ns.RoundBet(39) end w:Run(1)
+		c[1].ns.RoundLeave() w:Run(30) for i = 2, 6 do T.eq(c[i].ns.round.state, "over") T.eq(math.abs(stand(c[i], "Anna")), 10) end banked(T, c, 10)
+	end,
+	["Ein Einsatz, der zu spät kommt, zählt nicht für die nächste Drehung"] = function(T)
+		local w, c = group(3)
+		start(T, w, c, "roulette", "3")
+		c[2].ns.RoundBet(38) w:Run(1) c[1].ns.RoundSpin() c[3].ns.RoundBet(39) w:Run(1)
+		T.eq(c[1].ns.round.S.nr, 2) T.eq(next(c[1].ns.round.S.bets), nil)
+	end,
+	["Ergebnisse, die nicht sein können, glaubt keiner"] = function(T)
+		local w, c = group(4)
+		start(T, w, c, "roulette", "3", 10, 400)
+		local id = c[1].ns.round.id c[2]:Reload() w:Run(5)
+		local e = c[2].ns.Mine().rounds[id]
+		for _, s in ipairs({ "2", "n1.1.1.1", "n-50.50.0.0", "n0.0.0", "nx.0.0.0", "n0.0.0.0.0", "n0.5.-0.5.0" }) do for _, i in ipairs({ 1, 3, 4 }) do c[i].ns.Tell(c[2].name, "QE", id, s) end w:Run(3) T.eq(e.win, nil, s) end
+	end,
+}

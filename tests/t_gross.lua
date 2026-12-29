@@ -96,23 +96,23 @@ return {
 	["Roulette: setzen, drehen, abrechnen nur mit der Bank"] = function(T)
 		local s = new(rules(), "roulette", "3", 4, 3)
 		T.eq(s.nr, 1) T.ok(not s.due[1]) T.ok(s.due[2] and s.due[3] and s.due[4])
-		T.ok(not s:Entry(1, 5, 37, 1), "ohne Einsatz kein Dreh") T.ok(not s:Entry(1, 1, AT + 38, 1), "die Bank setzt nicht")
-		s:Entry(2, 1, AT + 38, 1) T.ok(not s:Entry(2, 1, AT + 39, 1), "nur einmal") s:Entry(3, 1, AT + 15, 1) s:Entry(4, 1, AT + 50, 1) T.ok(s.due[1])
+		T.ok(not s:Entry(1, 5, 37, 1), "ohne Einsatz kein Dreh") T.ok(not s:Entry(1, 1, s:Spot(38), 1), "die Bank setzt nicht")
+		s:Entry(2, 1, s:Spot(38), 1) T.ok(not s:Entry(2, 1, s:Spot(39), 1), "nur einmal") T.ok(not s:Entry(3, 1, AT + 50 + 15, 1), "Zeichen der nächsten Drehung") s:Entry(3, 1, s:Spot(15), 1) s:Entry(4, 1, s:Spot(50), 1) T.ok(s.due[1])
 		T.ok(not s:Entry(2, 15, 37, 1), "nur die Bank dreht") s:Entry(1, 15, 37, 1) -- 14, rot
 		T.eq(s.net[2], 1) T.eq(s.net[3], 35) T.eq(s.net[4], 0) T.eq(s.net[1], -36) T.eq(s.nr, 2)
-		s:Entry(2, 1, AT + 38, 2) s:Entry(1, 1, 37, 2) T.eq(s.net[2], 0, "bei der Null verliert Rot") T.eq(s.net[3], 35, "wer nicht gesetzt hat, setzt aus") T.eq(s.nr, 3)
-		for i = 2, 4 do s:Entry(i, 1, AT + 50, 3) end wins(T, s, 3) T.eq(s:Result(), "n-35.0.35.0")
+		s:Entry(2, 1, s:Spot(38), 2) s:Entry(1, 1, 37, 2) T.eq(s.net[2], 0, "bei der Null verliert Rot") T.eq(s.net[3], 35, "wer nicht gesetzt hat, setzt aus") T.eq(s.nr, 3)
+		for i = 2, 4 do s:Entry(i, 1, s:Spot(50), 3) end wins(T, s, 3) T.eq(s:Result(), "n-35.0.35.0")
 	end,
 	["Roulette: Grenze der Bank gilt nach der Reihenfolge und wird nie überschritten"] = function(T)
 		local K = rules()
 		local s = new(K, "roulette", "3", 4, 1, { cap = 36 })
-		s:Entry(2, 1, AT + 8, 1) T.ok(s.bets[2]) s:Entry(3, 1, AT + 8, 1) T.eq(s.bets[3], nil) T.ok(s.due[3], "darf anders setzen") T.eq(s.ev[#s.ev].k, "full")
-		T.ok(not s:Fits(3, 8)) T.ok(s:Fits(3, 9), "andere Zahl geht") s:Entry(3, 1, AT + 9, 1) T.ok(s.bets[3]) s:Entry(4, 1, AT + 39, 1) T.ok(s.bets[4])
+		s:Entry(2, 1, s:Spot(8), 1) T.ok(s.bets[2]) s:Entry(3, 1, s:Spot(8), 1) T.eq(s.bets[3], nil) T.ok(s.due[3], "darf anders setzen") T.eq(s.ev[#s.ev].k, "full")
+		T.ok(not s:Fits(3, 8)) T.ok(s:Fits(3, 9), "andere Zahl geht") s:Entry(3, 1, s:Spot(9), 1) T.ok(s.bets[3]) s:Entry(4, 1, s:Spot(39), 1) T.ok(s.bets[4])
 		math.randomseed(3) local broke
 		for _ = 1, 300 do
 			local cap = math.random(1, 60) s = new(K, "roulette", "10", 6, 1, { cap = cap })
 			for _ = 1, 400 do if s.phase == "over" then break end
-				for i = 2, 6 do if s.due[i] then local f = math.random(50) s:Entry(i, 1, AT + f, 1) end end
+				for i = 2, 6 do if s.due[i] then local f = math.random(50) s:Entry(i, 1, s:Spot(f), 1) end end
 				s:Entry(1, math.random(37), 37, 1) local sum = 0 for i = 1, 6 do sum = sum + s.net[i] end T.eq(sum, 0) T.ok(-s.net[1] <= cap, "Bank verliert höchstens " .. cap)
 			end
 			T.eq(s.phase, "over") for _, e in ipairs(s.ev) do broke = broke or e.k == "broke" end
@@ -121,15 +121,15 @@ return {
 	end,
 	["Roulette: wer geht, behält seinen Stand, geht die Bank, ist Schluss"] = function(T)
 		local s = new(rules(), "roulette", "10", 4)
-		for i = 2, 4 do s:Entry(i, 1, AT + 38, 1) end s:Entry(1, 2, 37, 1) for i = 2, 4 do T.eq(s.net[i], 1) end
-		for i = 2, 3 do s:Entry(i, 1, AT + 38, 2) end s:Entry(4, 1, 2000, 2) T.ok(s.due[1], "die anderen haben gesetzt") s:Entry(1, 3, 37, 2) T.eq(s.net[4], 1) T.eq(s.net[2], 0)
-		s:Entry(2, 1, AT + 38, 3) s:Entry(1, 1, 2000, 3) T.eq(s.phase, "over") T.eq(s:Result(), "n-1.0.0.1", "offener Einsatz gilt nicht")
-		s = new(rules(), "roulette", "3", 2) s:Entry(2, 1, AT + 5, 1) s:Entry(2, 1, 2000, 1) T.eq(s.phase, "over") T.eq(s:Result(), "n0.0")
+		for i = 2, 4 do s:Entry(i, 1, s:Spot(38), 1) end s:Entry(1, 2, 37, 1) for i = 2, 4 do T.eq(s.net[i], 1) end
+		for i = 2, 3 do s:Entry(i, 1, s:Spot(38), 2) end s:Entry(4, 1, 2000, 2) T.ok(s.due[1], "die anderen haben gesetzt") s:Entry(1, 3, 37, 2) T.eq(s.net[4], 1) T.eq(s.net[2], 0)
+		s:Entry(2, 1, s:Spot(38), 3) s:Entry(1, 1, 2000, 3) T.eq(s.phase, "over") T.eq(s:Result(), "n-1.0.0.1", "offener Einsatz gilt nicht")
+		s = new(rules(), "roulette", "3", 2) s:Entry(2, 1, s:Spot(5), 1) s:Entry(2, 1, 2000, 1) T.eq(s.phase, "over") T.eq(s:Result(), "n0.0")
 		s = new(rules(), "roulette", "3", 3, 1, { bank = 2 }) T.ok(s.due[1] and s.due[3] and not s.due[2])
 	end,
 	["Roulette: die Bank wird nur weggeschickt, wenn sie dran ist"] = function(T)
 		local s = new(rules(), "roulette", "3", 3)
-		T.ok(not s:Entry(2, 1, 2001, 500)) for i = 2, 3 do s:Entry(i, 1, AT + 38, 500) end T.ok(s:Entry(2, 1, 2001, 600)) T.eq(s.phase, "over")
+		T.ok(not s:Entry(2, 1, 2001, 500)) for i = 2, 3 do s:Entry(i, 1, s:Spot(38), 500) end T.ok(s:Entry(2, 1, 2001, 600)) T.eq(s.phase, "over")
 	end,
 	["Zu zwanzigst endet jede Runde mit einem Ergebnis, egal wer wann geht"] = function(T)
 		local K = rules() math.randomseed(11)
@@ -143,7 +143,7 @@ return {
 				if math.random(150) == 1 then s:Entry(i, 1, 2000, t) end
 				if g[1] == "bombe" then i = s.turn or i if math.random(2) == 1 then s:Entry(i, 1, AT + math.random(n), t) end s:Entry(i, math.random(s.cur), s.cur, t)
 				elseif g[1] == "lava" then s:Entry(i, 1, AT + math.random(16), t) s:Entry(i, math.random(LAVA), LAVA, t)
-				else s:Entry(i, 1, AT + math.random(50), t) if next(s.due) == 1 then s:Entry(1, math.random(37), 37, t) end end
+				else s:Entry(i, 1, s:Spot(math.random(50)), t) if next(s.due) == 1 then s:Entry(1, math.random(37), 37, t) end end
 			end
 			T.eq(s.phase, "over", g[1] .. " zu " .. n) T.ok(#s.win >= 1)
 			if g[1] ~= "roulette" then T.eq(#s.win, 1) T.ok(not s.gone[s.win[1]]) end

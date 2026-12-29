@@ -24,6 +24,10 @@ function ns.CommLocked()
 	return locked and true or false
 end
 
+-- der Kanal, den alle in meiner Gruppe hören
+local GROUPS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
+local function groupChan() return IsInGroup(2) and "INSTANCE_CHAT" or IsInRaid() and "RAID" or "PARTY" end
+
 local function pump(elapsed)
 	local busy = false
 	local locked = ns.CommLocked()
@@ -34,7 +38,7 @@ local function pump(elapsed)
 			-- frei geschriebener Text geht über den dafür vorgesehenen protokollierten Weg
 			local fn = m.logged and C_ChatInfo.SendAddonMessageLogged or C_ChatInfo.SendAddonMessage
 			local text = m.build and m.build() or m.text
-			local res = text and fn(prefix, text, m.chan, m.to)
+			local res = text and fn(prefix, text, m.chan == "GROUP" and groupChan() or m.chan, m.to)
 			if res == 3 or res == 8 or res == 11 then -- gedrosselt oder gesperrt: später nochmal
 				Q.tokens = 0
 				break
@@ -71,6 +75,12 @@ end
 function ns.Shout(...) shout(GAME, ...) end
 -- Ruf an die Gilde auf dem Chatkanal (Wochenliste, Gruppensuche). logged: enthält frei geschriebenen Text
 function ns.ShoutChat(text, logged) if guildTag then enqueue(CHAT, { chan = "GUILD", logged = logged, text = guildTag .. ":" .. text }) end end
+
+-- An alle in der Gruppe, für große Runden: eine Nachricht statt neunzehn. Ohne Bestätigung, darum wiederholt Round.lua, was wichtig ist.
+function ns.TellGroup(...)
+	local text = table.concat({ ... }, ":")
+	enqueue(GAME, { chan = "GROUP", build = function() return IsInGroup() and text or nil end })
+end
 
 ---------------------------------------------------------------- Zuverlässige Nachrichten an einen Spieler
 -- Jede Nachricht hat eine laufende Nummer und wird wiederholt, bis der andere sie bestätigt.
@@ -457,12 +467,13 @@ function ns.Heard(name, uid)
 	end
 end
 -- Kann der andere um Gold spielen? Ab 1.1.0, nil: Version noch unbekannt. Nummern ab 6 sind von vor dem Neustart.
-function ns.Supports(name)
+-- minor: ab dieser zweiten Stelle, 2 für die großen Runden
+function ns.Supports(name, minor)
 	local p = ns.players[name]
 	if not p or not p.version then return nil end
 	local a, b = p.version:match("^(%d+)%.(%d+)")
 	a, b = tonumber(a), tonumber(b)
-	return a ~= nil and a < 6 and (a > 1 or a == 1 and b >= 1)
+	return a ~= nil and a < 6 and (a > 1 or a == 1 and b >= (minor or 1))
 end
 local statusTimer
 function ns.BroadcastStatus()
@@ -650,9 +661,13 @@ end
 local function onMessage(prefix, text, chan, sender)
 	-- Während mancher Kämpfe ist der Inhalt gesperrt. Der Absender wiederholt ihn dann später.
 	if ns.Secret(prefix, text, chan, sender) then return end
-	if not CAP[prefix] or (chan ~= "GUILD" and chan ~= "WHISPER") then return end
+	if not CAP[prefix] or (chan ~= "GUILD" and chan ~= "WHISPER" and not GROUPS[chan]) then return end
 	sender = ns.Full(sender)
 	if not sender then return end
+	if GROUPS[chan] then
+		if prefix == GAME and not ns.IsMe(sender) and ns.CanTalk(sender) then ns.OnGroup(sender, ns.Split(text, ":")) end
+		return
+	end
 	if chan == "GUILD" then
 		-- Nur Nachrichten der Gilde, in der wir jetzt gerade sind. Nachzügler der alten Gilde fallen hier raus.
 		local tag, rest = text:match("^(%x+):(.*)$")

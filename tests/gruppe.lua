@@ -1,7 +1,7 @@
 -- Gemeinsames für Runden: Gruppe aufbauen und verlassen wie im Spiel, Würfe sieht nur die eigene Gruppe.
 -- Aufruf: local L = assert(loadfile("tests/gruppe.lua"))(W, Client)
 local W, Client = ...
-local L = { G = 10000, NAMES = { "Anna", "Bert", "Cora", "Dora", "Emil", "Fred" } }
+local L = { G = 10000, NAMES = { "Anna", "Bert", "Cora", "Dora", "Emil", "Fred", "Gina", "Hugo", "Ida", "Jörn", "Karl", "Lena", "Moritz", "Nele", "Otto", "Paula", "Quirin", "Rosa", "Sven", "Tilda" } }
 local function mate(w, a, b) if a == b then return true end local c = w.clients[a] for _, n in ipairs(c and c.group or {}) do if n == b then return true end end return false end
 -- Wurf: nur die Gruppe des Werfers sieht ihn (wie im Spiel)
 function W:Roll(from, lo, hi)
