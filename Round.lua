@@ -461,6 +461,7 @@ local function book(id, e, win)
 	e.win = win
 	for i in ipairs(e.seats) do if i ~= e.me and (i == win or win == e.me) then pair(id, e, i, win) end end
 end
+local knows = {} -- [Kennung][Platz]: hat mir das Ergebnis schon selbst gemeldet
 settle = function(r)
 	if not r.stake then return end
 	if r.bots then
@@ -471,7 +472,11 @@ settle = function(r)
 	local e = ns.Mine().rounds[r.id]
 	if not e then return end
 	book(r.id, e, r.S.win[1])
-	others(r, function(n) ns.Tell(n, "QE", r.id, e.win) end)
+	-- Wer weg ist, erfährt es gleich. Die anderen haben es wohl selbst gesehen: Sie bekommen es nacheinander und nur, wenn sie sich nicht
+	-- schon gemeldet haben. Sonst stauen sich zu fünft die Nachrichten, wenn gleich die nächste Runde kommt.
+	local function tell(gone) for i, s in ipairs(r.seats) do if i ~= r.me and (r.S.gone[i] or r.S.away[i] or false) == gone and not (knows[r.id] and knows[r.id][i]) then ns.Tell(s.name, "QE", r.id, e.win) end end end
+	tell(true)
+	C_Timer.After(1 + 4 * r.me, function() tell(false) end)
 end
 
 -- Wer das Ende nicht gesehen hat, fragt die anderen. votes[Kennung][Platz] = Sieger, running: bis wann es bei einem anderen noch läuft
@@ -632,9 +637,11 @@ ns.On("ROUNDSTART", function(r) if r.moves then moves(r) end end)
 function on.QE(from, id, w)
 	local e = ns.Mine().rounds[id]
 	w = tonumber(w)
-	if not e or e.win or not w or w < 0 or w > #e.seats or w % 1 ~= 0 then return end
+	if not e or not w or w < 0 or w > #e.seats or w % 1 ~= 0 then return end
 	local i for k, n in ipairs(e.seats) do if n == from then i = k end end
 	if not i or i == e.me then return end
+	if w > 0 then knows[id] = knows[id] or {} knows[id][i] = true end
+	if e.win then return end
 	if w == 0 then running[id] = GetTime() + 45 again(id, 45) return end
 	if w == e.me and not e.left then pair(id, e, i, w) end -- er sagt selbst, dass er mir etwas schuldet
 	local first = not votes[id]

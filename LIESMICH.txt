@@ -29,7 +29,7 @@ Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und j
 Runden mit der Gruppe: Hoher Wurf, Todeswurf und Einundzwanzig für bis zu fünf Leute, Kniffel für bis zu vier.
    Einer eröffnet, die anderen in der Gruppe bekommen eine Einladung, dann startet er. Kniffel als Runde geht nicht um Gold.
    Gewürfelt wird mit dem /roll des Servers. Einzelne Zeilen mit "1-1" oder sehr großen Zahlen im Chat gehören dazu, so verständigen sich die Addons.
-   Um Gold riskiert jeder nur seinen Einsatz, die Verlierer schulden ihn dem Gewinner. Wer mittendrin geht, ist raus und zahlt.
+   Um Gold riskiert jeder nur seinen Einsatz, die Verlierer schulden ihn dem Gewinner. Wer mittendrin geht, die Gruppe verlässt oder einen Mitspieler aus der Gruppe wirft, ist raus und zahlt.
    Wer 90 Sekunden nicht würfelt (Kniffel: drei Minuten), kann von den anderen rausgeworfen werden.
 Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.
 Handeln: Unter dem Handelsfenster steht, wer wem noch wie viel geben muss. Gezahltes Gold zieht das Addon vom Deckel ab.
