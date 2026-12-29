@@ -121,7 +121,7 @@ function P:Land(b)
 				if room < GAP and math.abs(x) <= self.x and y >= self.lo and y <= self.hi then
 					local near = 99
 					for _, o in ipairs(self.list) do
-						if o ~= b and (o.state == "film" or o.state == "rest") then near = math.min(near, len(x - (o.tx or o.x), y - (o.ty or o.y))) end
+						if o ~= b and (o.state == "film" or o.state == "rest" or o.state == "spot") then near = math.min(near, len(x - (o.tx or o.x), y - (o.ty or o.y))) end
 					end
 					if near > room then best, room = { x, y }, near end
 				end
@@ -163,7 +163,9 @@ function P:Move(b, out)
 		if len(b.vx, b.vy) < CALM or b.t > LONG then self:Land(b) end
 	end
 end
+-- "spot" ist nur ein freizuhaltender Platz, daran stößt niemand an
 function P:Bump(b, o, out)
+	if b.state == "spot" or o.state == "spot" then return end
 	if b.state ~= "fly" then b, o = o, b end
 	if b.state ~= "fly" then return end
 	local dx, dy = b.x - o.x, b.y - o.y
@@ -203,6 +205,11 @@ function Phys.Grip(o) return setmetatable({ o = o, held = false }, Grip) end
 function Grip:Down(x, y, t)
 	if self.held or not self.o.can() then return end
 	self.at, self.way = { x, y, t }, { { x, y, t } }
+end
+-- sofort in die Hand, zum Beispiel über einen Knopf
+function Grip:Take(x, y, t)
+	self.at, self.way, self.held = { x, y, t }, { { x, y, t } }, true
+	self.o.lift()
 end
 function Grip:Move(x, y, t)
 	if not self.at then return end

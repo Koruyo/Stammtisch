@@ -109,6 +109,8 @@ function UI.DiceTable(parent, w, h, edge, count)
 	-- x, y: Punkt auf dem Tisch (von der Mitte aus), z: Höhe in Kanten
 	local function put(d, x, y, z, size)
 		local k = size or 1
+		if d.ox then x, y, z = x + d.ox, y + d.oy, z + d.oz end -- Rest vom Aufnehmen, klingt ab
+		d.sx, d.sy, d.sz, d.sk = x, y, z, k
 		d:SetSize(px * CELL * k, px * CELL * k)
 		d:SetPoint("CENTER", top, "CENTER", x, y + z * CZ * px * k)
 		local up = math.max(0, z - 0.5)
@@ -118,9 +120,11 @@ function UI.DiceTable(parent, w, h, edge, count)
 		d.shade:SetAlpha((d.alpha or 1) * math.max(0.45, 0.95 - up * 0.2))
 	end
 	local function vis(d, on) d:SetShown(on) d.shade:SetShown(on) if not on then d.flash:Hide() d.halo:Hide() for _, s in ipairs(d.sparks) do s.t:Hide() end end end
-	local function start(d) return ns.DICEPATH[1], d.side end
-	local function hit(d, x, y, first)
+	local function knock(first)
 		if t:Heard() and (t.lastHit or 0) < GetTime() - 0.07 then t.lastHit = GetTime() ns.Sound(first and "clack" or "count") end
+	end
+	local function hit(d, x, y, first)
+		knock(first)
 		if not first then return end
 		local c = UI.DieColor(d.who)
 		d.flash:SetVertexColor(c[1], c[2], c[3], 1)
@@ -136,16 +140,143 @@ function UI.DiceTable(parent, w, h, edge, count)
 	end
 	function t:Heard() return t:IsVisible() end
 
+	---------------- Hand und Flug: gerechnet wird in Physik.lua, in Würfelkanten
+	local Y = SY * px -- Punkte je Kante in die Tiefe
+	local phys, grip
+	function t:Bounds(topY) phys = ns.Phys.New({ w = (w - 10) / px, h = (h - 10) / Y, top = topY and topY / Y }) end
+	t:Bounds()
+	-- Maus von der Tischmitte aus, in Punkten des Tisches
+	local function mouse()
+		local s = t:GetEffectiveScale()
+		local x, y = GetCursorPosition()
+		local cx, cy = t:GetCenter()
+		return x / s - (cx or 0), y / s - (cy or 0)
+	end
+	local function hand() local l = {} for _, d in ipairs(t.dice) do if d.mode == "hand" then l[#l + 1] = d.b end end return l end
+	-- Wer liegt wo: fliegende Würfel, liegende und die Plätze derer, die noch werfen
+	local function sync()
+		phys:Clear()
+		for _, d in ipairs(t.dice) do
+			if d.mode == "fly" then phys:Add(d.b)
+			elseif d.mode == "rest" or d.mode == "hover" or d.mode == "roll" or d.mode == "hand" then
+				phys:Add({ x = d.x / px, y = d.y / Y, z = 0.5, vx = 0, vy = 0, vz = 0, state = d.mode == "rest" and "rest" or "spot" })
+			end
+		end
+	end
+	-- vordere Würfel über hintere, die in der Hand über alle
+	local function sortDice()
+		local l = {}
+		for i, d in ipairs(t.dice) do l[i] = { d = d, y = d.mode == "fly" and d.b.y * Y or d.mode == "hand" and d.b.y * Y - 1000 or d.y or 0, i = i } end
+		table.sort(l, function(a, b) if a.y ~= b.y then return a.y > b.y end return a.i < b.i end)
+		for n, e in ipairs(l) do if e.d.level ~= n then e.d.level = n e.d:SetFrameLevel(top:GetFrameLevel() + 1 + n) end end
+	end
+	local function lift(list)
+		local mx, my = mouse()
+		mx, my = mx / px, my / Y - ns.Phys.HAND * CZ / SY -- die Würfel schweben, die Maus soll sie trotzdem treffen
+		for n, i in ipairs(list) do
+			local d = t.dice[i]
+			local a = n / #list * 6.283
+			local r = #list > 1 and 0.7 or 0
+			local x, y, z = d.sx or d.x, d.sy or d.y, d.sz or 0.5
+			d.b = { x = mx + math.cos(a) * r, y = my + math.sin(a) * r, z = ns.Phys.HAND, vx = 0, vy = 0, vz = 0 }
+			d.mode, d.t, d.spin, d.done = "hand", 0, d.frame and d.frame < HOVER and d.frame or 0, nil
+			phys:Hold({ d.b }, mx, my, 0)
+			d.ox, d.oy, d.oz = x - d.b.x * px, y - d.b.y * Y, z - d.b.z
+			d.halo:Hide()
+		end
+		t.held = true
+	end
+	-- zurück in die Luft über den eigenen Platz
+	local function back()
+		for i, d in ipairs(t.dice) do
+			if d.mode == "hand" then
+				local x, y, z = d.sx, d.sy, d.sz
+				t:Hover(i, d.who, d.x, d.y, d.k)
+				d.ox, d.oy, d.oz = x - d.sx, y - d.sy, z - d.sz
+			end
+		end
+	end
+	local taken
+	t.held = false
+	grip = ns.Phys.Grip({ ux = px, uy = Y,
+		can = function() return t.can and t.can() ~= nil end,
+		lift = function() local l = taken or t.can and t.can() taken = nil if l then lift(l) end end,
+		toss = function(aim)
+			t.held = false
+			if t.onThrow then t.onThrow(aim) end
+			back() -- was niemand geworfen hat
+		end,
+		drop = function()
+			t.held = false
+			back()
+			if t.onDrop then t.onDrop() end
+		end })
+	-- Hand leeren, ohne dass etwas geworfen wird
+	local function letgo()
+		if not t.held and not grip.at then return end
+		grip.at, grip.way, grip.held, t.held = nil, nil, false, false
+	end
+	local function feel()
+		if not grip.at then return end
+		local x, y = mouse()
+		grip:Move(x, y, GetTime())
+	end
+	t:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" then return end
+		local x, y = mouse()
+		grip:Down(x, y, GetTime())
+	end)
+	t:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" then feel() grip:Up(GetTime()) end end)
+	t:HookScript("OnHide", function() grip:Cancel() end)
+	function t:Aim() if t.held then return grip:Aim(GetTime()) end end
+
 	local clock = 0
 	function t:Step(dt)
 		clock = clock + dt
 		local busy = false
+		if grip.at and dt > 0 then
+			feel()
+			if not IsMouseButtonDown("LeftButton") then grip:Up(GetTime()) end
+		end
+		local held = hand()
+		if #held > 0 then
+			local mx, my = mouse()
+			if phys:Hold(held, mx / px, my / Y - ns.Phys.HAND * CZ / SY, dt) > 0 then knock() end
+		end
+		local flying = false
+		for _, d in ipairs(t.dice) do flying = flying or d.mode == "fly" end
+		if flying then
+			for _, e in ipairs(phys:Step(dt)) do
+				if e.b.d then if e.kind == "floor" then hit(e.b.d, e.b.x * px, e.b.y * Y, e.first) else knock() end end
+			end
+		end
+		if flying or #held > 0 then sortDice() end
 		for i, d in ipairs(t.dice) do
 			if d.mode ~= "off" then
 				busy = true
 				d.t = d.t + dt
 				local P = ns.DICEPATH
-				if d.mode == "hover" then
+				if d.ox then
+					local e = math.exp(-dt * 14)
+					d.ox, d.oy, d.oz = d.ox * e, d.oy * e, d.oz * e
+					if math.abs(d.ox) + math.abs(d.oy) < 0.3 and math.abs(d.oz) < 0.01 then d.ox = nil end
+				end
+				if d.mode == "hand" or d.mode == "fly" then
+					local b = d.b
+					local size = math.min(1, (d.sk or 1) + dt * 2)
+					if b.frame then
+						d.flip = b.side == -1
+						show(d, HOVER + math.min(FRAMES - 1, math.floor(b.frame)), d.v or 1)
+					else
+						d.spin = (d.spin + dt * (20 + math.min(60, 5 * math.sqrt(b.vx * b.vx + b.vy * b.vy)))) % HOVER
+						show(d, math.floor(d.spin), d.v or 1)
+					end
+					put(d, b.x * px, b.y * Y, b.z, size)
+					if d.mode == "fly" and b.state == "rest" then
+						d.x, d.y, d.mode, d.t, d.ox = b.x * px, b.y * Y, "rest", 0, nil
+						if d.done then local fn = d.done d.done = nil fn() end
+					end
+				elseif d.mode == "hover" then
 					local p = P[1]
 					local rise = d.lift and math.min(1, d.t / 0.32) or 1
 					local e = 1 - (1 - rise) ^ 3
@@ -219,20 +350,41 @@ function UI.DiceTable(parent, w, h, edge, count)
 	function t:Hover(i, who, x, y, k, from)
 		local d = t.dice[i]
 		d.who, d.x, d.y, d.k, d.t, d.mode, d.hits, d.done, d.alpha = who, x, y, k or 1, 0, "hover", 0, nil, 1
-		d.side, d.lift = d.flip and -1 or 1, from ~= nil
+		d.side, d.lift, d.ox = d.flip and -1 or 1, from ~= nil, nil
+		if d.level ~= i then d.level = i d:SetFrameLevel(top:GetFrameLevel() + 1 + i) end
 		if from then d.fx, d.fy, d.fs = from[1], from[2], from[3] end
 		tint(d, who) d.halo:Hide() d.flash:Hide()
 		vis(d, true) wake() t:Step(0)
 	end
 	function t:Throw(i, v, delay, done)
 		local d = t.dice[i]
-		d.v, d.t, d.hits, d.mode, d.done = v, -(delay or 0), 0, "roll", done
+		if d.mode == "hand" then letgo() end
+		d.v, d.t, d.hits, d.mode, d.done, d.ox = v, -(delay or 0), 0, "roll", done, nil
+		wake()
+	end
+	-- Wurf mit Flug. aim: Richtung aus Phys.Aim, ohne sie fällt der Würfel, wo er ist
+	function t:Toss(i, v, aim, done)
+		local d = t.dice[i]
+		if d.mode == "off" or d.mode == "fly" then return end
+		if d.mode == "hand" then letgo() else d.b = { x = d.sx / px, y = d.sy / Y, z = math.max(0.5, d.sz), vx = 0, vy = 0, vz = 0 } d.spin, d.ox = 0, nil end
+		d.v, d.t, d.hits, d.mode, d.done, d.b.d = v, 0, 0, "fly", done, d
+		local vx, vy = ns.Phys.ParseAim(aim)
+		sync()
+		phys:Toss({ d.b }, vx or 0, vy or 0)
+		wake()
+	end
+	-- diese Würfel sofort in die Hand nehmen, die Maustaste ist schon gedrückt
+	function t:Grab(list)
+		local x, y = mouse()
+		taken = list
+		grip:Take(x, y, GetTime())
 		wake()
 	end
 	-- liegt schon da
 	function t:Park(i, who, v, x, y, size)
 		local d = t.dice[i]
-		d.who, d.v, d.x, d.y, d.gs, d.t, d.mode, d.done, d.alpha = who, v, x, y, size, 0, "park", nil, 1
+		d.who, d.v, d.x, d.y, d.gs, d.t, d.mode, d.done, d.alpha, d.ox = who, v, x, y, size, 0, "park", nil, 1, nil
+		if d.level ~= i then d.level = i d:SetFrameLevel(top:GetFrameLevel() + 1 + i) end
 		tint(d, who) d.halo:Hide() d.flash:Hide()
 		show(d, HOVER + FRAMES - 1, v) vis(d, true) wake() t:Step(0)
 	end
@@ -246,6 +398,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 		d.halo:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.9) d.halo:SetShown(on)
 	end
 	function t:Clear()
+		letgo()
 		for _, d in ipairs(t.dice) do d.mode, d.done = "off", nil vis(d, false) end
 		live[t], t.shake = nil, nil
 		top:SetPoint("CENTER", 0, 0)
