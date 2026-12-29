@@ -126,3 +126,69 @@ function D.List()
 	end)
 	return l, get, owe
 end
+
+---------------------------------------------------------------- Vergleich mit dem anderen
+-- TQ:nr:stand fragt, TR:nr:stand antwortet, jeder nennt seine eigene Zahl. Übernommen wird nur nach einer Antwort auf die
+-- eigene Frage: Dann hat der andere alles verarbeitet, was vorher rausging, etwa ein Aufgeben, das im Kampf festhing.
+local asked = {} -- [Name] = { nr, b, t }, die offene Frage
+local soon, nr = {}, 0
+local function busy(name) return ns.Trade ~= nil and ns.Trade.Busy(name) end
+-- Schere Stein Papier zeigt nach der Entscheidung noch die Hände und bucht erst danach
+local function deciding(name)
+	local m = ns.matches and ns.matches.ssp
+	return m and m.opp == name and m.stake and m.state == "play" and m.phase == "reveal"
+end
+
+function D.Compare(name)
+	local e = D.Get(name)
+	if not e or ns.Mine().block[name] then return end
+	if ns.CanTalk(name) and not ns.players[name] then return end -- offline: beim nächsten Treffen
+	if busy(name) then D.Soon(name) return end
+	local a = asked[name]
+	if a and a.b == e.b and GetTime() - a.t < 20 then return end
+	nr = nr + 1
+	asked[name] = { nr = nr, b = e.b, t = GetTime() }
+	ns.Tell(name, "TQ", nr, string.format("%.0f", e.b))
+end
+-- 15 Sekunden nach der letzten Änderung, damit beide fertig gebucht haben
+function D.Soon(name)
+	local mark = {}
+	soon[name] = mark
+	C_Timer.After(15, function() if soon[name] == mark then soon[name] = nil D.Compare(name) end end)
+end
+ns.On("DECKEL", function(name) local e = D.Get(name) if e and not e.ok and (e.b ~= 0 or e.o ~= 0 or #e.log > 0) then D.Soon(name) end end)
+
+local function settle(name, e)
+	local how, new = D.Resolve(e.b, e.o)
+	if how == "adopt" and busy(name) then D.Soon(name) return end -- erst der Handel, dann die Zahl
+	if how == "adopt" then change(name, e, "a", new - e.b) else ns.Fire("DECKEL", name) end
+end
+function ns.OnDeckel(sender, cmd, n, stand)
+	n = n and n:find("^%d+$") and #n < 10 and tonumber(n)
+	local v = stand and stand:find("^%-?%d+$") and #stand <= 13 and tonumber(stand)
+	if not n or not v then return end
+	if deciding(sender) then C_Timer.After(1, function() ns.OnDeckel(sender, cmd, tostring(n), stand) end) return end
+	local e = D.Get(sender)
+	if cmd == "TQ" then
+		if not e then if v == 0 then return end e = entry(sender) end
+		ns.Tell(sender, "TR", n, string.format("%.0f", e.b))
+		if e.ok and e.o == -v then return end -- kennen wir schon
+		e.o = -v
+		e.ok = e.b == e.o
+		if e.ok then ns.Fire("DECKEL", sender) else D.Compare(sender) end
+	elseif e then
+		local a = asked[sender]
+		if not a or a.nr ~= n then return end
+		asked[sender] = nil
+		if a.b ~= e.b then return end -- inzwischen geändert, dann wird ohnehin neu gefragt
+		e.o, e.ok = -v, true
+		settle(sender, e)
+	end
+end
+
+local function meet(name) if D.Open(name) then C_Timer.After(2 + math.random() * 2, function() D.Compare(name) end) end end
+ns.On("CAMEONLINE", meet)
+ns.On("RELOGGED", function(name) asked[name] = nil meet(name) end)
+-- Nach dem Einloggen: alle, die weder in der Gilde noch Freunde sind. Die anderen melden sich von selbst.
+function D.Greet() for name in pairs(ns.Mine().tab) do if D.Open(name) and not ns.CanTalk(name) then D.Compare(name) end end end
+function D.CompareAll() for _, e in ipairs((D.List())) do D.Compare(e.name) end end

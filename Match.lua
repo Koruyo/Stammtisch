@@ -775,6 +775,8 @@ local INGAME = { M = true, C = true, V = true, F = true, G = true, N = true, E =
 function ns.OnGameMessage(chan, sender, t)
 	local cmd, id = t[1], t[2]
 	if ns.OnCall and ns.CALLS[cmd] then if chan == "WHISPER" then ns.OnCall(sender, cmd, id, t[3], t[4]) end return end
+	if cmd == "TQ" or cmd == "TR" then if chan == "WHISPER" then ns.OnDeckel(sender, cmd, id, t[3]) end return end
+	if cmd == "TC" then if chan == "WHISPER" then ns.Trade.OnCount(sender, id) end return end
 	if not on[cmd] or not id then return end
 	if INGAME[cmd] then
 		if chan ~= "WHISPER" then return end

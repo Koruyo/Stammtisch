@@ -159,7 +159,7 @@ local function reliable(prefix, to, logged, life, text, fail)
 	transmit(s, s.seq)
 	if not resend then resend = C_Timer.NewTicker(0.5, checkResend) end
 end
-local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, GI = 80, GO = 80, GA = 80, E = 20, N = 30 }
+local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, GI = 80, GO = 80, GA = 80, TQ = 120, TR = 120, TC = 20, E = 20, N = 30 }
 function ns.Tell(to, cmd, ...) reliable(GAME, to, false, LIFE[cmd] or 1200, table.concat({ cmd, ... }, ":")) end
 function ns.SendText(to, ...) reliable(CHAT, to, true, 600, table.concat({ ... }, ":")) end
 function ns.SendCtl(to, cmd, ...)
@@ -648,8 +648,10 @@ local function onMessage(prefix, text, chan, sender)
 	if ns.Mine().block[sender] then return end
 	local cmd = text:sub(1, 2)
 	if chan == "WHISPER" and not ns.CanTalk(sender) then
-		-- Fremde dürfen nur eine Freundschaftsanfrage schicken oder eine von uns beantworten
+		-- Fremde dürfen nur eine Freundschaftsanfrage schicken oder eine von uns beantworten.
+		-- Solange zwischen uns etwas offen ist, dazu die Nachrichten des Deckels.
 		local ask = prefix == SYNC and (cmd == "K:" or text:match("^E:%w+:%d+:%d+:%w+:F:"))
+			or prefix == GAME and ns.Deckel.Open(sender) and (cmd == "K:" or text:match("^E:%w+:%d+:%d+:%w+:T[QRC]:"))
 		if not ask then return end
 	end
 	if prefix == SYNC then
@@ -702,6 +704,7 @@ function ns.StartNet()
 	end)
 end
 function ns.GreetFriends()
+	ns.Deckel.Greet()
 	for name, f in pairs(ns.Mine().friends) do
 		if f.state == "ok" and not ns.players[name] then reliable(CHAT, name, false, 12, "Q:" .. ns.Card()) end
 		if f.state == "out" then ns.SendCtl(name, "F", "req", ns.Number(ns.me), ns.myClass, ns.db.opts.pic or 0) end
