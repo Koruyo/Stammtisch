@@ -10,7 +10,7 @@ local function two()
 end
 local function stand(c, name) local e = c.ns.Deckel.Get(name) return (e and e.b or 0) / G end
 local function void(c, name) local e = c.ns.Deckel.Get(name) return e and e.void or 0 end
-local function accept(w, a, b, game, mode, stake) a.ns.Invite(game, "Bert", mode, stake or 50) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) end
+local function accept(w, a, b, game, mode, stake) a.ns.Invite(game, "Bert", mode, (stake or 50) * 100) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) end
 local function start(w, a, b, ...) accept(w, a, b, ...) w:Run(4) local g = ... return a.ns.matches[g], b.ns.matches[g] end
 -- x ist, wer anfängt
 local function order(a, b, ma, mb) if ma.turn == 1 then return a, b, ma, mb end return b, a, mb, ma end
@@ -193,9 +193,9 @@ return {
 	["Um Gold nur in derselben Gruppe"] = function(T)
 		local w, a, b = two()
 		a.group, b.group = nil, nil
-		a.ns.Invite("tod", "Bert", "100", 50) T.eq(a.ns.pending.tod, nil)
+		a.ns.Invite("tod", "Bert", "100", 5000) T.eq(a.ns.pending.tod, nil)
 		a.ns.Invite("tod", "Bert", "100") T.ok(a.ns.pending.tod, "ohne Gold reicht die Nähe") a.ns.CancelInvite("tod") w:Run(3)
-		a.group = { "Bert" } a.ns.Invite("hoch", "Bert", "1", 50) w:Run(2)
+		a.group = { "Bert" } a.ns.Invite("hoch", "Bert", "1", 5000) w:Run(2)
 		T.ok(not b.ns.Accept((next(b.ns.incoming)), true)) b.group = { "Anna" } T.ok(b.ns.Accept((next(b.ns.incoming)), true))
 	end,
 	["Die Gruppe verlassen oder ihn rauswerfen ist aufgeben"] = function(T)

@@ -23,7 +23,7 @@ local function sent(w, from, what, since)
 	return n
 end
 local function ask(T, w, a, b, game, mode, stake)
-	a.ns.Invite(game, "Bert", mode, stake) w:Run(2)
+	a.ns.Invite(game, "Bert", mode, stake and stake * 100) w:Run(2)
 	local id = next(b.ns.incoming)
 	T.ok(id, "Einladung kam an")
 	return id
@@ -212,7 +212,7 @@ local TESTS = {
 	end,
 	["Nachholen mit falscher Zahl"] = function(T)
 		local w, a, b = two()
-		b.ns.Mine().late.ab12cd34 = { from = "Anna", game = "tod", mode = "100", stake = 50, hash = b.ns.Fair.Commit("ab12cd34", ("r"):rep(32)), num = "zahl", t = b.ns.Now() }
+		b.ns.Mine().late.ab12cd34 = { from = "Anna", game = "tod", mode = "100", stake = 5000, hash = b.ns.Fair.Commit("ab12cd34", ("r"):rep(32)), num = "zahl", t = b.ns.Now() }
 		a.ns.Tell("Bert", "GS", "ab12cd34", 1000, ("f"):rep(32)) w:Run(3)
 		T.eq(stand(b, "Anna"), 0) T.eq(booked(b, "Anna"), 0) T.ok(b.ns.Mine().late.ab12cd34, "bleibt gemerkt")
 		-- ein anderer kann auch mit der richtigen Zahl nichts buchen
@@ -244,7 +244,7 @@ local TESTS = {
 	["Da war jemand schneller: nichts bleibt gemerkt"] = function(T)
 		local w, a, b = two()
 		local c = Client.New(w, "Carl", {}) w:Run(20)
-		a.ns.Invite("muenze", nil, "1", 50) w:Run(3)
+		a.ns.Invite("muenze", nil, "1", 5000) w:Run(3)
 		local ib, ic = next(b.ns.incoming), next(c.ns.incoming)
 		T.ok(ib and ic)
 		b.ns.Accept(ib, true) c.ns.Accept(ic, true) w:Run(10)
@@ -255,8 +255,8 @@ local TESTS = {
 	["gemerktes verfällt nach zwei Wochen"] = function(T)
 		local w, a, b = two()
 		local now = b.ns.Now()
-		b.ns.Mine().late.alt = { from = "Anna", game = "tod", mode = "100", stake = 5, hash = "1.2", num = "x", t = now - 15 * 86400 }
-		b.ns.Mine().late.neu = { from = "Anna", game = "tod", mode = "100", stake = 5, hash = "1.2", num = "x", t = now - 13 * 86400 }
+		b.ns.Mine().late.alt = { from = "Anna", game = "tod", mode = "100", stake = 500, hash = "1.2", num = "x", t = now - 15 * 86400 }
+		b.ns.Mine().late.neu = { from = "Anna", game = "tod", mode = "100", stake = 500, hash = "1.2", num = "x", t = now - 13 * 86400 }
 		b.ns.Mine().tell.alt = { to = "Carl", secret = "x", t = now - 15 * 86400 }
 		b.ns.Mine().tell.neu = { to = "Carl", secret = "x", t = now - 13 * 86400 }
 		b:Reload() w:Run(3)
@@ -317,7 +317,7 @@ local TESTS = {
 		go(T, w, a, b, "muenze", "1", 20) finish(T, w, a, b, "muenze")
 		b.ns.Rematch("muenze") w:Run(2)
 		local id, inv = next(a.ns.incoming)
-		T.eq(inv.stake, 20) T.eq(inv.mode, "1") a.ns.Accept(id, true) w:Run(4)
+		T.eq(inv.stake, 2000) T.eq(inv.mode, "1") a.ns.Accept(id, true) w:Run(4)
 		T.ok(b.ns.matches.muenze.host) T.ok(not a.ns.matches.muenze.host)
 	end,
 }

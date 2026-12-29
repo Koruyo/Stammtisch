@@ -33,7 +33,7 @@ local function buildIdle(page)
 	local row = UI.StakeRow(f, W - 32) row:SetPoint("TOP", 0, -284)
 	V.row = row
 	local go
-	local function label() local s = sel ~= "kniffel" and row:Get() go:Text(s and "Runde um " .. s .. " Gold eröffnen" or "Runde eröffnen") end
+	local function label() local s = sel ~= "kniffel" and row:Get() go:Text(s and "Runde um " .. ns.StakeText(s) .. " eröffnen" or "Runde eröffnen") end
 	local function pick(g)
 		sel = g
 		ns.db.opts.roundGame = g
@@ -532,7 +532,7 @@ function V:Leave()
 	if not r then return end
 	if r.state == "play" and not r.bots and r.S.live[r.me] and GetTime() - sure > 4 then
 		sure = GetTime()
-		ns.Fire("NOTICE", r.stake and "Wer geht, verliert seine " .. r.stake .. " Gold. Nochmal tippen zum Gehen." or "Die anderen spielen ohne dich weiter. Nochmal tippen zum Gehen.")
+		ns.Fire("NOTICE", r.stake and "Wer geht, verliert seine " .. ns.StakeText(r.stake) .. ". Nochmal tippen zum Gehen." or "Die anderen spielen ohne dich weiter. Nochmal tippen zum Gehen.")
 		return
 	end
 	sure = 0
@@ -615,8 +615,8 @@ local function buildResult(page)
 			w.v:SetText((S.gone[e.i] and "gegangen") or out and WHY[out] ~= "" and WHY[out] or r.game == "tod" and "bleibt übrig" or #had[e.i] > 1 and table.concat(had[e.i], ", dann ", #had[e.i] - 1) or S.val[e.i] and S.val[e.i] > 0 and S.val[e.i] or "") UI.Fit(w.v, 86, 14, UI.DISPLAY)
 		end
 		for k, w in ipairs(rows) do w:SetShown(k <= #r.seats) end
-		gold:SetText(not r.stake and "" or mine and (#r.seats == 2 and r.stake .. " Gold stehen für dich auf dem Deckel" or "Jeder schuldet dir " .. r.stake .. " Gold, siehe Deckel")
-			or "Deine " .. r.stake .. " Gold an " .. ns.Short(r.seats[first].name) .. " stehen auf dem Deckel")
+		gold:SetText(not r.stake and "" or mine and (#r.seats == 2 and ns.StakeText(r.stake) .. " stehen für dich auf dem Deckel" or "Jeder schuldet dir " .. ns.StakeText(r.stake) .. ", siehe Deckel")
+			or "Deine " .. ns.StakeText(r.stake) .. " an " .. ns.Short(r.seats[first].name) .. " stehen auf dem Deckel")
 		UI.Fit(gold, W - 30, 13, UI.DISPLAY)
 		if ns.Style().flat then rays:SetVertexColor(0.40, 0.70, 1, mine and 0.45 or 0) else rays:SetVertexColor(1, 0.8, 0.35, mine and 0.5 or 0.1) end
 		f:Show()

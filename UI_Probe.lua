@@ -3,7 +3,6 @@ local _, ns = ...
 local UI = ns.UI
 local C = UI.C
 local SAND = UI.hex("e8d8b8")
-local GOLD = 10000
 local WW, HH = 340, 418
 
 local win
@@ -58,15 +57,15 @@ local function create()
 	-- sein Stand: positiv heißt, ich schulde ihm
 	text(win, 11.5, "Er nennt beim Vergleich diesen Stand:", 18, -236)
 	local mine = 1
-	local side = UI.Segment(win, 176, 30, { "ich schulde", "er schuldet" }, function(i) mine = i == 1 and 1 or -1 end)
+	local side = UI.Segment(win, 142, 30, { "ich schulde", "er schuldet" }, function(i) mine = i == 1 and 1 or -1 end)
 	side:SetPoint("TOPLEFT", 18, -253)
 	side:Select(1, true)
-	win.say = UI.GoldEdit(win, 58, 28) win.say:SetPoint("TOPLEFT", 200, -254)
-	win.say.edit:SetText("100")
+	win.say = UI.MoneyEdit(win, 56, 34, 28, 3) win.say:SetPoint("TOPLEFT", 166, -254)
+	win.say:Put(10)
 	UI.Button(win, 58, 30, "Sagen", "glass", nil, function()
-		win.say.edit:ClearFocus()
-		local v = tonumber(win.say.edit:GetText())
-		if v then P.Say(v == 0 and 0 or mine * v * GOLD) end
+		win.say:Leave()
+		local v = win.say:Get()
+		if v then P.Say(v == 0 and 0 or mine * v * 100) end
 	end, 12):SetPoint("TOPRIGHT", -18, -253)
 	UI.Button(win, IN, 32, "Deckel ansehen", "glass", nil, function() ns.OpenPhone("deckel") end, 13):SetPoint("TOP", 0, -291)
 
@@ -76,11 +75,11 @@ local function create()
 	local note = UI.Text(win, 11, "Zählt nur, wenn etwas auf seinem Deckel steht.", SAND) note:SetPoint("TOP", 0, -338)
 	local deal = UI.Frame(win, WW, 80) deal:SetPoint("BOTTOM", 0, 8)
 	deal:Hide()
-	text(deal, 12, "Er gibt", 18, -8) text(deal, 12, "Ich gebe", 176, -8)
-	local a, b = UI.GoldEdit(deal, 74, 26), UI.GoldEdit(deal, 74, 26)
-	a:SetPoint("TOPLEFT", 74, -2) b:SetPoint("TOPRIGHT", -18, -2)
-	win.he, win.me = a.edit, b.edit
-	local function put() P.TradeSet((tonumber(win.he:GetText()) or 0) * GOLD, (tonumber(win.me:GetText()) or 0) * GOLD) end
+	text(deal, 12, "Er gibt", 18, -8) text(deal, 12, "Ich gebe", 169, -8)
+	local a, b = UI.MoneyEdit(deal, 54, 34, 26, 3), UI.MoneyEdit(deal, 54, 34, 26, 3)
+	a:SetPoint("TOPLEFT", 62, -2) b:SetPoint("TOPRIGHT", -18, -2)
+	win.he, win.me = a, b
+	local function put() P.TradeSet((a:Get() or 0) * 100, (b:Get() or 0) * 100) end
 	win.he.typed, win.me.typed = put, put
 	UI.Button(deal, half, 36, "Abschließen", "green", nil, function() P.TradeClose(true) end, 13):SetPoint("BOTTOMLEFT", 18, 8)
 	UI.Button(deal, half, 36, "Abbrechen", "red", nil, function() P.TradeClose(false) end, 13):SetPoint("BOTTOMRIGHT", -18, 8)
@@ -90,12 +89,12 @@ local function create()
 	ns.On("TRADE", function()
 		local n = ns.Trade.now
 		local on = n ~= nil and not n.shut and ns.Trade.api ~= ns.Trade.real
-		if on and not was then win.he:SetText("0") win.me:SetText("0") end
+		if on and not was then a:Put(0, true) b:Put(0, true) end
 		was = on
 		deal:SetShown(on) open:SetShown(not on) note:SetShown(not on)
 	end)
 
-	function win.Fresh() row.edit:SetText("50") row:Set(true) mood:Select(1, true) end
+	function win.Fresh() row:Off() row:Set(true) mood:Select(1, true) end
 	win:SetScript("OnHide", function() P.Stop() end)
 end
 

@@ -46,7 +46,7 @@ function L.ungroup(w, x, how)
 end
 function L.stand(c, name) local e = c.ns.Deckel.Get(name) return (e and e.b or 0) / L.G end
 function L.lobby(w, c, game, mode, stake)
-	c[1].ns.RoundOpen(game, mode, stake) w:Run(2)
+	c[1].ns.RoundOpen(game, mode, stake and stake * 100) w:Run(2)
 	for i = 2, #c do local id = next(c[i].ns.incoming) if id then c[i].ns.Accept(id, true) end w:Run(1) end
 	w:Run(2)
 end

@@ -11,7 +11,7 @@ ns.INVITE_TIME = INVITE_TIME
 
 -- Um Gold geht alles, was sich nicht mit einem umgeschriebenen Addon sicher gewinnen lässt
 ns.GOLD = { ttt = true, ssp = true, vier = true, dame = true, murmel = true, schub = true, schach = true, raub = true, kniffel = true, hoch = true, tod = true, muenze = true }
-function ns.GameTitle(game, stake, srv) return ns.GAME_NAME[game] .. (srv and " mit /roll" or "") .. (stake and " um " .. stake .. " Gold" or "") end
+function ns.GameTitle(game, stake, srv) return ns.GAME_NAME[game] .. (srv and " mit /roll" or "") .. (stake and " um " .. ns.StakeText(stake) or "") end
 
 -- Glücksspiele haben keine Punkte
 function ns.MyRating(game) local s = ns.MyRecord()[game] return s and s.r or 1000 end
@@ -50,7 +50,7 @@ local function finish(m, res, reason)
 	if not m.bot and res and not ns.GAMBLE[m.game] and not ns.IsTest(m.opp) then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
 	if m.stake and not m.fate then
 		-- ohne Ergebnis schuldet keiner etwas, es wird nur gezählt
-		if res == 1 or res == -1 then ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
+		if res == 1 or res == -1 then ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 100, m.oppClass)
 		elseif not res and (m.moves > 0 or m.fell) then ns.Deckel.Void(m.opp) end
 	end
 	-- Bestenliste: nur Partien innerhalb derselben Gilde
@@ -182,7 +182,7 @@ local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, le
 			m.sync = not m.bot and not ns.IsTest(opp) or nil -- erst müssen sich beide über den Anfang einig sein
 		elseif m.stake then
 			m.fate = myFate(m.plan, m.host)
-			ns.Deckel.Game(opp, id, game, m.fate * m.stake * 10000, class)
+			ns.Deckel.Game(opp, id, game, m.fate * m.stake * 100, class)
 		end
 	end
 	if game ~= "ssp" then
@@ -246,7 +246,7 @@ local function checkStake(game, to, stake)
 	if not ns.IsTest(to) and not ns.CanPay(stake) then return nil, "So viel Gold hast du nicht dabei." end
 	return stake
 end
--- to = nil: offene Herausforderung an alle, wer zuerst annimmt, spielt. stake: Einsatz in Goldstücken, srv: mit /roll
+-- to = nil: offene Herausforderung an alle, wer zuerst annimmt, spielt. stake: Einsatz in Silber, srv: mit /roll
 function ns.Invite(game, to, mode, stake, srv)
 	srv = wants(game, srv)
 	if not to and not ns.guildKey then
@@ -296,19 +296,18 @@ function ns.Invite(game, to, mode, stake, srv)
 	local wire = mode .. (srv and "r" or "")
 	local mark
 	if stake then
-		if not ns.IsTest(to) then ns.db.opts.goldLast = stake end
 		p.secret = ns.Fair.Secret()
 		mark = ns.Fair.Commit(p.id, p.secret)
 	end
 	ns.pending[game] = p
 	local rating = ns.MyRating(game)
 	if to then
-		if stake then ns.Tell(to, "GI", p.id, game, wire, rating, ns.myClass, stake, mark)
+		if stake then ns.Tell(to, "GI", p.id, game, wire, rating, ns.myClass, ns.StakeOut(stake), mark)
 		else ns.Tell(to, "I", p.id, game, wire, rating, ns.myClass) end
 		ns.AddLine(to, { d = 0, x = "Du forderst " .. ns.Short(to) .. ": " .. ns.GameTitle(game, stake, srv), g = game })
 	elseif stake then
 		p.asked = asked
-		for _, name in ipairs(asked) do ns.Tell(name, "GO", p.id, game, wire, rating, ns.myClass, stake, mark) end
+		for _, name in ipairs(asked) do ns.Tell(name, "GO", p.id, game, wire, rating, ns.myClass, ns.StakeOut(stake), mark) end
 	elseif asked then
 		p.asked = asked
 		for _, name in ipairs(asked) do ns.Tell(name, "O", p.id, game, wire, rating, ns.myClass) end
@@ -381,8 +380,8 @@ local function bookLate(id, l)
 	ns.Mine().late[id] = nil
 	done[id] = true
 	if l.void then ns.Deckel.Void(l.from, -1) end
-	ns.Deckel.Game(l.from, id, l.game, fate * l.stake * 10000, l.class)
-	ns.Fire("NOTICE", "Nachgetragen: " .. ns.GAME_NAME[l.game] .. " gegen " .. ns.Short(l.from) .. ", " .. l.stake .. " Gold " .. (fate == 1 and "gewonnen." or "verloren."))
+	ns.Deckel.Game(l.from, id, l.game, fate * l.stake * 100, l.class)
+	ns.Fire("NOTICE", "Nachgetragen: " .. ns.GAME_NAME[l.game] .. " gegen " .. ns.Short(l.from) .. ", " .. ns.StakeText(l.stake) .. " " .. (fate == 1 and "gewonnen." or "verloren."))
 end
 ns.Event("PLAYER_LOGIN", function()
 	local my, old = ns.Mine(), ns.Now() - KEEP
@@ -392,7 +391,7 @@ ns.Event("PLAYER_LOGIN", function()
 		my.live[id] = nil
 		done[id] = true
 		if not l.srv then ns.Deckel.Void(l.to) else
-		ns.Deckel.Game(l.to, id, l.game, -l.stake * 10000, l.class)
+		ns.Deckel.Game(l.to, id, l.game, -l.stake * 100, l.class)
 		C_Timer.After(5, function() ns.Print("Du warst mitten in " .. ns.GameTitle(l.game, l.stake, true) .. " gegen " .. ns.Short(l.to) .. " weg. Das zählt als verloren.") end)
 		end
 	end
@@ -457,7 +456,7 @@ ns.TooMany = tooMany
 -- Darf mich gerade jemand fragen? Liefert sonst den Grund
 function ns.Refuse(_, stake)
 	local o = ns.db.opts
-	return o.status == "dnd" and "dnd" or stake and (not o.goldOn and "nogold" or stake > o.goldMax and "limit") or nil
+	return o.status == "dnd" and "dnd" or stake and (not o.goldOn and "nogold" or stake > o.goldMax * 100 and "limit") or nil
 end
 -- wer spielt oder zusagt, ist kein Störer
 function ns.Forgive(name) guard[name] = nil end
@@ -548,7 +547,7 @@ local function foresee(m)
 		if q then
 			local res = (who == "h") == m.host and -1 or 1
 			m.fate = res
-			ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
+			ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 100, m.oppClass)
 			finish(m, res, res == 1 and m.oppName .. " hat nicht mehr gewürfelt und verliert." or "Du hast nicht mehr gewürfelt.")
 			return
 		end
@@ -561,7 +560,7 @@ local function foresee(m)
 	keep(m)
 	if s.plan.win then
 		m.fate = myFate(s.plan, m.host)
-		if m.stake then ns.Deckel.Game(m.opp, m.id, m.game, m.fate * m.stake * 10000, m.oppClass) end
+		if m.stake then ns.Deckel.Game(m.opp, m.id, m.game, m.fate * m.stake * 100, m.oppClass) end
 		ns.Mine().live[m.id] = nil
 	end
 end
@@ -700,7 +699,7 @@ local function resolve(m)
 	-- entschieden ist entschieden: gebucht wird gleich, nicht erst nach dem Zeigen der Hände
 	local won = m.score[1] >= m.target and 1 or m.score[2] >= m.target and -1
 	if won and m.stake then
-		ns.Deckel.Game(m.opp, m.id, m.game, won * m.stake * 10000, m.oppClass)
+		ns.Deckel.Game(m.opp, m.id, m.game, won * m.stake * 100, m.oppClass)
 		m.fate = won
 		ns.Mine().live[m.id] = nil
 	end
@@ -859,7 +858,7 @@ local function invited(sender, open, id, game, mode, rate, class, stake, mark)
 	handled[id] = true -- dieselbe Einladung kann auf zwei Wegen ankommen
 	local p = ns.pending[game]
 	local o = ns.db.opts
-	local refuse = stake and (not o.goldOn and "nogold" or stake > o.goldMax and "limit")
+	local refuse = stake and (not o.goldOn and "nogold" or stake > o.goldMax * 100 and "limit")
 	if not open and p and p.to == sender then
 		-- Beide haben sich gleichzeitig eingeladen: eine der Einladungen gewinnt
 		if ns.me < sender then return end
@@ -896,7 +895,7 @@ function on.I(sender, _, id, game, mode, rate, class) invited(sender, false, id,
 function on.O(sender, _, id, game, mode, rate, class) invited(sender, true, id, game, mode, rate, class) end
 -- um Gold: einzeln (GI) oder an alle, die es können (GO)
 local function goldInvite(sender, open, id, game, mode, rate, class, stake, mark)
-	stake = ns.ParseStake(stake)
+	stake = ns.StakeIn(stake)
 	if stake and ns.GOLD[game] and mark and ns.Fair.IsMark(mark) then invited(sender, open, id, game, mode, rate, class, stake, mark) end
 end
 function on.GI(sender, _, ...) goldInvite(sender, false, ...) end
@@ -1046,7 +1045,7 @@ local function lateMove(sender, id, n, mv)
 	if not res then return end
 	if m.moves > 1 then ns.Deckel.Void(sender, -1) end
 	if res == 0 then return end
-	ns.Deckel.Game(sender, id, m.game, -res * m.stake * 10000, m.oppClass)
+	ns.Deckel.Game(sender, id, m.game, -res * m.stake * 100, m.oppClass)
 	ns.Fire("NOTICE", "Der letzte Zug von " .. m.oppName .. " kam erst jetzt an: " .. ns.GameTitle(m.game, m.stake) .. (res > 0 and " verloren." or " gewonnen."))
 end
 
@@ -1105,7 +1104,7 @@ local function takeBack(sender, id)
 	if not m or m.opp ~= sender then return end
 	goneWins[id] = nil
 	if m.sid ~= ns.Session(sender) then return end -- er war doch ausgeloggt
-	ns.Deckel.Game(sender, id .. "z", m.game, -m.stake * 10000, m.oppClass)
+	ns.Deckel.Game(sender, id .. "z", m.game, -m.stake * 100, m.oppClass)
 	ns.Deckel.Void(sender)
 	m.result, m.reason = nil, "Ihr wart getrennt, ohne Wertung."
 	ns.Fire("NOTICE", ns.GameTitle(m.game, m.stake, true) .. " gegen " .. m.oppName .. ": Ihr wart nur getrennt, das zählt nicht.")

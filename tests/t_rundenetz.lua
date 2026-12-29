@@ -12,7 +12,7 @@ end
 local function stand(c, name) local e = c.ns.Deckel.Get(name) return (e and e.b or 0) / G end
 local function heard(c, text) for _, t in ipairs(c.notices) do if t:find(text, 1, true) then return true end end return false end
 local function lobby(T, w, c, game, mode, stake)
-	c[1].ns.RoundOpen(game, mode, stake) w:Run(2)
+	c[1].ns.RoundOpen(game, mode, stake and stake * 100) w:Run(2)
 	for i = 2, #c do local id = next(c[i].ns.incoming) T.ok(id, NAMES[i] .. " wurde gefragt") T.ok(c[i].ns.Accept(id, true)) w:Run(1) end
 	w:Run(2)
 	for i = 1, #c do T.eq(#c[i].ns.round.seats, #c) end
@@ -55,7 +55,7 @@ return {
 	["Kniffel zu viert und zu dritt, ohne Gold"] = function(T)
 		for _, n in ipairs({ 3, 4 }) do
 			local w, c = group(n)
-			c[1].ns.RoundOpen("kniffel", "k", 10) T.eq(c[1].ns.round, nil, "nicht um Gold")
+			c[1].ns.RoundOpen("kniffel", "k", 1000) T.eq(c[1].ns.round, nil, "nicht um Gold")
 			start(T, w, c, "kniffel", "k") play(T, w, c)
 			for i = 2, n do T.eq(table.concat(c[i].ns.round.S.win, ","), table.concat(c[1].ns.round.S.win, ",")) for k = 1, n do T.eq(c[i].ns.round.S.val[k], c[1].ns.round.S.val[k]) end end
 			T.eq(c[1].ns.round.S.moves, 7 * n) T.eq(stand(c[1], "Bert"), 0)
@@ -88,11 +88,16 @@ return {
 		c[1].group = nil c[1].ns.RoundOpen("hoch", "1") T.eq(c[1].ns.round, nil) T.ok(heard(c[1], "Gruppe"))
 		c[1].group = { "Bert" }
 		c[2].ns.db.opts.goldOn = false
-		c[1].ns.RoundOpen("hoch", "1", 10) w:Run(2) T.eq(next(c[2].ns.incoming), nil) T.eq(next(c[3].ns.incoming), nil) T.ok(heard(c[1], "nicht um Gold"))
+		c[1].ns.RoundOpen("hoch", "1", 1000) w:Run(2) T.eq(next(c[2].ns.incoming), nil) T.eq(next(c[3].ns.incoming), nil) T.ok(heard(c[1], "nicht um Gold"))
+	end,
+	["Ein Einsatz ohne Silber-Zeichen ist keine Runde ohne Gold"] = function(T)
+		local w, c = group(2)
+		for i, s in ipairs({ "10", "0s", "x" }) do c[1].ns.Tell("Bert", "QI", "ab12cd3" .. i, "hoch", "1", s) end w:Run(3)
+		T.eq(next(c[2].ns.incoming), nil)
 	end,
 	["Mit Gold wird immer nachgefragt"] = function(T)
 		local w, c = group(2)
-		c[1].ns.RoundOpen("hoch", "1", 10) w:Run(2)
+		c[1].ns.RoundOpen("hoch", "1", 1000) w:Run(2)
 		local asked c[2].ns.On("ASKGOLD", function(i) asked = i end)
 		T.ok(not c[2].ns.Accept((next(c[2].ns.incoming)))) T.ok(asked) T.eq(c[2].ns.round, nil)
 	end,
@@ -189,7 +194,7 @@ return {
 	end,
 	["Testmodus: Runde um gespieltes Gold, getrennt vom echten Deckel"] = function(T)
 		local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(20)
-		a.ns.Probe2.Start() a.ns.RoundBots("hoch", "1", 10) play(T, w, { a }) w:Run(30)
+		a.ns.Probe2.Start() a.ns.RoundBots("hoch", "1", 1000) play(T, w, { a }) w:Run(30)
 		T.eq(next(a.ns.Mine().tab), nil)
 		local r, sum = a.ns.round, 0
 		for i = 2, 4 do sum = sum + stand(a, r.seats[i].name) end

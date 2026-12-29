@@ -1,7 +1,7 @@
 -- Stammtisch – Core: Datenbank, Events, Hilfsfunktionen
 local ADDON, ns = ...
 
-ns.VERSION = "1.1.0"
+ns.VERSION = "1.1.1"
 ns.PATH = "Interface\\AddOns\\Stammtisch\\"
 ns.GAMES = { "ttt", "ssp", "vier", "dame", "murmel", "schub", "schach", "raub", "schiff", "kniffel", "flug" } -- neue Spiele nur hinten anhängen, die Reihenfolge steckt in der Bestenliste
 ns.PLAY = {} -- alles, was man spielen kann: dazu die Glücksspiele, die nicht für die Bestenliste zählen
@@ -37,7 +37,7 @@ ns.defaults = {
 	scale = 0.9, mode = {}, level = "e", style = "on", bg = "style", dim = 0.45, fx = true, dragons = true, dragonFrame = true, bigGames = false, gameScale = 1.2,
 	vol = 2, snd = {}, calls = "all", strangers = true, pic = 0,
 	askQuiet = true, weekShare = "both", weekRemind = true, lfgShow = "both", lfgTo = "both",
-	goldOn = true, goldMax = 100, goldLast = 10, goldTold = false, -- Spielen um Gold
+	goldOn = true, goldMax = 100, goldTold = false, -- Spielen um Gold, Höchsteinsatz in Gold
 	srvRoll = false, -- Glücksspiele mit dem /roll des Servers
 }
 
@@ -155,6 +155,11 @@ function ns.Mine()
 	m.late, m.tell = m.late or {}, m.tell or {}
 	m.rounds = m.rounds or {} -- Runden um Gold, siehe Round.lua
 	m.live = m.live or {} -- laufende Goldspiele mit /roll: Wer mittendrin verschwindet, hat verloren
+	-- Einsätze standen hier zuerst in Gold, jetzt in Silber
+	if m.unit ~= "s" then
+		for _, l in ipairs({ m.late, m.live, m.rounds }) do for _, e in pairs(l) do if e.stake then e.stake = e.stake * 100 end end end
+		m.unit = "s"
+	end
 	return m
 end
 -- Bis Version 3 lagen Chats und Bilanz bei der Gilde

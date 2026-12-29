@@ -21,7 +21,9 @@ Befehle (/stammtisch geht auch)
 
 Neu in 1.1
 Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, loslassen zum Werfen. Ein kurzer Klick wirft auch.
-Um Gold spielen: Vor dem Einladen "Um Gold spielen" anhaken und den Einsatz eintragen. Der andere sieht ihn und muss zustimmen.
+Um Gold spielen: Vor dem Einladen "Um Gold spielen" anhaken und den Einsatz einstellen, Gold und Silber getrennt.
+   Los geht es bei 10 Silber. Plus und Minus zählen Gold um 1 und Silber um 10 weiter, größere Beträge tippst du ein.
+   Der andere sieht ihn und muss zustimmen.
 Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis schon beim Start fest, Aufgeben oder Ausloggen ändert nichts.
 Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und jeder sieht die Würfe im Chat.
    Um Gold nur in derselben Gruppe, sonst reicht nah beieinander. Es gilt, was im Chat steht.

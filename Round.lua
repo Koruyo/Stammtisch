@@ -247,7 +247,6 @@ function ns.RoundOpen(game, mode, stake)
 	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, state = "lobby", me = 1, asked = {}, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
 	ns.round = r
 	if not ns.RoundAsk() then ns.round = nil return end
-	if stake then ns.db.opts.goldLast = stake end
 	ns.StopRolls()
 	fire()
 	return true
@@ -264,7 +263,7 @@ function ns.RoundAsk()
 			r.asked[p.name] = mark
 			C_Timer.After(ns.INVITE_TIME, function() if ns.round == r and r.asked and r.asked[p.name] == mark then r.asked[p.name] = nil note(ns.Short(p.name) .. " hat nicht geantwortet.") fire() end end)
 			ns.Forgive(p.name)
-			ns.Tell(p.name, "QI", r.id, r.game, r.mode, r.stake or "")
+			ns.Tell(p.name, "QI", r.id, r.game, r.mode, ns.StakeOut(r.stake))
 		end
 	end
 	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "Niemand in deiner Gruppe hat Stammtisch 1.1 und ist in deiner Gilde oder Freundesliste.") return end
@@ -452,7 +451,7 @@ function ns.RoundClose() if ns.round and ns.round.state == "over" then ns.round 
 -- Jeder bucht nur, was zwischen ihm und dem Sieger liegt. e: { game, stake, seats, me, win }
 local function pair(id, e, i, win)
 	local name = e.seats[i]
-	local v = (win == e.me and 1 or -1) * e.stake * 10000
+	local v = (win == e.me and 1 or -1) * e.stake * 100
 	ns.Deckel.Game(name, id, e.game, v, classOf(name))
 	if ns.Probe2.on and name == ns.Probe2.NAME then ns.Probe2.Owe(v) end
 end
@@ -542,8 +541,9 @@ local on = {}
 local WHY = { no = " macht nicht mit.", dnd = " möchte gerade nicht gestört werden.", busy = " spielt gerade.", nogold = " spielt nicht um Gold.", limit = ": Der Einsatz ist zu hoch.", cool = " möchte gerade keine Einladung." }
 function on.QI(from, id, game, mode, stake)
 	if not valid(game, mode) or ns.incoming[id] or used[id] or ns.Mine().rounds[id] then return end
-	stake = ns.ParseStake(stake)
-	if stake and game == "kniffel" then return end
+	local free = stake == nil or stake == ""
+	stake = ns.StakeIn(stake)
+	if not stake and not free or stake and game == "kniffel" then return end
 	local mine = lonely()
 	local why = ns.Refuse(from, stake) or not mine and (ns.RoundLive() or ns.Rolling()) and "busy" or not ns.Roll.Together(from) and "busy" or ns.TooMany(from) and "cool"
 	if why then ns.Tell(from, "QN", id, why) return end
@@ -748,7 +748,7 @@ end
 ns.Event("PLAYER_LOGIN", function()
 	local open
 	for id, e in pairs(ns.Mine().rounds) do if e.t < ns.Now() - 14 * 86400 then ns.Mine().rounds[id] = nil elseif not e.win then open = e end end
-	if open then C_Timer.After(5, function() ns.Print("Du warst mitten in einer Runde " .. ns.GAME_NAME[open.game] .. " um " .. open.stake .. " Gold weg. Das Ergebnis kommt von den anderen.") end) end
+	if open then C_Timer.After(5, function() ns.Print("Du warst mitten in einer Runde " .. ns.GAME_NAME[open.game] .. " um " .. ns.StakeText(open.stake) .. " weg. Das Ergebnis kommt von den anderen.") end) end
 end)
 
 ---------------------------------------------------------------- Üben gegen gespielte Mitspieler

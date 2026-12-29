@@ -260,10 +260,10 @@ local TESTS = {
 	["um Gold: Einladung, Leiste oben, Ergebnis"] = function(T)
 		local w, a, UI, b = two()
 		UI.GoKey("muenze") w:Run(1)
-		UI.GameView.muenze.idle.row:Set(true) click(T, a, "Suchen um 10 Gold") w:Run(2)
-		local id, inv = next(b.ns.incoming) T.eq(inv.stake, 10) b.ns.Accept(id, true) w:Run(3)
+		UI.GameView.muenze.idle.row:Set(true) UI.GameView.muenze.idle.row:Put(1000) click(T, a, "Suchen um 10 Gold") w:Run(2)
+		local id, inv = next(b.ns.incoming) T.eq(inv.stake, 1000) b.ns.Accept(id, true) w:Run(3)
 		local m = a.ns.matches.muenze
-		T.eq(m.stake, 10)
+		T.eq(m.stake, 1000)
 		local tab = UI.GameView.muenze.tab
 		T.eq(tab.ap.text, "Kopf") T.eq(tab.bp.text, "Zahl")
 		a.ns.Forfeit("muenze") w:Run(6)

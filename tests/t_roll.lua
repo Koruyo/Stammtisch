@@ -14,7 +14,7 @@ local function stand(c, name) local e = c.ns.Deckel.Get(name) return e and e.b o
 local function void(c, name) local e = c.ns.Deckel.Get(name) return e and e.void or 0 end
 local function heard(c, text) for _, t in ipairs(c.notices) do if t:find(text, 1, true) then return true end end return false end
 local function go(T, w, a, b, game, mode, stake)
-	a.ns.Invite(game, "Bert", mode, stake) w:Run(2)
+	a.ns.Invite(game, "Bert", mode, stake and stake * 100) w:Run(2)
 	local id = next(b.ns.incoming)
 	T.ok(id, "Einladung kam an") T.ok(b.ns.incoming[id].srv, "mit /roll")
 	T.ok(b.ns.Accept(id, true), "angenommen") w:Run(4)
@@ -179,7 +179,7 @@ return {
 		local w, a, b = two()
 		a.ns.Invite("ttt", "Bert") T.ok(a.ns.pending.ttt and not a.ns.pending.ttt.srv)
 		a.ns.db.opts.srvRoll = false
-		a.ns.Invite("tod", "Bert", "100", 10) w:Run(2)
+		a.ns.Invite("tod", "Bert", "100", 1000) w:Run(2)
 		local id for k, i in pairs(b.ns.incoming) do if i.game == "tod" then id = k T.ok(not i.srv) end end
 		b.ns.Accept(id, true) w:Run(3) finish(T, w, a, b, "tod") T.eq(#w.rolls, 0)
 	end,
@@ -198,7 +198,7 @@ return {
 		local w, a = two()
 		local P = a.ns.Probe2 P.Start()
 		for i, s in ipairs(ALL) do
-			if i % 2 == 0 then a.ns.Invite(s[1], P.NAME, s[2], 10) else P.Challenge(s[1], s[2], 10) w:Run(1) T.ok(a.ns.Accept(next(a.ns.incoming), true)) end
+			if i % 2 == 0 then a.ns.Invite(s[1], P.NAME, s[2], 1000) else P.Challenge(s[1], s[2], 1000) w:Run(1) T.ok(a.ns.Accept(next(a.ns.incoming), true)) end
 			w:Run(3)
 			local m = a.ns.matches[s[1]]
 			T.ok(m and m.srv, s[1])

@@ -56,7 +56,7 @@ end
 -- eine laufende Runde über das Netz, Seite offen
 local function running(T, n, game, mode, stake, uis)
 	local w, c, UI = group(n, uis)
-	UI.GoKey("runde") c[1].ns.RoundOpen(game, mode, stake) w:Run(2)
+	UI.GoKey("runde") c[1].ns.RoundOpen(game, mode, stake and stake * 100) w:Run(2)
 	for i = 2, n do T.ok(c[i].ns.Accept((next(c[i].ns.incoming)), true)) w:Run(2) end
 	c[1].ns.RoundStart() w:Run(6)
 	T.eq(c[1].ns.round.state, "play")
@@ -123,7 +123,7 @@ return {
 		local w, c, UI = group(4)
 		local a = c[1]
 		UI.GoKey("runde") w:Run(1) click(T, a, "Hoher Wurf")
-		UI.RoundView.row.edit:SetText("25") UI.RoundView.row:Set(true)
+		UI.RoundView.row:Set(true) UI.RoundView.row:Put(2500)
 		click(T, a, "Runde um 25 Gold eröffnen") w:Run(2) T.ok(see(a, "Los geht's") )
 		for i = 2, 4 do T.ok(c[i].ns.Accept((next(c[i].ns.incoming)), true)) w:Run(2) end
 		T.ok(see(a, "Dora")) click(T, a, "Los geht's") w:Run(6) T.eq(a.ns.round.state, "play")
@@ -134,7 +134,7 @@ return {
 	["Eingeladen: Banner, Annehmen fragt um Gold nach, Seite geht auf"] = function(T)
 		local w, c, UI = group(3)
 		local a = c[1]
-		c[2].ns.RoundOpen("ein", "2", 10) w:Run(2)
+		c[2].ns.RoundOpen("ein", "2", 1000) w:Run(2)
 		T.ok(see(a, "Bert lädt euch ein")) T.ok(see(a, "Einundzwanzig um 10 Gold"))
 		a.ns.Accept((next(a.ns.incoming))) w:Run(1) click(T, a, "Annehmen") w:Run(3)
 		T.ok(a.ns.round) T.eq(UI.CurrentKey(), "runde") T.ok(see(a, "Warte auf Bert"))
@@ -144,7 +144,7 @@ return {
 		local w, c, UI = group(3)
 		local a = c[1]
 		UI.GoKey("runde")
-		a.ns.RoundOpen("hoch", "1", 10) w:Run(2)
+		a.ns.RoundOpen("hoch", "1", 1000) w:Run(2)
 		for i = 2, 3 do c[i].ns.Accept((next(c[i].ns.incoming)), true) w:Run(2) end
 		a.ns.RoundStart() w:Run(6)
 		a.ns.RoundThrow() c[2].ns.RoundThrow() w:Run(5) T.ok(not see(a, "rauswerfen")) w:Run(95)
@@ -156,7 +156,7 @@ return {
 	["Todeswurf um Gold: Gehen fragt nach"] = function(T)
 		local w, c, UI = group(2)
 		local a = c[1]
-		UI.GoKey("runde") a.ns.RoundOpen("tod", "1000", 10) w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(2) a.ns.RoundStart() w:Run(6)
+		UI.GoKey("runde") a.ns.RoundOpen("tod", "1000", 1000) w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(2) a.ns.RoundStart() w:Run(6)
 		UI.RoundView:Leave() T.ok(a.ns.round) UI.RoundView:Leave() T.eq(a.ns.round, nil) w:Run(8) T.eq(a.ns.Deckel.Get("Bert").b, -10 * G)
 	end,
 	["In jedem Style ohne Fehler"] = function(T)

@@ -74,8 +74,8 @@ return {
 	end,
 	["Beträge lesen"] = function(T)
 		local _, a = one()
-		T.eq(a.ns.ParseStake("50"), 50) T.eq(a.ns.ParseStake(" 7 "), 7) T.eq(a.ns.ParseStake("200000"), 200000) T.eq(a.ns.ParseStake(12), 12)
-		for _, s in ipairs({ "", "0", "-5", "abc", "12.5", "1e9", "200001", "99999999999999999999", "0x10" }) do T.eq(a.ns.ParseStake(s), nil, s) end
+		T.eq(a.ns.ParseStake("50"), 50) T.eq(a.ns.ParseStake(" 7 "), 7) T.eq(a.ns.ParseStake("20000000"), 20000000) T.eq(a.ns.ParseStake(20000000), 20000000) T.eq(a.ns.ParseStake(12), 12)
+		for _, s in ipairs({ "", "0", "-5", "abc", "12.5", "1e9", "20000001", "99999999999999999999", "0x10" }) do T.eq(a.ns.ParseStake(s), nil, s) end
 		T.eq(a.ns.ParseStake(nil), nil)
 	end,
 	["Beträge zeigen"] = function(T)
@@ -86,7 +86,35 @@ return {
 	end,
 	["bezahlen können"] = function(T)
 		local _, a = one({ money = 50 * G })
-		T.ok(a.ns.CanPay(50)) T.ok(not a.ns.CanPay(51))
+		T.ok(a.ns.CanPay(5000)) T.ok(not a.ns.CanPay(5001))
+	end,
+	["Einsatz auf der Leitung: in Silber und nur mit Zeichen dahinter, sonst liest ein älterer Stand Gold"] = function(T)
+		local _, a = one()
+		T.eq(a.ns.StakeOut(10), "10s") T.eq(a.ns.StakeOut(nil), "") T.eq(a.ns.StakeIn("10s"), 10) T.eq(a.ns.StakeIn(a.ns.StakeOut(20000000)), 20000000)
+		for _, s in ipairs({ "10", "0s", "-5s", "1.5s", "10ss", "s", "", "20000001s" }) do T.eq(a.ns.StakeIn(s), nil, s) end
+		T.eq(a.ns.ParseStake("10s"), nil)
+	end,
+	["Plus und Minus: Gold in Einerschritten, Silber in Zehnerschritten"] = function(T)
+		local _, a = one()
+		local S = a.ns.StakeStep
+		local v, way = 10, {}
+		for i = 1, 11 do v = S(v, "silver", 1) way[i] = v end
+		T.eq(table.concat(way, " "), "20 30 40 50 60 70 80 90 100 110 120")
+		for i = 1, 12 do v = S(v, "silver", -1) way[i] = v end
+		T.eq(table.concat(way, " "), "110 100 90 80 70 60 50 40 30 20 10 10", "nie unter 10 Silber")
+		T.eq(S(10, "gold", 1), 110) T.eq(S(110, "gold", -1), 10) T.eq(S(100, "gold", -1), 10, "nie ganz auf null") T.eq(S(40, "gold", -1), 40)
+		T.eq(S(150000, "gold", 1), 150100, "auch bei viel Gold um eins")
+		T.eq(S(15, "silver", 1), 20) T.eq(S(15, "silver", -1), 10) T.eq(S(7, "silver", -1), 7)
+		T.eq(S(0, "silver", 1), 10) T.eq(S(0, "silver", -1), 0) T.eq(S(0, "gold", 1), 100) T.eq(S(0, "gold", -1), 0)
+		T.eq(S(20000000, "gold", 1), 20000000) T.eq(S(20000000, "silver", 1), 20000000)
+	end,
+	["Gemerkte Partien aus der Zeit mit ganzem Gold werden einmal umgerechnet"] = function(T)
+		local _, a, w = one()
+		local m = a.ns.Mine()
+		m.unit = nil
+		m.live.x = { to = "Bert", game = "tod", stake = 5 } m.late.y = { from = "Bert", game = "tod", stake = 7, t = a.ns.Now() } m.rounds.z = { game = "tod", stake = 9, seats = {}, me = 1, t = a.ns.Now() }
+		m = a.ns.Mine() m = a.ns.Mine()
+		T.eq(m.live.x.stake, 500) T.eq(m.late.y.stake, 700) T.eq(m.rounds.z.stake, 900)
 	end,
 	["offen, Liste und Summen"] = function(T)
 		local D = one()
@@ -101,7 +129,7 @@ return {
 	["Startwerte"] = function(T)
 		local _, a = one()
 		local o = a.ns.db.opts
-		T.eq(o.goldOn, true) T.eq(o.goldMax, 100) T.eq(o.goldLast, 10) T.eq(o.goldTold, false)
+		T.eq(o.goldOn, true) T.eq(o.goldMax, 100) T.eq(o.goldTold, false)
 	end,
 	["übersteht Gildenwechsel und /reload"] = function(T)
 		local D, a, w = one()

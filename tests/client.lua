@@ -82,6 +82,7 @@ local function frame(c, parent, kind)
 	function f:SetDrawLayer(l, n) self._layer, self._sub = l, n or 0 end
 	function f:SetRotation(r) self._rot = r end
 	function f:SetJustifyH(j) self._justify = j end
+	function f:SetHitRectInsets(_, r) self.inset = r end
 	function f:SetWordWrap(w) self._wrap = w end
 	function f:SetClipsChildren(v) self._clips = v end
 	function f:SetFrameStrata(v) self._strata = v end

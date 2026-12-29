@@ -134,7 +134,7 @@ local function buildIdle(page, game)
 		if stake then UI.GoldFirst(function() ns.Invite(game, nil, nil, stake) end) elseif stake == nil then ns.Invite(game) end
 	end, row and 18 or 20)
 	go:SetPoint("TOP", 0, row and -396 or -368)
-	local function title() local s = row and row:Get() return s and "Suchen um " .. s .. " Gold" or "Gegner suchen" end
+	local function title() local s = row and row:Get() return s and "Suchen um " .. ns.StakeText(s) or "Gegner suchen" end
 	if row then
 		row:SetPoint("TOP", 0, -362)
 		row.changed = function() if not ns.pending[game] and not ns.accepting[game] then go:Text(title()) end end
@@ -302,7 +302,7 @@ local function buildTable(page, game)
 
 	function f:Players(m)
 		f.a:Set(ns.me, ns.myClass)
-		f.gold:SetText(m.stake and m.stake .. " Gold" or "")
+		f.gold:SetText(m.stake and ns.StakeText(m.stake) or "")
 		f.mid:SetPoint("CENTER", 0, m.stake and -4 or -10)
 		f.b:Set(m.opp, m.oppClass, m.bot)
 		f.an:SetText(ns.Short(ns.me)) f.bn:SetText(m.oppName) UI.Fit(f.an, 68, 12) UI.Fit(f.bn, 68, 12)
@@ -374,10 +374,10 @@ local function buildResult(page, game)
 		local mode = ns.pending[game] and "wait" or ns.accepting[game] and "conn"
 			or (not m.bot and ns.FindInvite(game, m.opp)) and "ask" or "free"
 		again:Enable2(mode == "free" or mode == "ask")
-		again:Text(({ wait = "Warte ...", conn = "Verbinde ...", ask = "Annehmen!", free = m.bot and "Nochmal" or m.stake and "Revanche um " .. m.stake .. " Gold" or "Revanche" })[mode])
+		again:Text(({ wait = "Warte ...", conn = "Verbinde ...", ask = "Annehmen!", free = m.bot and "Nochmal" or m.stake and "Revanche um " .. ns.StakeText(m.stake) or "Revanche" })[mode])
 		if mode == "ask" then
 			local i = ns.incoming[ns.FindInvite(game, m.opp)]
-			sub:SetText(m.oppName .. " will Revanche" .. (i and i.stake and " um " .. i.stake .. " Gold!" or "!"))
+			sub:SetText(m.oppName .. " will Revanche" .. (i and i.stake and " um " .. ns.StakeText(i.stake) .. "!" or "!"))
 		end
 	end
 	function f:Open(m)
@@ -394,7 +394,7 @@ local function buildResult(page, game)
 		sub:SetPoint("CENTER", f, "TOP", 0, -298 + up * 14)
 		pts:SetPoint("CENTER", f, "TOP", 0, -334 + up * 21)
 		local e = m.stake and ns.Deckel.Get(m.opp)
-		gold:SetText(m.stake and ((win or lose) and m.stake .. (m.fate and " Gold stehen auf dem Deckel" or " Gold kommen auf den Deckel") or "Der Einsatz zählt nicht") or "")
+		gold:SetText(m.stake and ((win or lose) and ns.StakeText(m.stake) .. (m.fate and " stehen auf dem Deckel" or " kommen auf den Deckel") or "Der Einsatz zählt nicht") or "")
 		UI.Fit(gold, W - 30, 14, UI.DISPLAY)
 		debt:SetText(m.stake and (e and e.b ~= 0 and UI.DebtText(m.opp, e.b, true) or "Zwischen euch ist nichts offen.") or "")
 		UI.Fit(debt, W - 30, 11.5)

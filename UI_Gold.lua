@@ -8,52 +8,89 @@ local GOLD = 10000
 local PLUS, MINUS = { 0.45, 0.88, 0.52 }, { 1, 0.50, 0.44 }
 local function tint(t, c) t:SetTextColor(c[1], c[2], c[3], 1) end
 
----------------------------------------------------------------- Zahlenfeld für ganze Goldstücke
-function UI.GoldEdit(parent, w, h)
-	local f = UI.Frame(parent, w, h)
-	f.bg = UI.Slice(f, 8, C.black, 0.42)
-	local e = UI.Edit(f, w - 14, h - 4, 14, "", 7)
-	e:SetPoint("CENTER")
-	e:SetNumeric(true)
-	e:SetMaxLetters(6)
-	e:SetJustifyH("RIGHT")
-	e:SetScript("OnEnterPressed", function() e:ClearFocus() end)
-	f.edit = e
+---------------------------------------------------------------- Zwei Zahlenfelder nebeneinander: Gold und Silber
+local START = 10 -- Silber
+local COIN = { gold = { "G", C.gold, 6 }, silver = { "S", UI.hex("cfd6de"), 2 } }
+-- wg, ws: Breite der Felder, gap: Platz dazwischen. Get: Betrag in Silber, nil = nicht lesbar. typed: der Betrag hat sich geändert
+function UI.MoneyEdit(parent, wg, ws, h, gap)
+	gap = gap or 4
+	local f = UI.Frame(parent, wg + gap + ws, h)
+	local function field(k, w, x)
+		local c = COIN[k]
+		local b = UI.Frame(f, w, h) b:SetPoint("LEFT", x, 0)
+		UI.Slice(b, 8, C.black, 0.42)
+		local u = UI.Text(b, 11, c[1], c[2], UI.TEXT, "RIGHT") u:SetPoint("RIGHT", -6, 0)
+		local e = UI.Edit(b, w - 19, h - 4, 13, "", c[3] + 1)
+		e:SetPoint("LEFT", 2, 0)
+		e:SetNumeric(true)
+		e:SetMaxLetters(c[3])
+		e:SetJustifyH("RIGHT")
+		e:SetScript("OnEnterPressed", function() e:ClearFocus() end)
+		e:HookScript("OnEditFocusGained", function() e:HighlightText() end)
+		e.done = function() e:HighlightText(0, 0) e:SetText(string.format("%.0f", tonumber(e:GetText()) or 0)) end
+		e.typed = function() if f.typed then f.typed() end end
+		f[k] = e
+		return b
+	end
+	f.gb, f.sb = field("gold", wg, 0), field("silver", ws, wg + gap)
+	f.gold:SetScript("OnTabPressed", function() f.silver:SetFocus() end)
+	f.silver:SetScript("OnTabPressed", function() f.gold:SetFocus() end)
+	function f:Get()
+		local function num(e) local t = e:GetText() return t == "" and 0 or t:match("^%d+$") and tonumber(t) end
+		local g, s = num(f.gold), num(f.silver)
+		return g and s and g * 100 + s or nil
+	end
+	function f:Put(v, quiet)
+		f.gold:SetText(string.format("%.0f", math.floor(v / 100))) f.silver:SetText(string.format("%.0f", v % 100))
+		if f.typed and not quiet then f.typed() end
+	end
+	function f:Leave() f.gold:ClearFocus() f.silver:ClearFocus() end
 	return f
 end
 
--- Einsatzzeile. Ist bei jedem Öffnen zuerst aus, damit niemand aus Versehen um Gold einlädt.
--- Get: Einsatz, nil = ohne Gold, false = angehakt, aber der Betrag ist nicht lesbar
+-- Einsatzzeile. Ist bei jedem Öffnen zuerst aus und steht auf 10 Silber, damit niemand aus Versehen um viel einlädt.
+-- Get: Einsatz in Silber, nil = ohne Gold, false = angehakt, aber der Betrag ist nicht lesbar
 function UI.StakeRow(parent, w)
 	local r = UI.Frame(parent, w, 30, "Button")
 	UI.Slice(r, 9, C.black, 0.3)
 	local box = UI.Check(r, 22) box:SetPoint("LEFT", 7, 0)
 	local l = UI.Text(r, 12, "Um Gold spielen", C.white, UI.TEXT, "LEFT") l:SetPoint("LEFT", 37, 0)
-	local g = UI.Text(r, 12, "Gold", C.gold, UI.TEXT, "RIGHT") g:SetPoint("RIGHT", -12, 0)
-	local f = UI.GoldEdit(r, 66, 24) f:SetPoint("RIGHT", -44, 0)
-	local e, on = f.edit, false
-	r.edit = e
+	local B, on = 22, false
+	local room = w - 39 - 6 - 4 * (B + 2) -- was für die beiden Felder bleibt
+	local wg = room - 42
+	local f = UI.MoneyEdit(r, wg, room - wg, 24, 6 + 2 * (B + 2)) f:SetPoint("LEFT", 34 + B + 2, 0)
+	r.gold, r.silver, r.step = f.gold, f.silver, { gold = {}, silver = {} }
+	for k, b in pairs({ gold = f.gb, silver = f.sb }) do
+		for d, icon in pairs({ [-1] = "minus", [1] = "plus" }) do
+			local x = UI.Button(f, B, B, nil, "glass", icon, function() f:Leave() f:Put(ns.StakeStep(f:Get() or 0, k, d)) end)
+			if d < 0 then x:SetPoint("RIGHT", b, "LEFT", -2, 0) else x:SetPoint("LEFT", b, "RIGHT", 2, 0) end
+			r.step[k][d] = x
+		end
+	end
 	local function paint()
 		box:Set(on)
-		f:SetAlpha(on and 1 or 0.45) g:SetAlpha(on and 1 or 0.45)
-		local bad = on and not ns.ParseStake(e:GetText())
-		e:SetTextColor(1, bad and 0.38 or 1, bad and 0.32 or 1, 1)
+		l:SetShown(not on) f:SetShown(on)
+		r:SetHitRectInsets(0, on and w - 33 or 0, 0, 0) -- neben einen Knopf geklickt soll nicht ausschalten
+		local v = f:Get()
+		local bad = on and not ns.ParseStake(v)
+		for _, e in ipairs({ f.gold, f.silver }) do e:SetTextColor(1, bad and 0.38 or 1, bad and 0.32 or 1, 1) end
+		for k, s in pairs(r.step) do for d, x in pairs(s) do x:Enable2(ns.StakeStep(v or 0, k, d) ~= (v or 0)) end end
 		if r.changed then r.changed() end
 	end
-	function r:Get() if not on then return nil end return ns.ParseStake(e:GetText()) or false end
+	function r:Get() if not on then return nil end return ns.ParseStake(f:Get()) or false end
 	function r:Set(v) on = v and true or false paint() end
-	function r:Off() on = false e:SetText(ns.db.opts.goldLast) e:ClearFocus() paint() end
+	function r:Put(v) f:Put(v) end
+	function r:Off() on = false f:Leave() f:Put(START) end
 	-- Get, dazu ein Hinweis, wenn der Betrag nicht lesbar ist
 	function r:Ask()
+		f:Leave()
 		local v = r:Get()
-		e:ClearFocus()
-		if v == false then ns.Fire("NOTICE", "Gib den Einsatz in ganzen Goldstücken ein, mindestens 1.") end
+		if v == false then ns.Fire("NOTICE", "Stell zuerst einen Einsatz ein, mindestens 1 Silber.") end
 		return v
 	end
-	e.typed = paint
-	e:HookScript("OnEditFocusGained", function() if not on then r:Set(true) end end)
+	f.typed = paint
 	r:SetScript("OnShow", function() r:Off() end)
-	r:SetScript("OnClick", function() ns.Sound("tap") r:Set(not on) if not on then e:ClearFocus() end end)
+	r:SetScript("OnClick", function() ns.Sound("tap") f:Leave() r:Set(not on) end)
 	r:Off()
 	return r
 end
@@ -230,17 +267,16 @@ local function buildCard()
 	local function confirm(text, fn) q:SetText(text) sure.fn = fn act:Hide() sure:Show() end
 
 	local sumL = UI.Text(act, 12, "Betrag", SAND, UI.TEXT, "LEFT") sumL:SetPoint("BOTTOMLEFT", 20, 77)
-	local f = UI.GoldEdit(act, 84, 28) f:SetPoint("BOTTOMRIGHT", -58, 70)
-	local unit = UI.Text(act, 12, "Gold", C.gold, UI.TEXT, "RIGHT") unit:SetPoint("BOTTOMRIGHT", -20, 77)
-	s.edit = f.edit
-	-- der volle Betrag kann auch Silber enthalten, dann steht im Feld die nächste ganze Zahl
-	local function fill() local e = ns.Deckel.Get(who) f.edit:SetText(e and e.b > 0 and string.format("%.0f", math.ceil(e.b / GOLD)) or "") end
+	local f = UI.MoneyEdit(act, 88, 48, 28, 6) f:SetPoint("BOTTOMRIGHT", -18, 70)
+	s.gold, s.silver = f.gold, f.silver
+	-- der volle Betrag kann auch Kupfer enthalten, dann steht im Feld das nächste ganze Silberstück
+	local function fill() local e = ns.Deckel.Get(who) f:Put(e and e.b > 0 and math.ceil(e.b / 100) or 0) end
 	local function strike(k)
 		return function()
-			f.edit:ClearFocus()
-			local e, v = ns.Deckel.Get(who), ns.ParseStake(f.edit:GetText())
-			if not e or not v then ns.Fire("NOTICE", "Gib den Betrag in ganzen Goldstücken ein.") return end
-			local n, name = math.min(v * GOLD, e.b), who
+			local e, v = ns.Deckel.Get(who), f:Get()
+			f:Leave()
+			if not e or not v or v < 1 then ns.Fire("NOTICE", "Gib den Betrag in Gold und Silber ein.") return end
+			local n, name = math.min(v * 100, e.b), who
 			confirm(k == "b" and ns.GoldText(n) .. " von " .. ns.Short(who) .. " als bezahlt streichen?\nDas lässt sich nicht zurücknehmen."
 				or ns.Short(who) .. " " .. ns.GoldText(n) .. " erlassen?\nDas lässt sich nicht zurücknehmen.",
 				function() ns.Deckel.Settle(name, n, k) fill() end)
@@ -270,7 +306,7 @@ local function buildCard()
 		for i = e and #e.log or 0, 1, -1 do l[#l + 1] = e.log[i] end
 		log:Data(l)
 		empty:SetShown(#l == 0)
-		for _, x in ipairs({ sumL, f, unit, paid, gift }) do x:SetShown(b > 0) end
+		for _, x in ipairs({ sumL, f, paid, gift }) do x:SetShown(b > 0) end
 		info:SetShown(b <= 0)
 		info:SetText(b < 0 and "Bezahlen geht beim Handeln: Leg das Gold selbst ins Fenster, der Deckel zählt mit." or "")
 		local can = ns.Deckel.CanAccept(who)

@@ -44,7 +44,7 @@ return {
 	end,
 	["Kampf hält alles fest"] = function(T)
 		local w, a, b = two()
-		a.ns.Invite("ttt", "Bert", nil, 50) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) w:Run(40)
+		a.ns.Invite("ttt", "Bert", nil, 5000) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) w:Run(40)
 		local x = a.ns.matches.ttt.beg == 1 and a or b
 		x.ns.Play("ttt", "5") w:Run(4)
 		w.lock = true
@@ -58,7 +58,7 @@ return {
 		-- Bert verliert und hat gebucht, seine Wahl hängt aber noch im Kampf fest. Danach kommt sie zusammen mit seiner Frage an.
 		local w, a, b = two()
 		a.ns.db.opts.mode.ssp = "2"
-		a.ns.Invite("ssp", "Bert", nil, 50) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) w:Run(3)
+		a.ns.Invite("ssp", "Bert", nil, 5000) w:Run(2) b.ns.Accept((next(b.ns.incoming)), true) w:Run(3)
 		a.ns.Pick("r") b.ns.Pick("s") w:Run(6)
 		b.ns.Pick("s") w:Run(2) a.ns.Pick("r")
 		w.lock = true w:Run(5)

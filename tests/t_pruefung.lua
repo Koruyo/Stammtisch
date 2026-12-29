@@ -14,7 +14,7 @@ local function pay(w, a, b, v)
 end
 local function debt(w, a, b, v) a.ns.Deckel.Game("Bert", "p1", "ttt", v * G) b.ns.Deckel.Game("Anna", "p1", "ttt", -v * G) w:Run(25) end
 local function start(T, w, a, b, game, mode, stake)
-	a.ns.Invite(game, "Bert", mode, stake) w:Run(2)
+	a.ns.Invite(game, "Bert", mode, stake and stake * 100) w:Run(2)
 	T.ok(b.ns.Accept((next(b.ns.incoming)), true)) w:Run(game == "ssp" and 3 or 40)
 	return a.ns.matches[game], b.ns.matches[game]
 end
@@ -53,7 +53,7 @@ return {
 	["Einladender kann seine Zahl nicht nachträglich tauschen"] = function(T)
 		local w, a, b = two()
 		local id
-		a.ns.Invite("muenze", "Bert", "1", 50) w:Run(2) id = next(b.ns.incoming)
+		a.ns.Invite("muenze", "Bert", "1", 5000) w:Run(2) id = next(b.ns.incoming)
 		T.ok(#b.ns.incoming[id].hash == 40)
 		b.ns.Accept(id, true)
 		a.ns.pending.muenze.secret = a.ns.Fair.Secret() w:Run(3)
@@ -61,7 +61,7 @@ return {
 		-- eine Zahl mit falscher Länge gilt auch dann nicht, wenn der Fingerabdruck stimmt
 		w, a, b = two()
 		local s = ("a"):rep(40)
-		a.ns.Tell("Bert", "GI", "x1", "muenze", "1", 1000, "WARRIOR", 50, a.ns.Fair.Commit("x1", s)) w:Run(2)
+		a.ns.Tell("Bert", "GI", "x1", "muenze", "1", 1000, "WARRIOR", "5000s", a.ns.Fair.Commit("x1", s)) w:Run(2)
 		b.ns.Accept("x1", true) w:Run(1) a.ns.Tell("Bert", "GS", "x1", 1000, s) w:Run(2)
 		T.eq(b.ns.matches.muenze, nil) T.eq(stand(b, "Anna"), 0)
 	end,

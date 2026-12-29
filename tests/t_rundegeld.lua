@@ -35,7 +35,7 @@ return {
 		for s = 1, 4 do
 			math.randomseed(s)
 			local w, c = L.group(2)
-			c[1].ns.Invite("hoch", "Bert", "2", 10, true) w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(4)
+			c[1].ns.Invite("hoch", "Bert", "2", 1000, true) w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(4)
 			local first = c[1].ns.matches.hoch.turn == 1 and 1 or 2
 			c[3 - first].env.RandomRoll(1, 2001) w:Run(s % 2 == 0 and 130 or 1)
 			w.force = { 6, 6 } c[first].ns.Play("hoch", "w") w:Run(3)
@@ -56,14 +56,14 @@ return {
 	["Eine gespielte Runde lässt sich nicht noch einmal um Gold aufmachen"] = function(T)
 		local w, c, id = round(T, 2, "hoch", "1")
 		play(w, c) c[1].ns.RoundClose() c[2].ns.RoundClose() w:Run(5)
-		c[1].ns.Tell("Bert", "QI", id, "hoch", "1", 100) w:Run(2)
+		c[1].ns.Tell("Bert", "QI", id, "hoch", "1", "10000s") w:Run(2)
 		T.eq(c[2].ns.incoming[id], nil)
 	end,
 	["Jeder bestätigt mit dem Start auch Einsatz und Sitzordnung"] = function(T)
 		math.randomseed(5)
 		local w, c = L.group(3)
 		local tell = c[1].ns.Tell
-		c[1].ns.Tell = function(to, cmd, id, a, b, st) if cmd == "QI" and to == "Cora" then st = 90 end return tell(to, cmd, id, a, b, st) end
+		c[1].ns.Tell = function(to, cmd, id, a, b, st) if cmd == "QI" and to == "Cora" then st = "9000s" end return tell(to, cmd, id, a, b, st) end
 		T.ok(not L.start(w, c, "hoch", "1", 10))
 	end,
 	["Zu zweit: Wer die Gruppe verlässt, hat verloren, auch wenn er etwas anderes behauptet"] = function(T)

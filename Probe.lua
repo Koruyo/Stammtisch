@@ -95,21 +95,21 @@ local function tick()
 	end
 end
 -- Glücksspiele bucht auch er sofort
-ns.On("START", function(m) if P.on and m.opp == P.NAME and m.fate then m.hisDone = true his = his - m.fate * m.stake * GOLD end end)
+ns.On("START", function(m) if P.on and m.opp == P.NAME and m.fate then m.hisDone = true his = his - m.fate * ns.StakeCopper(m.stake) end end)
 ns.On("OVER", function(m)
-	if P.on and m.opp == P.NAME and m.stake and not m.hisDone and (m.result == 1 or m.result == -1) then his = his - m.result * m.stake * GOLD end
+	if P.on and m.opp == P.NAME and m.stake and not m.hisDone and (m.result == 1 or m.result == -1) then his = his - m.result * ns.StakeCopper(m.stake) end
 end)
 
 -- Er fordert mich
 function P.Challenge(game, mode, stake)
 	if not P.on or ns.Busy(game) then return end
 	if stake and not ns.db.opts.goldOn then ns.Fire("NOTICE", "Goldspiele sind bei dir ausgeschaltet.") return end
-	if stake and stake > ns.db.opts.goldMax then ns.Fire("NOTICE", "Abgelehnt: Das ist über deinem Höchsteinsatz von " .. ns.db.opts.goldMax .. " Gold.") return end
+	if stake and stake > ns.db.opts.goldMax * 100 then ns.Fire("NOTICE", "Abgelehnt: Das ist über deinem Höchsteinsatz von " .. ns.db.opts.goldMax .. " Gold.") return end
 	ns.Forgive(P.NAME)
 	local id, s = newId(), ns.Fair.Secret()
 	offers[id] = s
 	mode = (mode or ns.db.opts.mode[game]) .. (ns.GAMBLE[game] and ns.db.opts.srvRoll and "r" or "")
-	if stake then say("GI", id, game, mode, 1000, "WARRIOR", stake, ns.Fair.Commit(id, s)) else say("I", id, game, mode, 1000, "WARRIOR") end
+	if stake then say("GI", id, game, mode, 1000, "WARRIOR", ns.StakeOut(stake), ns.Fair.Commit(id, s)) else say("I", id, game, mode, 1000, "WARRIOR") end
 end
 -- Welchen Stand nennt er beim Vergleich? In Kupfer aus seiner Sicht: positiv heißt, ich schulde ihm.
 function P.Say(v)

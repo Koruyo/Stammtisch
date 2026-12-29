@@ -4,16 +4,36 @@ local D = {}
 ns.Deckel = D
 
 local GOLD = 10000 -- ein Goldstück in Kupfer
-local MAXSTAKE = 200000
+local SILVER = 100
+local MAXSTAKE = 200000 * SILVER
 local KEEP = 20
 
 ---------------------------------------------------------------- Beträge
--- Einsatz aus dem Eingabefeld: ganze Goldstücke, sonst nil
+-- Einsätze sind überall ganze Silberstücke. Etwas anderes ist nil.
 function ns.ParseStake(text)
 	local s = tostring(text or ""):match("^%s*(%d+)%s*$")
 	local n = s and #s <= 9 and tonumber(s)
 	return n and n >= 1 and n <= MAXSTAKE and n or nil
 end
+-- In Nachrichten steht ein „s" dahinter: Der erste Stand von 1.1.0 rechnete in Gold. So liest keiner beim anderen das Hundertfache.
+function ns.StakeOut(stake) return stake and string.format("%.0fs", stake) or "" end
+function ns.StakeIn(text) return ns.ParseStake(tostring(text or ""):match("^(%d+)s$")) end
+-- Plus und Minus am Einsatz: Gold um 1, Silber um 10. Unter 10 Silber geht es damit nicht.
+local LEAST = 10
+function ns.StakeStep(stake, what, dir)
+	local v
+	if what == "gold" then
+		if dir < 0 and stake < SILVER then return stake end
+		v = math.max(LEAST, stake + dir * SILVER)
+	else
+		v = dir > 0 and math.floor(stake / 10) * 10 + 10 or math.ceil(stake / 10) * 10 - 10
+		if v < LEAST then return stake end
+	end
+	return v <= MAXSTAKE and v or stake
+end
+-- Einsatz in Kupfer und als Text
+function ns.StakeCopper(stake) return stake * SILVER end
+function ns.StakeText(stake) return ns.GoldText(stake * SILVER) end
 -- Betrag in Kupfer als Text, ohne Vorzeichen
 function ns.GoldText(v)
 	v = math.abs(v)
@@ -26,7 +46,7 @@ function ns.GoldText(v)
 end
 function ns.CanPay(stake)
 	local have = GetMoney()
-	return ns.Secret(have) or have >= stake * GOLD
+	return ns.Secret(have) or have >= stake * SILVER
 end
 
 ---------------------------------------------------------------- Einträge
