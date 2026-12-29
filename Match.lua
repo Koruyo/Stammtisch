@@ -385,8 +385,10 @@ ns.Event("PLAYER_LOGIN", function()
 	for id, l in pairs(my.live) do
 		my.live[id] = nil
 		done[id] = true
+		if not l.srv then ns.Deckel.Void(l.to) else
 		ns.Deckel.Game(l.to, id, l.game, -l.stake * 10000, l.class)
 		C_Timer.After(5, function() ns.Print("Du warst mitten in " .. ns.GameTitle(l.game, l.stake, true) .. " gegen " .. ns.Short(l.to) .. " weg. Das zählt als verloren.") end)
+		end
 	end
 end)
 
@@ -485,10 +487,14 @@ function ns.Rematch(game)
 end
 
 ---------------------------------------------------------------- Brettspiele (Regeln stehen in Rules.lua)
+-- Läuft ein Goldspiel, steht es in den gespeicherten Daten: Nach einem Neuladen zählt es als ohne Ergebnis, mit /roll als verloren
+local function keep(m)
+	if m.stake and not m.fate and not ns.IsTest(m.opp) then ns.Mine().live[m.id] = { to = m.opp, game = m.game, stake = m.stake, class = m.oppClass, srv = m.srv } end
+end
 local pump
 local function play(m, who, mv)
 	m.moves = m.moves + 1
-	if m.srv and m.stake and not ns.IsTest(m.opp) then ns.Mine().live[m.id] = { to = m.opp, game = m.game, stake = m.stake, class = m.oppClass } end
+	keep(m)
 	m.sum = nil
 	local n = m.moves
 	local info, res = ns.Rules[m.game].apply(m, who, mv)
@@ -570,7 +576,16 @@ end
 -- die Wahl selbst wird erst verraten, wenn beide sich festgelegt haben.
 local BEATS = { r = "s", s = "p", p = "r" }
 local function salt() return ns.Fair.Letters(16) end
-local function commitment(id, round, pick, s) return (ns.Fair.Hash(s .. id .. round .. pick .. s)) end
+-- old: Fingerabdruck von 1.0, nur ohne Gold und nur mit Leuten, die den neuen nicht kennen
+local function commitment(id, round, pick, s, old)
+	if old then return (ns.Fair.Hash(s .. id .. round .. pick .. s)) end
+	return ns.Fair.Mark(table.concat({ s, id, round, pick }, ":"))
+end
+local function fits(m, round, pick, s)
+	local h = m.hashes[round]
+	if ns.Fair.IsMark(h) then return #s == 16 and commitment(m.id, round, pick, s) == h end
+	return not m.stake and commitment(m.id, round, pick, s, true) == h
+end
 ns.Commitment = commitment
 
 local advance
@@ -586,6 +601,10 @@ local function resolve(m)
 	m.moves = m.moves + 1
 	m.lastAction = GetTime()
 	table.insert(m.history, m.myPick)
+	keep(m)
+	-- entschieden ist entschieden: gebucht wird gleich, nicht erst nach dem Zeigen der Hände
+	local won = m.score[1] >= m.target and 1 or m.score[2] >= m.target and -1
+	if won and m.stake then ns.Deckel.Game(m.opp, m.id, m.game, won * m.stake * 10000, m.oppClass) ns.Mine().live[m.id] = nil end
 	ns.Fire("REVEAL", m)
 	ns.Fire("MATCH", m.game)
 	C_Timer.After(3.1, function()
@@ -616,7 +635,7 @@ function ns.Pick(pick)
 	if not m or m.state ~= "play" or m.phase ~= "pick" or m.myPick or not BEATS[pick] then return end
 	m.myPick, m.mySalt = pick, salt()
 	m.lastAction = GetTime()
-	if not m.bot then ns.Tell(m.opp, "C", m.id, m.round, commitment(m.id, m.round, pick, m.mySalt)) end
+	if not m.bot then ns.Tell(m.opp, "C", m.id, m.round, commitment(m.id, m.round, pick, m.mySalt, not m.stake and not ns.Supports(m.opp))) end
 	ns.Fire("MATCH", m.game)
 	advance(m)
 	return true
@@ -680,11 +699,14 @@ end
 function ns.CanLeave(m)
 	return not m.bot and m.state == "play" and not ns.MyTurn(m) and GetTime() - m.lastAction > 180
 end
+-- Sein letzter Zug kann noch unterwegs gewesen sein. Entscheidet er die Partie, gilt er auch nach dem Verlassen.
+local left = {}
 function ns.LeaveIdle(game)
 	local m = ns.matches[game]
 	if m and ns.CanLeave(m) then
 		ns.Tell(m.opp, "G", m.id)
 		finish(m, nil, "Ohne Wertung beendet.")
+		if m.stake and not m.fate and not m.srv and m.game ~= "ssp" and not ns.IsTest(m.opp) then left[m.id] = m end
 	end
 end
 
@@ -771,7 +793,7 @@ function on.O(sender, _, id, game, mode, rate, class) invited(sender, true, id, 
 -- um Gold: einzeln (GI) oder an alle, die es können (GO)
 local function goldInvite(sender, open, id, game, mode, rate, class, stake, mark)
 	stake = ns.ParseStake(stake)
-	if stake and ns.GOLD[game] and mark and mark:find("^%d+%.%d+$") then invited(sender, open, id, game, mode, rate, class, stake, mark) end
+	if stake and ns.GOLD[game] and mark and ns.Fair.IsMark(mark) then invited(sender, open, id, game, mode, rate, class, stake, mark) end
 end
 function on.GI(sender, _, ...) goldInvite(sender, false, ...) end
 function on.GO(sender, _, ...) goldInvite(sender, true, ...) end
@@ -806,14 +828,14 @@ end
 
 function on.A(sender, _, id, rate, class) accepted(sender, id, rate, class) end
 function on.GA(sender, _, id, rate, class, num)
-	if num and #num >= 8 and #num <= 64 and num:find("^%l+$") then accepted(sender, id, rate, class, num) end
+	if ns.Fair.IsSecret(num) then accepted(sender, id, rate, class, num) end
 end
 
 function on.GS(sender, _, id, rate, secret)
 	for _, g in ipairs(ns.PLAY) do
 		local a = ns.accepting[g]
 		if a and a.id == id and a.from == sender and a.stake then
-			if not secret or ns.Fair.Commit(id, secret) ~= a.hash then
+			if not ns.Fair.IsSecret(secret) or ns.Fair.Commit(id, secret) ~= a.hash then
 				ns.accepting[g] = nil
 				unstarted(id)
 				ns.Tell(sender, "G", id)
@@ -829,7 +851,7 @@ function on.GS(sender, _, id, rate, secret)
 	end
 	local l = ns.Mine().late[id]
 	if l and l.from == sender then
-		if not secret or ns.Fair.Commit(id, secret) ~= l.hash then return end
+		if not ns.Fair.IsSecret(secret) or ns.Fair.Commit(id, secret) ~= l.hash then return end
 		l.secret = secret
 		bookLate(id, l)
 		ns.Tell(sender, "GK", id)
@@ -907,6 +929,19 @@ function on.M(sender, m, _, n, mv, sum)
 	end
 end
 
+local function lateMove(sender, id, n, mv)
+	local m = left[id]
+	if not m or m.opp ~= sender or GetTime() - m.overAt > 1200 or tonumber(n) ~= m.moves + 1 or not mv or not ns.Rules[m.game].check(m, 2, mv) then return end
+	left[id] = nil
+	m.moves = m.moves + 1
+	local _, res = ns.Rules[m.game].apply(m, 2, mv)
+	if not res then return end
+	if m.moves > 1 then ns.Deckel.Void(sender, -1) end
+	if res == 0 then return end
+	ns.Deckel.Game(sender, id, m.game, -res * m.stake * 10000, m.oppClass)
+	ns.Fire("NOTICE", "Der letzte Zug von " .. m.oppName .. " kam erst jetzt an: " .. ns.GameTitle(m.game, m.stake) .. (res > 0 and " verloren." or " gewonnen."))
+end
+
 function on.C(sender, m, _, round, h)
 	round = tonumber(round)
 	if m.game ~= "ssp" or m.state ~= "play" or not round or not h or m.hashes[round] then return end
@@ -923,7 +958,7 @@ function on.V(sender, m, _, round, pick, s)
 	round = tonumber(round)
 	if m.game ~= "ssp" or m.state ~= "play" or round ~= m.round or m.reveals[round] then return end
 	if not m.myPick or not BEATS[pick] or not s then return end
-	if commitment(m.id, round, pick, s) ~= m.hashes[round] then
+	if not fits(m, round, pick, s) then
 		ns.Tell(m.opp, "G", m.id)
 		finish(m, nil, "Unstimmige Wahl, Partie ohne Wertung.")
 		return
@@ -979,12 +1014,14 @@ function ns.OnGameMessage(chan, sender, t)
 	local cmd, id = t[1], t[2]
 	if ns.OnCall and ns.CALLS[cmd] then if chan == "WHISPER" then ns.OnCall(sender, cmd, id, t[3], t[4]) end return end
 	if cmd == "TQ" or cmd == "TR" then if chan == "WHISPER" then ns.OnDeckel(sender, cmd, id, t[3]) end return end
-	if cmd == "TC" then if chan == "WHISPER" then ns.Trade.OnCount(sender, id) end return end
+	if cmd == "TC" then if chan == "WHISPER" then ns.Trade.OnCount(sender, id, t[3]) end return end
 	if not on[cmd] or not id then return end
 	if INGAME[cmd] then
 		if chan ~= "WHISPER" then return end
 		local m = byId(id, sender)
-		if m then on[cmd](sender, m, id, t[3], t[4], t[5])
+		if m and m.state ~= "play" and cmd == "M" and left[id] then lateMove(sender, id, t[3], t[4])
+		elseif m then on[cmd](sender, m, id, t[3], t[4], t[5])
+		elseif cmd == "M" and left[id] then lateMove(sender, id, t[3], t[4])
 		elseif not done[id] and not ns.Joining(id) and (cmd == "M" or cmd == "C" or cmd == "V" or cmd == "N") then
 			ns.Tell(sender, "G", id, "gone") -- Partie kennen wir nicht (z. B. nach /reload)
 		end

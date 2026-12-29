@@ -38,13 +38,18 @@ local function read(n)
 end
 local function drop(n) if T.now == n then T.now = nil ns.Fire("TRADE") end end
 
+local booked = {} -- [Name] = { v, t, iPay }: die letzte gezählte Zahlung
 local function book(n)
-	if T.now ~= n then return end
-	T.now = nil
+	if n.booked then return end
+	n.booked = true
+	if T.now == n then T.now = nil end
 	local due = ns.Deckel.Due(n.who)
 	if due ~= 0 and n.counts then
 		if n.deal.hidden then ns.Fire("NOTICE", "WoW zeigt die Beträge gerade nicht. Dieser Handel wurde nicht gezählt.")
-		else ns.Deckel.Pay(n.who, due < 0 and n.deal.give or n.deal.get, due < 0) end
+		else
+			local v = ns.Deckel.Pay(n.who, due < 0 and n.deal.give or n.deal.get, due < 0)
+			if v > 0 then booked[n.who] = { v = v, t = ns.Now(), get = due > 0 } end
+		end
 	end
 	ns.Fire("TRADE")
 end
@@ -52,7 +57,9 @@ end
 local on = {}
 function on.TRADE_SHOW()
 	local who = T.api.who()
+	local old = T.now
 	T.now = nil
+	if old and old.done then book(old) end -- der nächste Handel kam schneller als das Buchen
 	if who and not ns.IsMe(who) then
 		local n = { who = who, counts = true, iPay = ns.Deckel.Due(who) < 0 }
 		local a = ahead[who]
@@ -122,11 +129,17 @@ function T.Count(yes)
 	local n = T.now
 	if not n or not n.iPay or n.counts == yes then return end
 	n.counts = yes
-	ns.Tell(n.who, "TC", yes and 1 or 0)
+	ns.Tell(n.who, "TC", yes and 1 or 0, string.format("%.0f", ns.Now()))
 	ns.Fire("TRADE")
 end
-function T.OnCount(sender, v)
+-- stamp: wann er das Häkchen gesetzt hat. Hing es im Kampf fest, kann der Handel schon gebucht sein, dann nehmen wir das zurück.
+function T.OnCount(sender, v, stamp)
 	if v ~= "0" and v ~= "1" then return end
+	local b, at = booked[sender], tonumber(stamp)
+	if b and at and at < b.t then
+		if v == "0" and b.get then booked[sender] = nil ns.Deckel.Unpay(sender, b.v) end
+		return
+	end
 	local n = T.now
 	local yes = v == "1"
 	if not n or n.who ~= sender or n.shut then ahead[sender] = { on = yes, t = GetTime() } end

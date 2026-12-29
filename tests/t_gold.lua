@@ -178,7 +178,7 @@ return {
 	end,
 	["falsche geheime Zahl"] = function(T)
 		local w, a, b = two()
-		a.ns.Fair.Commit = function() return "1.2" end
+		a.ns.Fair.Commit = function() return ("ab"):rep(20) end
 		a.ns.Invite("ttt", "Bert", nil, 50) w:Run(2)
 		b.ns.Accept((next(b.ns.incoming)), true) w:Run(5)
 		T.eq(b.ns.matches.ttt, nil) T.eq(b.ns.accepting.ttt, nil) T.eq(last(b), "Unstimmiger Start, kein Spiel.")

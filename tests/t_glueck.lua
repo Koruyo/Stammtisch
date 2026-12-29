@@ -212,14 +212,14 @@ local TESTS = {
 	end,
 	["Nachholen mit falscher Zahl"] = function(T)
 		local w, a, b = two()
-		b.ns.Mine().late.ab12cd34 = { from = "Anna", game = "tod", mode = "100", stake = 50, hash = b.ns.Fair.Commit("ab12cd34", "richtig"), num = "zahl", t = b.ns.Now() }
-		a.ns.Tell("Bert", "GS", "ab12cd34", 1000, "falsch") w:Run(3)
+		b.ns.Mine().late.ab12cd34 = { from = "Anna", game = "tod", mode = "100", stake = 50, hash = b.ns.Fair.Commit("ab12cd34", ("r"):rep(32)), num = "zahl", t = b.ns.Now() }
+		a.ns.Tell("Bert", "GS", "ab12cd34", 1000, ("f"):rep(32)) w:Run(3)
 		T.eq(stand(b, "Anna"), 0) T.eq(booked(b, "Anna"), 0) T.ok(b.ns.Mine().late.ab12cd34, "bleibt gemerkt")
 		-- ein anderer kann auch mit der richtigen Zahl nichts buchen
 		local c = Client.New(w, "Carl", {}) w:Run(20)
-		c.ns.Tell("Bert", "GS", "ab12cd34", 1000, "richtig") w:Run(3)
+		c.ns.Tell("Bert", "GS", "ab12cd34", 1000, ("r"):rep(32)) w:Run(3)
 		T.eq(stand(b, "Carl"), 0) T.eq(stand(b, "Anna"), 0)
-		a.ns.Tell("Bert", "GS", "ab12cd34", 1000, "richtig") w:Run(3)
+		a.ns.Tell("Bert", "GS", "ab12cd34", 1000, ("r"):rep(32)) w:Run(3)
 		T.eq(math.abs(stand(b, "Anna")), 50 * G) T.eq(b.ns.Mine().late.ab12cd34, nil)
 	end,
 	["kein Start"] = function(T)

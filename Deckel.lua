@@ -68,6 +68,8 @@ function D.Pay(name, v, iPay)
 	change(name, e, "p", iPay and n or -n)
 	return n
 end
+-- Er sagt nachträglich, dass sein Gold für etwas anderes war
+function D.Unpay(name, v) local e = D.Get(name) if e then change(name, e, "p", v) end end
 -- Streichen darf nur, wer das Gold bekommt. k: "b" bezahlt, "e" erlassen
 function D.Settle(name, v, k)
 	local e = D.Get(name)
@@ -151,7 +153,10 @@ function D.Compare(name)
 	local a = asked[name]
 	if a and a.b == e.b and GetTime() - a.t < 20 then return end
 	nr = nr + 1
-	asked[name] = { nr = nr, b = e.b, t = GetTime() }
+	local q = { nr = nr, b = e.b, t = GetTime() }
+	asked[name] = q
+	-- nach zwei Minuten verfällt die Frage. Hing sie so lange fest, noch einmal fragen, solange er da ist.
+	C_Timer.After(130, function() if asked[name] == q then asked[name] = nil if not e.ok and (ns.players[name] or GetTime() - ns.LastHeard(name) < 600) then D.Compare(name) end end end)
 	ns.Remind(name) -- was er noch nicht gebucht hat, muss vor der Frage ankommen
 	ns.Tell(name, "TQ", nr, string.format("%.0f", e.b))
 end

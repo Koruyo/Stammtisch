@@ -15,6 +15,18 @@ local function source(file, tag)
 	return cache[key]
 end
 
+-- Lua 5.1 außerhalb des Spiels hat kein bit: und-Tafel für je acht Bit
+local M32, AND = 4294967296, {}
+for x = 0, 255 do for y = 0, 255 do local r, k, a, b = 0, 1, x, y while a > 0 and b > 0 do if a % 2 + b % 2 == 2 then r = r + k end a, b, k = math.floor(a / 2), math.floor(b / 2), k * 2 end AND[x * 256 + y] = r end end
+local floor = math.floor
+local function band(a, b)
+	a, b = a % M32, b % M32
+	local a1, b1 = a % 256, b % 256 a, b = (a - a1) / 256, (b - b1) / 256
+	local a2, b2 = a % 256, b % 256 a, b = (a - a2) / 256, (b - b2) / 256
+	local a3, b3 = a % 256, b % 256 a, b = (a - a3) / 256, (b - b3) / 256
+	return AND[a1 * 256 + b1] + AND[a2 * 256 + b2] * 256 + AND[a3 * 256 + b3] * 65536 + AND[a * 256 + b] * 16777216
+end
+
 local STD = { "assert", "error", "getmetatable", "ipairs", "next", "pairs", "pcall", "rawequal", "rawget", "rawset", "select", "setmetatable",
 	"tonumber", "tostring", "type", "unpack", "xpcall", "string", "table", "math", "print" }
 
@@ -159,6 +171,9 @@ function Client:Load()
 		ERR_TRADE_COMPLETE = "Handel abgeschlossen.", RANDOM_ROLL_RESULT = "%s würfelt. Ergebnis: %d (%d-%d)", WOW_PROJECT_ID = 18, StammtischDB = self.saved }
 	for _, k in ipairs(STD) do env[k] = _G[k] end
 	env._G = env
+	-- wie bit im Client
+	env.bit = { band = band, bxor = function(a, b) return a % M32 + b % M32 - 2 * band(a, b) end,
+		rshift = function(a, n) return floor(a % 4294967296 / 2 ^ n) end, lshift = function(a, n) return a * 2 ^ n % 4294967296 end }
 	env.date, env.time = os.date, function() return w.base + math.floor(w.now) end
 	env.GetTime, env.GetServerTime = function() return w.now end, env.time
 	env.geterrorhandler = function() return function(e) error("Fehler im Signal: " .. tostring(e), 0) end end
