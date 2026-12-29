@@ -241,17 +241,19 @@ function UI.Boards.kniffel(tab)
 	local T = UI.DiceTable(bd, 280, 300, BIG, 5)
 	T:SetPoint("CENTER")
 	T:SetFrameLevel(bd:GetFrameLevel() + 7)
+	T:Bounds(90) -- darüber liegen die festgehaltenen
 	T:Hide()
 	local cap = UI.Frame(T, 280, 30) cap:SetPoint("BOTTOM", 0, 6) cap:SetFrameLevel(T:GetFrameLevel() + 9)
 	local capShade = UI.Tex(cap, "glow", "BACKGROUND", 0, 0, 0, 0, 0.85) capShade:SetSize(260, 52) capShade:SetPoint("CENTER")
 	local capText = UI.Text(cap, 13, "", C.white, UI.DISPLAY) capText:SetPoint("CENTER")
 	local SPOTS = { { -88, -18 }, { 0, -4 }, { 88, -22 }, { -46, -78 }, { 48, -84 } } -- von hinten nach vorn
 	local run, order, wait = 0, {}, nil
+	local loose -- Nachwurf, der gerade in der Hand liegt
 	local function slot(i) return (i - 3) * 52, 123 - 0.5 * 0.5592 * SMALL, SMALL / BIG end
 	-- Würfel in die Luft. Liegen bleiben alle, die nicht in moving stehen.
 	local function float(who, moving, lift)
 		run = run + 1
-		busy = true
+		busy, loose = true, nil
 		UI.Stop("dicetable")
 		T:Clear() T:SetAlpha(1) T:Show()
 		order = { 1, 2, 3, 4, 5 }
@@ -266,9 +268,9 @@ function UI.Boards.kniffel(tab)
 			else T.dice[p].flip = dice[i].t.flip T:Park(p, who, dice[i].v, x, y, s) end
 		end
 	end
-	local function throw(who, target, moving, text)
+	local function throw(who, target, moving, text, aim)
 		local id, left = run, 0
-		capText:SetText(text or "")
+		capText:SetText(text or "") UI.Fit(capText, 256, 13, UI.DISPLAY)
 		cap:SetShown(text ~= nil)
 		for i = 1, 5 do if moving[i] then left = left + 1 end end
 		local function landed()
@@ -295,18 +297,30 @@ function UI.Boards.kniffel(tab)
 		end
 		local n = 0
 		for p, i in ipairs(order) do
-			if moving[i] then T:Throw(p, target[i], n * 0.055, landed) n = n + 1 end
+			if moving[i] then
+				if aim then T:Toss(p, target[i], aim, landed) else T:Throw(p, target[i], n * 0.055, landed) end
+				n = n + 1
+			end
 		end
 		if n == 0 then left = 1 landed() end
 	end
 	local ALL = { true, true, true, true, true }
-	T:SetScript("OnClick", function()
+	T.can = function() return wait and mine() == wait and { 1, 2, 3, 4, 5 } or nil end
+	T.onThrow = function(aim)
+		if loose then
+			local r = loose
+			loose = nil
+			throw(1, r.target, r.moving, nil, aim)
+			return
+		end
 		if not wait or not mine() then return end
 		local m = wait
 		wait = nil
-		if ns.matches.kniffel == m then throw(1, ns.Dice(m, m.moves + 1, holds), ALL) end
-	end)
-	local again = UI.Button(bd, 190, 36, "Würfeln", "gold", nil, function()
+		if ns.matches.kniffel == m then throw(1, ns.Dice(m, m.moves + 1, holds), ALL, nil, aim) end
+	end
+	-- Der Nachwurf ist mit dem Aufheben verbraucht und fällt auch, wenn die Hand unterbrochen wird
+	T.onDrop = function() if loose then T.onThrow() end end
+	local function reroll(hand)
 		local m = mine()
 		if not m or busy or #holds >= 2 then return end
 		local h, moving = {}, {}
@@ -317,10 +331,28 @@ function UI.Boards.kniffel(tab)
 		if all then holds[#holds] = nil ns.Fire("NOTICE", "Alle Würfel sind festgehalten.") return end
 		local target = ns.Dice(m, m.moves + 1, holds)
 		float(1, moving, true)
-		local id = run
-		C_Timer.After(0.6, function() if id == run then throw(1, target, moving) end end)
+		if hand then
+			loose = { target = target, moving = moving }
+			local list = {}
+			for p, i in ipairs(order) do if moving[i] then list[#list + 1] = p end end
+			T:Grab(list)
+		else
+			local id = run
+			C_Timer.After(0.6, function() if id == run then throw(1, target, moving) end end)
+		end
 		refresh()
-	end, 14)
+	end
+	-- Knopf kurz: werfen wie von selbst. Knopf halten: Würfel in die Hand
+	local since, grabbed
+	local again = UI.Button(bd, 190, 36, "Würfeln", "gold", nil, function() if grabbed then grabbed = nil return end reroll() end, 14)
+	again:HookScript("OnMouseDown", function(_, button) grabbed = nil since = button == "LeftButton" and again:IsEnabled() and GetTime() or nil end)
+	again:HookScript("OnMouseUp", function() since = nil end)
+	again:HookScript("OnHide", function() since = nil end)
+	again:SetScript("OnUpdate", function()
+		if not since then return end
+		if not IsMouseButtonDown("LeftButton") then since = nil return end
+		if GetTime() - since >= 0.15 then since, grabbed = nil, true again.face:SetPoint("CENTER", 0, 0) reroll(true) end
+	end)
 	again:SetPoint("TOP", 0, -52)
 	local hint = UI.Text(bd, 10.5, "", C.white) hint:SetPoint("TOP", 0, -92) hint:SetAlpha(0.8)
 
@@ -385,7 +417,7 @@ function UI.Boards.kniffel(tab)
 			shown = m.moves + 1
 			keep, holds, wait = {}, {}, m
 			float(1, ALL)
-			capText:SetText("Klick zum Würfeln") cap:Show()
+			capText:SetText(UI.DICETIP) UI.Fit(capText, 256, 13, UI.DISPLAY) cap:Show()
 		end
 		local d = me and not busy and ns.Dice(m, m.moves + 1, holds)
 		for c, b in ipairs(rows) do
@@ -407,7 +439,7 @@ function UI.Boards.kniffel(tab)
 	bd:SetScript("OnUpdate", function(_, dt) acc = acc + dt if acc > 0.25 then acc = 0 local m = mine() if m and shown ~= m.moves + 1 then refresh() end end end)
 	function bd:Reset()
 		box:Hide()
-		shown, keep, holds, busy, wait = nil, {}, {}, false, nil
+		shown, keep, holds, busy, wait, loose = nil, {}, {}, false, nil, nil
 		run = run + 1
 		UI.Stop("dicetable")
 		T:Clear() T:Hide()

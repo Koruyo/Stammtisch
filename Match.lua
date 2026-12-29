@@ -90,48 +90,56 @@ local function endRoll(m)
 		if m.early then later.moves(m) elseif m.turn == 1 then ns.Fire("YOURTURN", m) end
 	end
 end
-local thrown
-local function both(m, n)
+local both
+both = function(m, n)
 	local r = m.roll
-	if r[1] < n or r[2] < n or r.done == n then return end
+	if not r or m.state ~= "play" or r.round ~= n or r.fell[1] < n or r.fell[2] < n or r.done == n then return end
+	-- erst wenn beide Würfel liegen
+	local left = math.max(r.busy[1], r.busy[2]) - GetTime()
+	if left > 0 then C_Timer.After(left, function() if m.roll == r then both(m, n) end end) return end
 	r.done = n
-	C_Timer.After(math.max(0, r.busy - GetTime()), function()
-		if m.roll ~= r or m.state ~= "play" then return end
-		if n < #r.dice then
-			ns.Fire("ROLLTIE", m)
-			C_Timer.After(1.1, function() if m.roll == r and m.state == "play" then later.round(m, n + 1) end end)
-		else
-			ns.Fire("ROLLED", m)
-			C_Timer.After(SHOW_TIME, function() if m.roll == r then endRoll(m) end end)
-		end
-	end)
+	if n < #r.dice then
+		ns.Fire("ROLLTIE", m)
+		C_Timer.After(1.1, function() if m.roll == r and m.state == "play" then later.round(m, n + 1) end end)
+	else
+		ns.Fire("ROLLED", m)
+		C_Timer.After(SHOW_TIME, function() if m.roll == r then endRoll(m) end end)
+	end
 end
-thrown = function(m, who)
+-- aim: Richtung, wenn der Würfel aus der Hand geworfen wurde. Dann dauert der Flug, bis die Oberfläche Landed meldet.
+local function thrown(m, who, aim)
 	local r = m.roll
 	r.fell[who] = r.round
-	r.busy = GetTime() + ROLL_TIME
-	ns.Fire("THROW", m, who, r.dice[r.round][who])
+	r.busy[who] = GetTime() + (aim and ns.TOSS_MAX or ROLL_TIME)
+	ns.Fire("THROW", m, who, r.dice[r.round][who], aim)
+	both(m, r.round)
+end
+function ns.Landed(m, who)
+	local r = m.roll
+	if not r or r.fell[who] < r.round then return end
+	r.busy[who] = math.min(r.busy[who], GetTime())
 	both(m, r.round)
 end
 later.round = function(m, n)
 	local r = m.roll
 	r.round = n
 	ns.Fire("ROLLROUND", m)
-	if r[2] >= n then thrown(m, 2) end
+	if r[2] >= n then thrown(m, 2, r.aim) end
 	C_Timer.After(ns.AUTO_ROLL + 3, function() if m.roll == r and r.round == n and r[2] < n then r[2] = n thrown(m, 2) end end)
-	C_Timer.After(ns.AUTO_ROLL, function() if m.roll == r and r.round == n then ns.Throw(m) end end)
+	C_Timer.After(ns.AUTO_ROLL, function() if m.roll == r and r.round == n then ns.Throw(m, ns.HandAim and ns.HandAim(m)) end end)
 end
 function ns.RollOff(m)
 	m.wait = math.huge -- bis dahin zieht niemand
-	m.roll = { 0, 0, dice = pips(m), round = 1, fell = { 0, 0 }, busy = 0 }
+	m.roll = { 0, 0, dice = pips(m), round = 1, fell = { 0, 0 }, busy = { 0, 0 } }
 	C_Timer.After(0.05, function() if m.roll and m.state == "play" then later.round(m, 1) end end)
 end
-function ns.Throw(m)
+-- aim: Richtung aus der Hand, nil beim kurzen Klick. 1.0 übergeht das zusätzliche Feld.
+function ns.Throw(m, aim)
 	local r = m.roll
 	if not r or m.state ~= "play" or r[1] >= r.round then return end
 	r[1] = r.round
-	ns.Tell(m.opp, "W", m.id, r.round)
-	thrown(m, 1)
+	ns.Tell(m.opp, "W", m.id, r.round, aim)
+	thrown(m, 1, aim)
 	return true
 end
 
@@ -661,12 +669,12 @@ later.moves = function(m)
 		C_Timer.After(math.max(0, (m.wait or 0) - GetTime()) + 0.05, function() later.moves(m) end)
 	end
 end
-function on.W(_, m, _, n)
+function on.W(_, m, _, n, aim)
 	local r = m.roll
 	n = tonumber(n)
 	if not r or not n or n ~= math.floor(n) or n > #r.dice or n <= r[2] then return end
-	r[2] = n
-	if n == r.round and r.fell[2] < n then thrown(m, 2) end
+	r[2], r.aim = n, ns.Phys.ParseAim(aim) and aim or nil
+	if n == r.round and r.fell[2] < n then thrown(m, 2, r.aim) end
 end
 function on.G(sender, m)
 	if m.state == "play" then finish(m, nil, "Verbindung verloren, ohne Wertung.") end

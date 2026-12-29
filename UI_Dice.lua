@@ -408,6 +408,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 end
 
 ---------------------------------------------------------------- Wer fängt an?
+UI.DICETIP = "Klick zum Würfeln, halten zum Schütteln"
 local SPOT = { { -66, -52 }, { 66, -52 } }
 local function build(tab)
 	local t = UI.DiceTable(tab, 268, 288, 62, 2)
@@ -425,7 +426,7 @@ local function build(tab)
 		local n = UI.Text(over, 12.5, "", C.white, UI.DISPLAY) n:SetPoint("CENTER", over, "CENTER", SPOT[i][1], -104)
 		t.names[i] = n
 	end
-	t.tip = UI.Text(over, 12, "Klick zum Würfeln", C.white) t.tip:SetPoint("CENTER", over, "BOTTOM", 0, 17)
+	t.tip = UI.Text(over, 12, UI.DICETIP, C.white) UI.Fit(t.tip, 240, 12) t.tip:SetPoint("CENTER", over, "BOTTOM", 0, 17)
 	local time = 0
 	over:SetScript("OnUpdate", function(_, dt) time = time + dt t.tip:SetAlpha(0.7 + 0.3 * math.sin(time * 4)) end)
 	t:Hide()
@@ -445,7 +446,7 @@ local function headline(t, text, big)
 	end
 end
 local function hoverAll(t)
-	for i = 1, 2 do t:Hover(i, i, SPOT[i][1], SPOT[i][2], 0.1) end
+	for i = 1, 2 do t.dice[i].flip = i == 1 t:Hover(i, i, SPOT[i][1], SPOT[i][2], 0.1) end
 	t.tip:SetShown(true)
 end
 local function hide(t, game)
@@ -463,7 +464,11 @@ function UI.BuildDice()
 		if not t then
 			t = build(v.tab)
 			tables[m.game] = t
-			t:SetScript("OnClick", function() local now = ns.matches[m.game] if now and now.roll then ns.Throw(now) end end)
+			t.can = function()
+				local now = ns.matches[m.game]
+				return now and now.state == "play" and now.roll and now.roll[1] < now.roll.round and t.dice[1].mode == "hover" and { 1 } or nil
+			end
+			t.onThrow = function(aim) local now = ns.matches[m.game] if now and now.roll then ns.Throw(now, aim) end end
 		end
 		t.names[1]:SetText("Du") t.names[2]:SetText(m.oppName) UI.Fit(t.names[2], 118, 12.5, UI.DISPLAY)
 		headline(t, "Wer fängt an?")
@@ -474,11 +479,13 @@ function UI.BuildDice()
 		local t = tables[m.game]
 		if t and m.roll and m.roll.round > 1 then headline(t, "Nochmal!") hoverAll(t) end
 	end)
-	ns.On("THROW", function(m, who, v)
+	-- wer beim automatischen Wurf noch schüttelt, wirft in seine Richtung
+	function ns.HandAim(m) local t = tables[m.game] return t and t:Aim() end
+	ns.On("THROW", function(m, who, v, aim)
 		local t = tables[m.game]
 		if not t then return end
 		if who == 1 then t.tip:Hide() end
-		t:Throw(who, v)
+		if aim then t:Toss(who, v, aim, function() ns.Landed(m, who) end) else t:Throw(who, v) end
 	end)
 	ns.On("ROLLTIE", function(m) if tables[m.game] then headline(tables[m.game], "Gleichstand!", UI.Visible(m.game) and "draw") end end)
 	ns.On("ROLLED", function(m)
