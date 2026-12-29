@@ -409,6 +409,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 		local d = t.dice[i]
 		d.halo:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.9) d.halo:SetShown(on)
 	end
+	function t:Hide1(i) local d = t.dice[i] d.mode, d.done = "off", nil vis(d, false) end
 	function t:Clear()
 		letgo()
 		for _, d in ipairs(t.dice) do d.mode, d.done = "off", nil vis(d, false) end

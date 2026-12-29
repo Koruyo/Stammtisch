@@ -159,7 +159,7 @@ return {
 	["Wer die Sitzordnung nicht bestätigt, bleibt draußen"] = function(T)
 		local w, c = group(3)
 		lobby(T, w, c, "hoch", "1", 10)
-		w.drop.Cora = true c[1].ns.RoundStart() w:Run(20)
+		w.drop.Cora = true c[1].ns.RoundStart() w:Run(35)
 		T.eq(c[1].ns.round.state, "lobby") T.eq(#c[1].ns.round.seats, 2) T.eq(c[2].ns.round.state, "lobby") T.eq(#c[2].ns.round.seats, 2)
 		c[1].ns.RoundStart() w:Run(4) T.eq(c[2].ns.round.state, "play")
 	end,
@@ -172,10 +172,11 @@ return {
 		c[1].ns.Invite("hoch", "Bert", "1") w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming))) w:Run(4) T.ok(c[1].ns.matches.hoch)
 		c[1].ns.RoundOpen("hoch", "1") T.eq(c[1].ns.round, nil)
 	end,
-	["Nachrichtensperre mitten in der Runde ändert nichts"] = function(T)
+	["Nachrichtensperre mitten in der Runde: danach geht es einfach weiter"] = function(T)
 		local w, c = group(4)
 		start(T, w, c, "ein", "2", 10)
-		w.lock = true play(T, w, c) w.lock = false w:Run(10) paid(T, c, 10)
+		for _ = 1, 5 do act(c) w:Run(0.4) end
+		w.lock = true for _ = 1, 50 do act(c) w:Run(0.4) end w.lock = false play(T, w, c) w:Run(10) paid(T, c, 10)
 	end,
 	["Üben gegen drei gespielte Gegner: kein Gold, nichts verlässt den Rechner"] = function(T)
 		local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(20)

@@ -12,10 +12,10 @@ local function one(style)
 	a.ns.UI.Restyle() a.ns.OpenPhone("apps") w:Run(2)
 	return w, a, a.ns.UI
 end
-local function group(n)
+local function group(n, uis)
 	local w, a, UI = one()
 	local c = { a }
-	for i = 2, n do c[i] = Client.New(w, NAMES[i], {}) end
+	for i = 2, n do c[i] = Client.New(w, NAMES[i], { ui = uis }) if uis then local o = c[i].ns.db.opts o.welcomed, o.goldTold, o.fx = true, true, false end end
 	for i = 1, n do c[i].group = {} for j = 1, n do if j ~= i then table.insert(c[i].group, NAMES[j]) end end end
 	w:Run(30)
 	return w, c, UI
@@ -51,6 +51,28 @@ local function finish(T, w, c, UI, hold)
 		w:Run(0.2)
 	end
 	T.ok(false, "Runde endet nicht")
+end
+
+-- eine laufende Runde über das Netz, Seite offen
+local function running(T, n, game, mode, stake, uis)
+	local w, c, UI = group(n, uis)
+	UI.GoKey("runde") c[1].ns.RoundOpen(game, mode, stake) w:Run(2)
+	for i = 2, n do T.ok(c[i].ns.Accept((next(c[i].ns.incoming)), true)) w:Run(2) end
+	c[1].ns.RoundStart() w:Run(6)
+	T.eq(c[1].ns.round.state, "play")
+	return w, c, UI
+end
+local function feed(w, c, who, v, max) for _, x in ipairs(c) do x.ns.Roll.Seen(who, v, max) end end
+local function seat(UI, i) return UI.RoundView.seats[i].v.text end
+
+local function again(T, gap)
+	local w, c = running(T, 3, "hoch", "1", nil, true)
+	for _ = 1, 30 do for i = 1, 3 do c[i].ns.RoundThrow() end w:Run(4) if c[1].ns.round.state == "over" then break end end
+	w:Run(3)
+	for _, i in ipairs({ 2, 3, 1 }) do c[i].ns.UI.GoKey("runde") w:Run(gap) click(T, c[i], "Nochmal") end
+	w:Run(8)
+	local id = c[1].ns.round.id
+	for i = 1, 3 do T.eq(c[i].ns.round.id, id, NAMES[i]) T.eq(#c[i].ns.round.seats, 3) end
 end
 
 return {
@@ -148,5 +170,92 @@ return {
 		a.ns.RoundBots("tod", "1000") a.ns.ClosePhone()
 		for _ = 1, 600 do if a.ns.RoundMine() then break end w:Run(0.1) end w:Run(3)
 		T.ok(see(a, "Du bist dran")) a.ns.TogglePhone() w:Run(1) T.eq(UI.CurrentKey(), "runde")
+	end,
+	["Hoher Wurf: schütteln, während ein anderer wirft, der Wurf zählt trotzdem"] = function(T)
+		for _, how in ipairs({ "throw", "leave" }) do
+			local w, c, UI = running(T, 4, "hoch", "1")
+			local a, v = c[1], UI.RoundView
+			T.ok(v:Ready())
+			a.mx, a.my, a.down = 0, -20, true v:Hand():Fire("OnMouseDown", "LeftButton") w:Run(0.4)
+			if how == "throw" then c[2].ns.RoundThrow() else c[2].ns.RoundLeave() end
+			for i = 1, 8 do a.mx = i * 8 w:Run(0.05) end
+			a.down = false v:Hand():Fire("OnMouseUp", "LeftButton") w:Run(1)
+			T.eq(#a.ns.round.S.rolls[1], 1, how)
+		end
+	end,
+	["Hoher Wurf: greifen geht auch, während die Würfel der anderen rollen"] = function(T)
+		local w, c, UI = running(T, 4, "hoch", "1")
+		for i = 2, 4 do c[i].ns.RoundThrow() w:Run(0.5) T.ok(UI.RoundView:Ready(), "nach Wurf " .. i) end
+	end,
+	["Hoher Wurf mit zwei Würfeln: einer ist schon getippt, der andere lässt sich werfen"] = function(T)
+		local w, c, UI = running(T, 2, "hoch", "2")
+		local a, v = c[1], UI.RoundView
+		a.ns.ClosePhone() w:Run(1) a.env.RandomRoll(1, 6) w:Run(2) a.ns.OpenPhone("runde") w:Run(5)
+		throw(a, w, v:Hand()) w:Run(3)
+		T.eq(#a.ns.round.S.rolls[1], 2)
+	end,
+	["Gleichstand: die Zahlen bleiben stehen, bis neu gewürfelt wird"] = function(T)
+		local w, c, UI = running(T, 2, "hoch", "1")
+		feed(w, c, "Anna", 5, 6) w:Run(3) feed(w, c, "Bert", 5, 6)
+		local both = false
+		for _ = 1, 60 do w:Run(0.05) both = both or seat(UI, 1) == "5" and seat(UI, 2) == "5" end
+		T.ok(both, "beide Fünfen zu sehen")
+		w, c, UI = running(T, 2, "ein", "1")
+		local S = c[1].ns.round.S
+		local said
+		for _ = 1, 2 do local who = NAMES[S.turn] for _ = 1, 3 do feed(w, c, who, 6, 6) w:Run(2.5) end feed(w, c, who, 1, 1) for _ = 1, 40 do w:Run(0.05) local t = UI.RoundView.boards.ein.cap.title.text T.ok(not t:find("hält 0") and not t:find("hältst 0"), t) said = said or t:find("18") end end
+		T.ok(said)
+	end,
+	["Nach einem Stechen steht, wer im Stechen war, vor den anderen"] = function(T)
+		local w, c, UI = running(T, 3, "hoch", "1")
+		for _, x in ipairs({ { "Anna", 6 }, { "Bert", 6 }, { "Cora", 5 }, { "Anna", 2 }, { "Bert", 1 } }) do feed(w, c, x[1], x[2], 6) w:Run(3) end
+		w:Run(4)
+		T.ok(UI.RoundView.result:IsShown())
+		local l = {}
+		for i = 1, 3 do local r = UI.RoundView.result.rows[i] l[i] = r.n.text .. " " .. r.v.text end
+		T.eq(table.concat(l, " / "), "Du 6, dann 2 / Bert 6, dann 1 / Cora 5")
+	end,
+	["Der Umschalter zeigt, was eröffnet wird"] = function(T)
+		local w, a, UI = one()
+		UI.GoKey("tod") w:Run(1) click(T, a, "Ab 1000") w:Run(1) UI.GoKey("runde") w:Run(1) click(T, a, "Todeswurf") w:Run(1)
+		for _, f in ipairs(a.frames) do if rawget(f, "cells") and f:IsVisible() and #f.cells > 1 and f.cells[1].label.text:find("^Ab ") then T.eq(f.cells[f.sel].label.text, "Ab 1000") end end
+		click(T, a, "Üben gegen drei Gobbos") T.eq(a.ns.round.mode, "1000")
+	end,
+	["Nochmal von allen fast zugleich führt in dieselbe Runde"] = function(T) again(T, 0.05) end,
+	["Nochmal von allen kurz nacheinander führt in dieselbe Runde"] = function(T) again(T, 1) end,
+	["Nochmal von allen mit Abstand führt in dieselbe Runde"] = function(T) again(T, 3) end,
+	["Zu fünft um Gold gleich noch einmal"] = function(T)
+		local w, c, UI = running(T, 5, "hoch", "1", 10)
+		for _ = 1, 400 do for i = 1, 5 do if c[i].ns.RoundMine() then c[i].ns.RoundThrow() end end w:Run(0.5) if UI.RoundView.result:IsShown() then break end end
+		w:Run(2) click(T, c[1], "Nochmal")
+		for _ = 1, 30 do w:Run(0.5) for i = 2, 5 do local id = next(c[i].ns.incoming) if id then c[i].ns.RoundClose() c[i].ns.Accept(id, true) end end if c[1].ns.round and #c[1].ns.round.seats == 5 then break end end
+		w:Run(1) c[1].ns.RoundStart() for _ = 1, 80 do w:Run(0.5) if c[1].ns.round.state ~= "start" then break end end
+		T.eq(c[1].ns.round.state, "play") T.eq(#c[1].ns.round.seats, 5)
+	end,
+	["Während es losgeht, gibt es kein Gehen ohne Nachfrage"] = function(T)
+		local w, c, UI = group(2)
+		UI.GoKey("runde") c[1].ns.RoundOpen("hoch", "1") w:Run(2) c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(2)
+		c[1].ns.RoundStart()
+		T.ok(see(c[1], "Gleich geht es los"))
+		local f = see(c[1], "Auflösen", true) while f and not f.scripts.OnClick do f = f.parent end
+		T.ok(not f.enabled)
+	end,
+	["Über 21, aber noch in der Runde: Gehen um Gold fragt nach"] = function(T)
+		local w, c, UI = running(T, 3, "ein", "1", 25)
+		local S = c[1].ns.round.S
+		while S.turn ~= 1 do local n = NAMES[S.turn] feed(w, c, n, 6, 6) w:Run(1) feed(w, c, n, 1, 1) w:Run(1) end
+		for _ = 1, 4 do feed(w, c, "Anna", 6, 6) w:Run(2) end
+		T.eq(S.out[1], "bust") UI.RoundView:Leave() T.ok(c[1].ns.round, "erst nachfragen")
+	end,
+	["Wer nicht antwortet, steht nicht ewig als gefragt da"] = function(T)
+		local w, c, UI = group(3)
+		UI.GoKey("runde") c[1].ns.RoundOpen("hoch", "1") w:Run(2) T.ok(see(c[1], "gefragt ..."))
+		w:Run(100) T.ok(not see(c[1], "gefragt ...")) T.ok(see(c[1], "Nochmal fragen"))
+	end,
+	["Kniffel: der Zettel rechts trägt einen Namen"] = function(T)
+		local w, a, UI = one()
+		UI.GoKey("runde") a.ns.RoundBots("kniffel", "k")
+		for _ = 1, 600 do if UI.RoundView:Ready() then break end w:Run(0.1) end
+		w:Run(0.5) T.ok(see(a, "rechts: Gobb"))
 	end,
 }

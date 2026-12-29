@@ -540,9 +540,12 @@ local function foresee(m)
 	while not s.plan.win do
 		local who, max, n = ns.Gamble.Next(s.plan, m.game, m.mode)
 		local v, at = ns.Roll.Take(s.at, (who == "h") == m.host and ns.me or m.opp, max, n)
-		-- Hat der andere „du wirfst nicht mehr" in den Chat gesetzt, bevor dieser Wurf fiel?
-		local q = m.stake and m.fell and ns.Roll.Quit(s.at, v and at or #ns.Roll.log, (who == "h") == m.host and m.opp or ns.me)
-		if q and q.t - (s.t or 0) >= 120 then
+		-- Hat der andere „du wirfst nicht mehr" in den Chat gesetzt, bevor dieser Wurf fiel? Die Zeit läuft ab dem letzten Wurf, beim
+		-- allerersten ab dem ersten Würfel. Vorher gibt es nichts zu verlieren.
+		local since = s.t
+		if not since then local _, k = ns.Roll.Take(s.at, (who == "h") == m.host and ns.me or m.opp, max, 1) since = v == nil and at > 0 and ns.Roll.log[k].t end
+		local q = m.stake and since and ns.Roll.Quit(s.at, v and at or #ns.Roll.log, (who == "h") == m.host and m.opp or ns.me, since + 120)
+		if q then
 			local res = (who == "h") == m.host and -1 or 1
 			m.fate = res
 			ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)

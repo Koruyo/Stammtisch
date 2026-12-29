@@ -41,8 +41,8 @@ function R.Take(at, who, max, n)
 	return nil, #t
 end
 
--- das Zeichen „du wirfst nicht mehr" von who hinter Stelle at, höchstens bis to
-function R.Quit(at, to, who) for i = at + 1, to do local e = R.log[i] if e.who == who and e.max == R.QUIT then return e end end end
+-- das Zeichen „du wirfst nicht mehr" von who hinter Stelle at, höchstens bis to. Es zählt erst ab der Uhrzeit t.
+function R.Quit(at, to, who, t) for i = at + 1, to do local e = R.log[i] if e.who == who and e.max == R.QUIT and e.t >= t then return e end end end
 
 -- Einheit eines Gruppenmitglieds. Über die Namen der Plätze, weil UnitInParty mit „Vorname Nachname" nicht sicher klappt.
 function R.Unit(name)
@@ -51,6 +51,12 @@ function R.Unit(name)
 		local u = (raid and "raid" or "party") .. i
 		if ns.UnitFull(u) == name then return u end
 	end
+end
+-- so viele sind in meiner Gruppe, ich mitgezählt
+function R.Size()
+	local raid, n = IsInRaid and IsInRaid(), 0
+	for i = 1, raid and 40 or 4 do if ns.UnitFull((raid and "raid" or "party") .. i) then n = n + 1 end end
+	return raid and n or n + 1
 end
 local function together(name) return name ~= nil and IsInGroup() and R.Unit(name) ~= nil or false end
 R.Together = together

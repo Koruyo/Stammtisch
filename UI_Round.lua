@@ -37,6 +37,7 @@ local function buildIdle(page)
 	local function pick(g)
 		sel = g
 		ns.db.opts.roundGame = g
+		for k, m in ipairs(ns.MODES[g]) do if m.id == ns.db.opts.mode[g] then segs[g]:Select(k, true) end end -- die Seite zu zweit stellt dasselbe ein
 		for k, c in pairs(cards) do c.on:SetShown(k == g) c:SetAlpha(k == g and 1 or 0.72) segs[k]:SetShown(k == g) end
 		hint:SetText(TEXT[g]) UI.Fit(hint, W - 40, 11.5)
 		row:SetShown(g ~= "kniffel")
@@ -71,13 +72,14 @@ local function buildIdle(page)
 	end, 14):SetPoint("TOP", 0, -378)
 	local who = UI.Text(f, 11.5, "", SAND) who:SetPoint("TOP", 0, -428) who:SetWordWrap(true) who:SetWidth(W - 40)
 	function f:Refresh()
+		if sel then pick(sel) end
 		local l, other = {}, 0
 		for i = 1, 4 do
 			local n = ns.UnitFull("party" .. i)
 			if n then if ns.CanTalk(n) and ns.Supports(n) then l[#l + 1] = ns.Short(n) else other = other + 1 end end
 		end
 		who:SetText(#l > 0 and "Dabei sein können: " .. table.concat(l, ", ") or other > 0 and "In deiner Gruppe hat noch niemand Stammtisch 1.1, oder ihr kennt euch nicht aus Gilde oder Freundesliste."
-			or ns.Probe2.on and "Testmodus: Die drei spielen auch um gespieltes Gold." or "Ihr müsst zusammen in einer Gruppe sein, dann würfelt der Server für alle.")
+			or ns.Probe2.on and "Testmodus: Die drei spielen auch um gespieltes Gold." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
 	end
 	f:SetScript("OnShow", function() f:Refresh() end)
 	pick(cards[ns.db.opts.roundGame or ""] and ns.db.opts.roundGame or "hoch")
@@ -123,7 +125,7 @@ local function buildLobby(page)
 		go:SetShown(not text) go:Enable2(#r.seats > 1)
 		wait:SetShown(text and true or false) wait:SetText(text or "")
 		ask:SetShown(host and not r.bots) ask:Enable2(r.state == "lobby" and #r.seats < max)
-		out:Text(host and "Auflösen" or "Gehen")
+		out:Text(host and "Auflösen" or "Gehen") out:Enable2(r.state ~= "start")
 		out:ClearAllPoints() if host and not r.bots then out:SetPoint("TOPRIGHT", -16, -420) else out:SetPoint("TOP", 0, -420) end
 	end
 	return f
@@ -162,17 +164,22 @@ local function highTable(tab)
 				for k = 1, per do local i = (r2.me - 1) * per + k if t.dice[i].mode ~= "hover" and t.dice[i].mode ~= "hand" then return end l[k] = i end
 				return l
 			end
-			t.onThrow = function(aim) if V:Ready() and ns.RoundThrow() then aimed = aim or nil return "wait" end end
+			t.onThrow = function(aim) if V:May() and ns.RoundThrow() then aimed = aim or nil return "wait" end end
 			tables[per] = t
 		end
 		T = tables[per] T:Show()
 		over:SetFrameLevel(T:GetFrameLevel() + 16)
 		cap:Say("")
 	end
-	function bd:Idle(r)
-		for i = 1, n do if r.S.due[i] and not up[i] and r.S:Need(i) == per then lift(r, i) if i == r.me and #r.S.rolls[i] == 0 then cap:Say("") end end end
-		if not r.asked and T.Back and not T.held then T.Back() end
+	-- quiet: es rollt gerade nichts. Sonst nur neue Würfel hochheben, damit niemand auf die anderen warten muss.
+	function bd:Idle(r, quiet)
+		for i = 1, n do
+			if r.S.due[i] and not up[i] and (r.S:Need(i) == per or i == r.me and quiet and not r.asked and GetTime() - r.S.t > 2) then lift(r, i) if i == r.me then cap:Say("") end end
+			if r.S.gone[i] and up[i] then up[i] = nil for k = 1, per do T:Hide1((i - 1) * per + k) end end
+		end
+		if quiet and not r.asked and not T.held then T.Back() end
 	end
+	function bd:Up(i) return up[i] end
 	function bd:Roll(r, e, done)
 		if not up[e.i] then lift(r, e.i) end
 		up[e.i] = nil
@@ -221,7 +228,7 @@ local function sumTable(tab)
 		for k = 1, per do if T.dice[k].mode ~= "hover" and T.dice[k].mode ~= "hand" then return end end
 		return per == 2 and { 1, 2 } or { 1 }
 	end
-	T.onThrow = function(aim) if V:Ready() and ns.RoundThrow() then aimed = aim or nil return "wait" end end
+	T.onThrow = function(aim) if V:May() and ns.RoundThrow() then aimed = aim or nil return "wait" end end
 	function bd:Reset(r) run = run + 1 per, up, aimed = r.mode == "2" and 2 or 1, nil, nil T:Clear() bd.sum:SetText("") cap:Say("") end
 	function bd:Idle(r)
 		if r.S.turn and up ~= r.S.turn then lift(r, r.S.turn) cap:Say(says(r, r.S.turn, "bist dran", "ist dran")) end
@@ -265,9 +272,9 @@ local function deathTable(tab)
 	local function scale(v) bd.num:SetFont(UI.DISPLAY, math.max(8, base * v), "") end
 	local function number(v) bd.num:SetText(v) base = BIG - math.max(0, #tostring(v) - 3) * 16 scale(1) end
 	local function color(mine) local c = mine and C.gold or C.white bd.num:SetTextColor(c[1], c[2], c[3], 1) end
-	local grip = UI.Grab(bd, function() return V:Ready() end, function(on) held = on scale(on and 1.08 or 1) if not on then place() end end, function() if V:Ready() then ns.RoundThrow() end end)
+	local grip = UI.Grab(bd, function() return V:Ready() end, function(on) held = on scale(on and 1.08 or 1) if not on then place() end end, function() if V:May() then ns.RoundThrow() end end)
 	function bd:Reset(r) run = run + 1 grip:Cancel() UI.Stop("rundewurf") UI.Stop("rundepop") cap:Say("") number(tonumber(r.mode)) color(false) place() who:SetText("Wer die 1 wirft, ist raus.") range:SetText("") end
-	function bd:Idle(r) if r.S.phase == "play" then number(r.S.cur) range:SetText("1 bis " .. r.S.cur) color(r.S.turn == r.me) who:SetText(says(r, r.S.turn, "bist dran", "ist dran")) UI.Fit(who, 240, 13) if cap.title:GetText() ~= "" then cap:Say("") end end end
+	function bd:Idle(r) if r.S.phase == "play" and not held then number(r.S.cur) range:SetText("1 bis " .. r.S.cur) color(r.S.turn == r.me) who:SetText(says(r, r.S.turn, "bist dran", "ist dran")) UI.Fit(who, 240, 13) if cap.title:GetText() ~= "" then cap:Say("") end end end
 	function bd:Roll(r, e, done)
 		local id, last, tick = run, nil, 0
 		UI.Stop("rundepop") cap:Say("")
@@ -310,8 +317,9 @@ local function diceTable(tab)
 	function bd:Idle(r)
 		look(r)
 		local turn = r.S.due[r.me] and r.S.phase == "play" and 1 or 2
-		if vm.turn ~= turn then vm.turn = turn own:Refresh() end
+		if vm.turn ~= turn then vm.turn = turn if r.S.gone[r.me] then own:Reset(vm) else own:Refresh() end end
 	end
+	function bd:Shown() return vm.pick end
 	function bd:Move(r, e, done)
 		vm.turn = 2
 		look(r)
@@ -350,6 +358,7 @@ local function buildTable(page)
 	local flag = UI.Button(f, 46, 44, nil, "glass", "flag", function() V:Leave() end) flag:SetPoint("TOPRIGHT", -16, -449)
 
 	local OUT = { gone = "weg", kick = "weg", one = "raus", bust = "über 21", low = "raus" }
+	local board
 	-- Stand an den Plätzen
 	local function strip(r, s)
 		for i, w in ipairs(seats) do
@@ -365,6 +374,11 @@ local function buildTable(page)
 	local function line(r)
 		local S = r.S
 		if S.phase ~= "play" then return "" end
+		local side = r.game == "kniffel" and board and r.seats[board:Shown() or 0]
+		if side then
+			local i = next(S.due)
+			return (S.due[r.me] and "Du bist dran" or i and ns.Short(r.seats[i].name) .. " ist dran") .. ", rechts: " .. ns.Short(side.name)
+		end
 		if S.due[r.me] then return r.game == "hoch" and "Du bist dran: würfeln!" or "Du bist dran" end
 		local l = {} for i in pairs(S.due) do l[#l + 1] = i end
 		table.sort(l)
@@ -397,11 +411,10 @@ local function buildTable(page)
 	end
 
 	---------------- Ereignisse nacheinander zeigen
-	local cur, pos, snap, flying, parts, till, since -- cur: gezeigte Runde, pos: letztes gezeigtes Ereignis
-	local board
+	local cur, pos, snap, flying, till, since, gap -- cur: gezeigte Runde, pos: letztes gezeigtes Ereignis
 	local function put(r, k, s) if k > snap then snap = k strip(r, s or r.S:Snap()) end end
 	function V:Begin(r)
-		cur, pos, snap, flying, parts, till, since = r, 0, 0, 0, {}, 0, nil
+		cur, pos, snap, flying, till, since, gap = r, 0, 0, 0, 0, nil, 0
 		if board then board:Stop() end
 		for g, b in pairs(V.boards) do b:SetShown(g == r.game) end
 		board = V.boards[r.game]
@@ -414,17 +427,29 @@ local function buildTable(page)
 			if s then
 				w:SetPoint("TOP", V.x[i], -50)
 				w.av:Set(s.name, s.class, s.bot)
-				w.n:SetText(nameOf(r, i)) UI.Fit(w.n, cw - 2, 10)
+				w.n:SetText(nameOf(r, i)) UI.Fit(w.n, cw - 7, 10, nil, 7)
 			end
 		end
 		board:Reset(r)
 		strip(r, r.S:Snap())
 	end
-	-- Ich bin dran, alles ist gezeigt und liegt, und es läuft kein Wurf mehr
+	-- Ich bin dran und habe noch nicht geworfen. Das reicht zum Loslassen: Was ich einmal in der Hand habe, geht nicht verloren.
+	function V:May()
+		local r = ns.round
+		return r ~= nil and r == cur and r.state == "play" and not r.asked and r.S.due[r.me] == true and (r.game == "kniffel" or r.S:Need(r.me) == r.S:Per() or GetTime() - r.S.t > 2)
+	end
+	-- Nur noch Würfe der anderen stehen aus, sonst ist alles gezeigt
+	local function calm(r)
+		if GetTime() < till then return false end
+		for k = pos + 1, #r.S.ev do if r.S.ev[k].k ~= "roll" then return false end end
+		return true
+	end
+	-- Zum Greifen muss auch alles gezeigt sein. Werfen alle zugleich, stören die Würfel der anderen nicht.
 	function V:Ready()
 		local r = ns.round
-		if not r or r ~= cur or r.state ~= "play" or r.asked or not r.S.due[r.me] or pos < #r.S.ev or flying > 0 or GetTime() < till then return false end
-		return r.game == "kniffel" or r.S:Need(r.me) == r.S:Per() or GetTime() - r.S.t > 2
+		if not V:May() then return false end
+		if board.parallel then return calm(r) and board:Up(r.me) == true end
+		return pos >= #r.S.ev and flying == 0 and GetTime() >= till
 	end
 	function V:Hand() return board and board:Hand() end
 	local function say(text, sound) if board.cap then board.cap:Say(text, sound) end return 1.1 end
@@ -448,23 +473,22 @@ local function buildTable(page)
 		if cur ~= r then V:Begin(r) end
 		local ev = r.S.ev
 		if not show() then -- niemand sieht zu: gleich den Stand zeigen
-			if pos < #ev or flying > 0 then board:Stop() flying, parts, till = 0, {}, 0 pos = #ev put(r, pos) end
+			if pos < #ev or flying > 0 then board:Stop() flying, till = 0, 0 pos = #ev put(r, pos) end
 		end
 		local now = GetTime()
 		if flying > 0 and since and now - since > 6 then flying = 0 end -- ein Wurf ist hängen geblieben
-		while pos < #ev and now >= till do
+		while pos < #ev and now >= till and now >= gap do
 			local e = ev[pos + 1]
 			if flying > 0 and not (board.parallel and e.k == "roll") then break end
 			pos = pos + 1
 			local at = pos
 			if e.k == "roll" then
-				parts[e.i] = parts[e.i] or {}
-				table.insert(parts[e.i], e.v)
 				if e.full then
-					e.list, parts[e.i] = parts[e.i], nil
+					e.list = {} -- alle Würfel dieses Wurfs, auch wenn der erste bei zugeklapptem Handy fiel
+					for k = at, 1, -1 do if ev[k].k == "roll" and ev[k].i == e.i and #e.list < r.S:Per() then table.insert(e.list, 1, ev[k].v) end end
 					flying, since = flying + 1, now
 					board:Roll(r, e, function() if cur ~= r then return end flying = math.max(0, flying - 1) put(r, at, e.snap) end)
-					if board.parallel then till = now + 0.12 end
+					if board.parallel then gap = now + 0.12 end
 				end
 			elseif e.k == "move" then
 				flying, since = flying + 1, now
@@ -476,9 +500,15 @@ local function buildTable(page)
 			end
 		end
 		r.wait = (pos < #ev or flying > 0 or now < till) and now + 0.4 or 0 -- die gespielten warten, bis alles gezeigt ist
-		if pos < #ev or flying > 0 or now < till then status:SetText("") buttons(r) return end
+		if pos < #ev or flying > 0 or now < till then
+			local free = board.parallel and r.state == "play" and calm(r)
+			if free then board:Idle(r, false) end
+			status:SetText(free and line(r) or "") buttons(r)
+			return
+		end
+		if snap <= #ev then snap = #ev + 0.5 strip(r, r.S:Snap()) end
 		if r.state == "play" then
-			board:Idle(r)
+			board:Idle(r, true)
 			if r.S.due[r.me] and r.told ~= #ev then r.told = #ev ns.Fire("YOURTURN", { game = "runde" }) UI.Badges() end
 		elseif r.state == "over" and not r.closed then
 			r.closed = true
@@ -500,7 +530,7 @@ local sure = 0
 function V:Leave()
 	local r = ns.round
 	if not r then return end
-	if r.state == "play" and not r.bots and not r.S.out[r.me] and GetTime() - sure > 4 then
+	if r.state == "play" and not r.bots and r.S.live[r.me] and GetTime() - sure > 4 then
 		sure = GetTime()
 		ns.Fire("NOTICE", r.stake and "Wer geht, verliert seine " .. r.stake .. " Gold. Nochmal tippen zum Gehen." or "Die anderen spielen ohne dich weiter. Nochmal tippen zum Gehen.")
 		return
@@ -527,11 +557,14 @@ local function buildResult(page)
 		r.v = UI.Text(r, 14, "", C.gold, UI.DISPLAY, "RIGHT") r.v:SetPoint("RIGHT", -14, 0)
 		rows[i] = r
 	end
+	f.rows = rows
 	local gold = UI.Text(f, 13, "", C.gold, UI.DISPLAY) gold:SetPoint("CENTER", f, "TOP", 0, -366)
 	local again = UI.Button(f, W - 64, 46, "Nochmal", "gold", "again", function()
 		local r = ns.round
 		if not r or r.state ~= "over" then return end
 		ns.RoundClose()
+		-- Hat schon einer aus der Runde wieder eingeladen, dort mitmachen
+		for id, i in pairs(ns.incoming) do if i.round and i.game == r.game and i.stake == r.stake then for _, s in ipairs(r.seats) do if s.name == i.from then ns.Accept(id) return end end end end
 		if r.bots then ns.RoundBots(r.game, r.mode, r.stake) else ns.RoundOpen(r.game, r.mode, r.stake) end
 	end, 17)
 	again:SetPoint("TOP", 0, -386)
@@ -540,13 +573,24 @@ local function buildResult(page)
 	local time = 0
 	f:SetScript("OnUpdate", function(_, dt) time = time + dt rays:SetRotation(time * 0.35) end)
 	local WHY = { gone = "gegangen", kick = "weg", one = "raus", bust = "über 21", low = "" }
-	-- Sieger zuerst, dann nach Punkten, beim Todeswurf der zuletzt Ausgeschiedene
-	local function order(r)
+	-- Was jeder in den einzelnen Durchgängen hatte: { 6, 2 } heißt 6, dann im Stechen 2
+	local function heats(r)
+		local l, S = {}, r.S
+		for i = 1, #r.seats do l[i] = {} end
+		if r.game ~= "hoch" and r.game ~= "ein" then return l end
+		local function add(s) for i = 1, #r.seats do if s.heat and s.heat[i] and (s.val[i] or 0) > 0 then table.insert(l[i], s.val[i]) end end end
+		for _, e in ipairs(S.ev) do if e.k == "tie" then add(e.snap) end end
+		add(S)
+		return l
+	end
+	-- Sieger zuerst, dann wer im Stechen am weitesten kam, dann nach Punkten, beim Todeswurf der zuletzt Ausgeschiedene
+	local function order(r, had)
 		local S, rank, l = r.S, {}, {}
 		for k, e in ipairs(S.ev) do if e.k == "dead" then rank[e.i] = k end end
 		for i = 1, #r.seats do
 			local p = r.game == "tod" and (rank[i] or 0) or S.val[i] or 0
 			if S.out[i] == "bust" then p = 0 - p end
+			p = p + 100 * #had[i]
 			if S.gone[i] then p = p - 10000 end
 			for _, w in ipairs(S.win) do if w == i then p = p + 100000 end end
 			l[i] = { i = i, p = p }
@@ -562,12 +606,13 @@ local function buildResult(page)
 		head:SetText(text) UI.Fit(head, W - 30, mine and 34 or 26, UI.DISPLAY)
 		local c = mine and C.gold or C.white head:SetTextColor(c[1], c[2], c[3], 1)
 		sub:SetText(ns.GAME_NAME[r.game] .. ", " .. ns.ModeName(r.game, r.mode)) UI.Fit(sub, W - 30, 12.5)
-		for k, e in ipairs(order(r)) do
+		local had = heats(r)
+		for k, e in ipairs(order(r, had)) do
 			local w, s = rows[k], r.seats[e.i]
 			w.av:Set(s.name, s.class, s.bot)
 			w.n:SetText(nameOf(r, e.i)) UI.Fit(w.n, 120, 13.5)
 			local out = S.out[e.i]
-			w.v:SetText((S.gone[e.i] and "gegangen") or out and WHY[out] ~= "" and WHY[out] or r.game == "tod" and "bleibt übrig" or S.val[e.i] and S.val[e.i] > 0 and S.val[e.i] or "") UI.Fit(w.v, 86, 14, UI.DISPLAY)
+			w.v:SetText((S.gone[e.i] and "gegangen") or out and WHY[out] ~= "" and WHY[out] or r.game == "tod" and "bleibt übrig" or #had[e.i] > 1 and table.concat(had[e.i], ", dann ", #had[e.i] - 1) or S.val[e.i] and S.val[e.i] > 0 and S.val[e.i] or "") UI.Fit(w.v, 86, 14, UI.DISPLAY)
 		end
 		for k, w in ipairs(rows) do w:SetShown(k <= #r.seats) end
 		gold:SetText(not r.stake and "" or mine and (#r.seats == 2 and r.stake .. " Gold stehen für dich auf dem Deckel" or "Jeder schuldet dir " .. r.stake .. " Gold, siehe Deckel")

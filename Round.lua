@@ -14,13 +14,14 @@ ns.MODES.ein = { { id = "1", name = "Ein Würfel" }, { id = "2", name = "Zwei W�
 
 -- So lange darf man nichts tun, bevor die anderen einen rauswerfen dürfen
 function K.Idle(game) return game == "kniffel" and 180 or 90 end
--- live: spielt noch um den Sieg. gone: ist weggegangen. out: warum nicht mehr dabei (gone, kick, one, bust, low). due: wer jetzt handeln muss
+-- live: spielt noch um den Sieg. gone: ist weggegangen. away: nicht mehr in der Gruppe (setzt das Netz weiter unten). out: warum nicht mehr dabei (gone, kick, one, bust, low). due: wer jetzt handeln muss
 function K.New(game, mode, n, id)
-	local s = setmetatable({ game = game, mode = mode, n = n, id = id, phase = "draw", live = {}, gone = {}, out = {}, due = {}, val = {}, rolls = {}, held = {}, ev = {} }, K)
+	local s = setmetatable({ game = game, mode = mode, n = n, id = id, phase = "draw", live = {}, gone = {}, away = {}, out = {}, due = {}, val = {}, rolls = {}, held = {}, ev = {} }, K)
 	for i = 1, n do s.live[i] = true end
 	return s
 end
-local function push(s, k, i, t) t = t or {} t.k, t.i = k, i s.ev[#s.ev + 1] = t end
+-- Ereignis für die Anzeige, dazu der Stand in diesem Moment
+local function push(s, k, i, t) t = t or {} t.k, t.i, t.snap = k, i, s:Snap() s.ev[#s.ev + 1] = t end
 local function count(t) local n, last = 0, nil for i, v in pairs(t) do if v then n, last = n + 1, i end end return n, last end
 function K:Per() return (self.game == "hoch" or self.game == "ein") and self.mode == "2" and 2 or 1 end
 function K:Max() return self.game == "tod" and self.cur or 6 end
@@ -115,7 +116,8 @@ function K:Entry(i, v, max, t)
 	self.t = self.t or t
 	if max > LEAVE then
 		local j = max - LEAVE
-		if j == i or self.gone[i] or not self.due[j] or t - self.t < K.Idle(self.game) - 10 then return end -- die Uhren laufen nicht ganz gleich
+		if j == i or self.gone[i] or not self.live[j] then return end
+		if not self.away[j] and (not self.due[j] or t - self.t < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
 		self.t = t self:Gone(j, "kick") return true
 	end
 	if max == LEAVE then
@@ -177,16 +179,6 @@ function K:Move(i, mv, t)
 	self.moved = true self:Next()
 	return true
 end
--- Zu jeder Änderung den Stand danach merken
-for _, k in ipairs({ "Entry", "Move" }) do
-	local raw = K[k]
-	K[k] = function(s, ...)
-		local n = #s.ev
-		local ok = raw(s, ...)
-		if #s.ev > n then local snap = s:Snap() for i = n + 1, #s.ev do s.ev[i].snap = snap end end
-		return ok
-	end
-end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
 local FLAT = { "phase", "turn", "cur", "moves", "first" }
 function K:Snap()
@@ -224,7 +216,10 @@ local function seated(host, list)
 	return t
 end
 -- „bereit" im Chat: eine Zahl, die nur für diesen Startversuch gilt
-local function ready(r) return READY + 1 + ns.DiceSeed(r.id .. "." .. r.try) % 6000 end
+-- und nur, wenn alle dasselbe Spiel, denselben Einsatz und dieselbe Sitzordnung vor sich haben
+local function ready(r) return READY + 1 + ns.DiceSeed(table.concat({ r.id, r.try, r.game, r.mode, r.stake or 0, names(r) }, ".")) % 6000 end
+local floor = 0 -- bis zu dieser Stelle im Protokoll gehört alles zu meiner letzten Runde
+local used = {} -- Kennungen, mit denen schon eine Runde lief
 -- Wer dazukommt, bekommt die Liste sofort, alle anderen gesammelt: WoW lässt nur etwa eine Nachricht je Sekunde durch
 local function tellSeats(r, new)
 	if new then ns.Tell(new, "QS", r.id, names(r)) end
@@ -265,16 +260,21 @@ function ns.RoundAsk()
 	for _, p in ipairs(ns.OnlinePlayers()) do
 		if ns.Supports(p.name) and not ns.IsTest(p.name) and ns.CanTalk(p.name) and ns.Roll.Together(p.name) and not seatOf(r, p.name) then
 			n = n + 1
-			r.asked[p.name] = true
+			local mark = {}
+			r.asked[p.name] = mark
+			C_Timer.After(ns.INVITE_TIME, function() if ns.round == r and r.asked and r.asked[p.name] == mark then r.asked[p.name] = nil note(ns.Short(p.name) .. " hat nicht geantwortet.") fire() end end)
 			ns.Forgive(p.name)
 			ns.Tell(p.name, "QI", r.id, r.game, r.mode, r.stake or "")
 		end
 	end
-	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "In deiner Gruppe ist niemand aus Gilde oder Freunden mit Stammtisch 1.1.") return end
+	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "Niemand in deiner Gruppe hat Stammtisch 1.1 und ist in deiner Gilde oder Freundesliste.") return end
 	return n
 end
 -- kommt aus ns.Accept, der Einsatz ist dann schon bestätigt
+-- Ich warte noch allein in meiner eigenen Runde
+local function lonely() local r = ns.round return r and not r.bots and r.me == 1 and r.state == "lobby" and #r.seats == 1 and r or nil end
 function ns.RoundJoin(i)
+	if lonely() then ns.RoundLeave() end
 	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
 	if ns.Rolling() then note(ONE) return end
 	if i.stake and not ns.CanPay(i.stake) then note("So viel Gold hast du nicht dabei.") return end
@@ -302,7 +302,7 @@ function ns.RoundStart()
 	for name in pairs(r.asked) do if not seatOf(r, name) then ns.Tell(name, "QX", r.id, "run") end end
 	r.asked = {}
 	others(r, function(n) ns.Tell(n, "QR", r.id, try, names(r)) end)
-	C_Timer.After(15, function()
+	C_Timer.After(30, function() -- zu fünft um Gold stauen sich die Nachrichten, wenn gerade erst eine Runde zu Ende ging
 		if ns.round ~= r or r.state ~= "start" or r.try ~= try or r.drawn then return end
 		local l = {}
 		for i = #r.seats, 2, -1 do if not (r.marks and r.marks[i]) then l[#l + 1] = ns.Short(r.seats[i].name) ns.Tell(r.seats[i].name, "QX", r.id, "late") table.remove(r.seats, i) end end
@@ -316,6 +316,7 @@ end
 ---------------------------------------------------------------- Spielen
 local function begin(r, v, t)
 	r.state, r.asked = "play", nil
+	used[r.id] = true
 	r.S = K.New(r.game, r.mode, #r.seats, r.id)
 	if r.stake and not r.bots then
 		local l = {} for i, s in ipairs(r.seats) do l[i] = s.name end
@@ -327,6 +328,7 @@ end
 local function over(r)
 	if r.S.phase ~= "over" or r.state == "over" then return end
 	r.state = "over"
+	if not r.bots then floor = r.at end
 	settle(r)
 end
 -- Los geht es für alle an derselben Stelle: Haben alle ihr „bereit" im Chat, zählt der nächste Wurf des Gastgebers als Los. Was er
@@ -335,8 +337,9 @@ local function starting(r)
 	local code, have, n = ready(r), {}, #r.seats
 	local left = n - 1
 	for k, e in ipairs(ns.Roll.log) do
-		local i = seatOf(r, e.who)
-		if left > 0 then
+		local i = k > floor and GetTime() - e.t < 60 and seatOf(r, e.who) -- Älteres gehört zu früheren Runden
+		if not i then
+		elseif left > 0 then
 			if i and i > 1 and e.max == code and not have[i] then have[i] = true left = left - 1 end
 		elseif i == 1 and e.max == n then
 			r.at = k
@@ -378,13 +381,15 @@ local function ask(r, max, n)
 	C_Timer.After(5, function() if r.asked == a and ns.round == r then r.asked = nil note("WoW hat deinen Wurf nicht gemeldet. Versuch es noch einmal.") fire() end end)
 	return true
 end
+-- Im Bosskampf kann WoW den Chat verstecken, dann sähe nicht jeder denselben Wurf
+local function locked(r) if not r.bots and ns.CommLocked() then note("Im Bosskampf geht das nicht.") return true end end
 function ns.RoundThrow()
 	local r = ns.round
-	if not ns.RoundMine() or r.game == "kniffel" then return end
+	if not ns.RoundMine() or r.game == "kniffel" or locked(r) then return end
 	return ask(r, r.S:Max(), r.S:Need(r.me))
 end
 function ns.RoundCanHold() local r = ns.round return ns.RoundMine() and r.game == "ein" and #r.S.rolls[r.me] > 0 and r.S:Need(r.me) == r.S:Per() end
-function ns.RoundHold() if ns.RoundCanHold() then return ask(ns.round, 1) end end
+function ns.RoundHold() if ns.RoundCanHold() and not locked(ns.round) then return ask(ns.round, 1) end end
 -- Wie lange noch, bis Platz i rausgeworfen werden darf? nil, wenn er gar nicht dran ist
 function ns.RoundIdle(i)
 	local r = ns.round
@@ -425,9 +430,15 @@ function ns.RoundLeave()
 	ns.round = nil
 	if not r.bots then
 		if r.state == "play" then
-			pcall(RandomRoll, 1, LEAVE)
 			local e = ns.Mine().rounds[r.id]
 			if e then e.left = true end
+			floor = #ns.Roll.log
+			-- Beim Kniffel reist der letzte Zug als Nachricht und kommt nach dem Chat an: erst abwarten, bis ihn alle haben
+			local function bye(n)
+				if n > 0 and r.game == "kniffel" then for i, s in ipairs(r.seats) do if i ~= r.me and ns.Sending(s.name) then C_Timer.After(0.5, function() bye(n - 1) end) return end end end
+				pcall(RandomRoll, 1, LEAVE)
+			end
+			bye(20)
 		elseif r.me == 1 then
 			others(r, function(n) ns.Tell(n, "QX", r.id, "end") end)
 			for n in pairs(r.asked or {}) do if not seatOf(r, n) then ns.Tell(n, "QX", r.id, "end") end end
@@ -439,16 +450,16 @@ function ns.RoundClose() if ns.round and ns.round.state == "over" then ns.round 
 
 ---------------------------------------------------------------- Buchen
 -- Jeder bucht nur, was zwischen ihm und dem Sieger liegt. e: { game, stake, seats, me, win }
+local function pair(id, e, i, win)
+	local name = e.seats[i]
+	local v = (win == e.me and 1 or -1) * e.stake * 10000
+	ns.Deckel.Game(name, id, e.game, v, classOf(name))
+	if ns.Probe2.on and name == ns.Probe2.NAME then ns.Probe2.Owe(v) end
+end
 local function book(id, e, win)
 	if e.win then return end
 	e.win = win
-	for i, name in ipairs(e.seats) do
-		if i ~= e.me and (i == win or win == e.me) then
-			local v = (win == e.me and 1 or -1) * e.stake * 10000
-			ns.Deckel.Game(name, id, e.game, v, classOf(name))
-			if ns.Probe2.on and name == ns.Probe2.NAME then ns.Probe2.Owe(v) end
-		end
-	end
+	for i in ipairs(e.seats) do if i ~= e.me and (i == win or win == e.me) then pair(id, e, i, win) end end
 end
 settle = function(r)
 	if not r.stake then return end
@@ -463,8 +474,23 @@ settle = function(r)
 	others(r, function(n) ns.Tell(n, "QE", r.id, e.win) end)
 end
 
--- Wer das Ende nicht gesehen hat, fragt die anderen. votes[Platz] = Sieger, 0 heißt: läuft noch.
-local votes = {}
+-- Wer das Ende nicht gesehen hat, fragt die anderen. votes[Kennung][Platz] = Sieger, running: bis wann es bei einem anderen noch läuft
+local votes, running, since = {}, {}, {}
+-- Fehlt zwischen name und mir noch das Ergebnis einer Runde? Dann wartet der Vergleich der Deckel, höchstens drei Minuten.
+function ns.RoundPending(name)
+	for id, e in pairs(ns.Mine().rounds) do
+		if not e.win then
+			for i, n in ipairs(e.seats) do
+				if i ~= e.me and n == name then
+					if ns.round and ns.round.id == id then return true end
+					since[id] = since[id] or GetTime()
+					if GetTime() - since[id] < 180 then return true end
+				end
+			end
+		end
+	end
+	return false
+end
 local function count(id, e, late)
 	local n, lead, best, tie, self, against = #e.seats - 1, nil, 0, false, false, false
 	local c = {}
@@ -472,7 +498,9 @@ local function count(id, e, late)
 	for w = 1, #e.seats do local k = c[w] or 0 if k > best then lead, best, tie = w, k, false elseif k > 0 and k == best then tie = true end end
 	if not lead or tie then return end
 	for _, w in pairs(votes[id]) do if w ~= lead then against = true end end
+	if (running[id] or 0) > GetTime() then against = true end
 	self = best == 1 and c.own and c.own[lead] and not (e.left and n == 1) -- wer zu zweit geht, weiß, wer gewonnen hat
+	if lead == e.me and e.left or self and e.cut then return end -- wer gegangen ist, gewinnt nicht. Wer entfernt wurde, glaubt keinem, der nur für sich spricht
 	if best * 2 > n and not self then return lead end
 	return late and not against and lead or nil
 end
@@ -482,11 +510,24 @@ local function decide(id, late)
 	local r = ns.round
 	local mine = r and r.id == id and r.state == "play" and r
 	local w = count(id, e, late and not mine)
-	if not w or mine and not late then return end
+	-- Läuft sie bei mir noch, entscheidet der Chat. Nur wenn sich eine Minute nichts rührt und alle anderen dasselbe melden, habe ich etwas verpasst.
+	if mine then for i in ipairs(e.seats) do if i ~= e.me and votes[id][i] ~= w then return end end end
+	if not w or mine and GetTime() - mine.S.t < 60 then return end
 	votes[id] = nil
 	if mine then r.S:Win({ w }) over(r) fire() return end
 	book(id, e, w)
 	note("Nachgetragen: " .. ns.GAME_NAME[e.game] .. " mit der Gruppe, " .. (w == e.me and "du hast gewonnen." or ns.Short(e.seats[w]) .. " hat gewonnen."))
+end
+-- noch einmal nachfragen, solange es bei einem anderen läuft oder meine eigene Runde klemmt
+local function again(id, sec)
+	C_Timer.After(sec, function()
+		local e = ns.Mine().rounds[id]
+		if not e or e.win then return end
+		local mine = ns.round and ns.round.id == id and ns.round.state == "play"
+		if not mine and (running[id] or 0) <= GetTime() + 1 then for i, n in ipairs(e.seats) do if i ~= e.me then ns.Tell(n, "QF", id) end end end
+		C_Timer.After(5, function() decide(id, true) end)
+		if mine and votes[id] then again(id, 30) end
+	end)
 end
 local function inquire(name) for id, e in pairs(ns.Mine().rounds) do if not e.win and not (ns.round and ns.round.id == id) then for i, n in ipairs(e.seats) do if i ~= e.me and n == name then ns.Tell(name, "QF", id) end end end end end
 ns.On("CAMEONLINE", inquire)
@@ -495,12 +536,18 @@ ns.On("CAMEONLINE", inquire)
 local on = {}
 local WHY = { no = " macht nicht mit.", dnd = " möchte gerade nicht gestört werden.", busy = " spielt gerade.", nogold = " spielt nicht um Gold.", limit = ": Der Einsatz ist zu hoch.", cool = " möchte gerade keine Einladung." }
 function on.QI(from, id, game, mode, stake)
-	if not valid(game, mode) or ns.incoming[id] then return end
+	if not valid(game, mode) or ns.incoming[id] or used[id] or ns.Mine().rounds[id] then return end
 	stake = ns.ParseStake(stake)
 	if stake and game == "kniffel" then return end
-	local why = ns.Refuse(from, stake) or (ns.RoundLive() or ns.Rolling()) and "busy" or not ns.Roll.Together(from) and "busy" or ns.TooMany(from) and "cool"
+	local mine = lonely()
+	local why = ns.Refuse(from, stake) or not mine and (ns.RoundLive() or ns.Rolling()) and "busy" or not ns.Roll.Together(from) and "busy" or ns.TooMany(from) and "cool"
 	if why then ns.Tell(from, "QN", id, why) return end
 	local inv = { id = id, game = game, mode = mode, from = from, class = classOf(from), stake = stake, round = true, t = GetTime() }
+	-- Beide wollen dasselbe Spiel um denselben Einsatz: Der im Alphabet vordere bleibt Gastgeber, der andere kommt dazu
+	if mine and mine.game == game and mine.mode == mode and mine.stake == stake then
+		if from < ns.me then ns.RoundJoin(inv) end
+		return
+	end
 	ns.incoming[id] = inv
 	C_Timer.After(ns.INVITE_TIME, function() if ns.incoming[id] == inv then ns.DropInvite(id) end end)
 	ns.AddLine(from, { d = 0, x = ns.Short(from) .. " lädt zur Runde: " .. ns.GameTitle(game, stake), g = game, inv = id })
@@ -562,7 +609,7 @@ function on.QR(from, id, try, list)
 	if stranger(r) or #r.seats > full(r.game) or r.stake and not ns.CanPay(r.stake) then ns.Tell(from, "QL", id) drop("Die Runde passt für dich nicht mehr, du bist draußen.") return end
 	r.state, r.try = "start", try
 	pcall(RandomRoll, 1, ready(r))
-	C_Timer.After(30, function() if ns.round == r and r.state == "start" and r.try == try then back(r) end end)
+	C_Timer.After(45, function() if ns.round == r and r.state == "start" and r.try == try then back(r) end end)
 	pump()
 	fire()
 end
@@ -588,12 +635,14 @@ function on.QE(from, id, w)
 	if not e or e.win or not w or w < 0 or w > #e.seats or w % 1 ~= 0 then return end
 	local i for k, n in ipairs(e.seats) do if n == from then i = k end end
 	if not i or i == e.me then return end
+	if w == 0 then running[id] = GetTime() + 45 again(id, 45) return end
+	if w == e.me and not e.left then pair(id, e, i, w) end -- er sagt selbst, dass er mir etwas schuldet
 	local first = not votes[id]
 	votes[id] = votes[id] or {}
 	votes[id][i] = w
 	decide(id)
 	if first and votes[id] then for k, n in ipairs(e.seats) do if k ~= e.me and k ~= i then ns.Tell(n, "QF", id) end end end
-	C_Timer.After(ns.round and ns.round.id == id and 20 or 60, function() decide(id, true) end)
+	if ns.round and ns.round.id == id then again(id, 30) else C_Timer.After(60, function() decide(id, true) end) end
 end
 function on.QF(from, id)
 	local e = ns.Mine().rounds[id]
@@ -613,21 +662,81 @@ local function gone(name)
 end
 ns.On("OFFLINE", gone)
 ns.On("RELOGGED", gone)
-local function regroup()
-	C_Timer.After(1.5, function()
-		local r = ns.round
-		if not r or r.bots or r.state == "over" then return end
-		if r.state == "play" then
-			for i, s in ipairs(r.seats) do if i ~= r.me and ns.Roll.Together(s.name) then return end end
-			drop(r.stake and "Du bist nicht mehr in der Gruppe und raus aus der Runde. Das Ergebnis kommt nach." or "Du bist nicht mehr in der Gruppe und raus aus der Runde.")
-		else
-			for i = #r.seats, 1, -1 do if i ~= r.me and r.seats[i] and not ns.Roll.Together(r.seats[i].name) then gone(r.seats[i].name) end if ns.round ~= r then return end end
-		end
+-- Wer die Gruppe verlässt oder einen Mitspieler hinauswirft, hat aufgegeben. Wer nur übrig bleibt, nicht.
+local size = 1
+local function alone(r) return ns.Roll.Size() == 1 end
+local function left_(r) local l = {} for i in ipairs(r.seats) do if i ~= r.me and r.S.live[i] then l[#l + 1] = i end end return l end
+local function finishAs(r, w) r.S:Win({ w }) over(r) end
+-- Ich bin selbst gegangen: Ist nur noch einer übrig, hat er gewonnen, sonst melden es die anderen
+local function walked(r)
+	local e, l = ns.Mine().rounds[r.id], left_(r)
+	if e then e.left = true end
+	if #l == 1 and r.S.live[r.me] then finishAs(r, l[1]) fire() return end
+	drop(r.stake and "Du hast die Gruppe verlassen und bist raus aus der Runde. Das Ergebnis kommt nach." or "Du hast die Gruppe verlassen und bist raus aus der Runde.")
+end
+-- Einer ist nicht mehr in der Gruppe: Die anderen setzen das Zeichen dafür in den Chat, der Reihe nach, bis eines steht
+local function missing(r)
+	local turn = 0
+	for i in ipairs(r.seats) do if i < r.me and not r.S.away[i] and not r.S.gone[i] then turn = turn + 1 end end
+	C_Timer.After(2 + turn * 2, function()
+		if ns.round ~= r or r.state ~= "play" or r.S.gone[r.me] or r.left or alone(r) then return end
+		for _, i in ipairs(left_(r)) do if r.S.away[i] then pcall(RandomRoll, 1, LEAVE + i) end end
 	end)
 end
+local function regroup()
+	local before = size
+	size = ns.Roll.Size()
+	local now = size
+	local r = ns.round
+	if not r or r.bots or r.state == "over" then return end
+	if r.state == "play" then
+		local new
+		for i, s in ipairs(r.seats) do
+			local away = i ~= r.me and not ns.Roll.Together(s.name) or nil
+			if away and not r.S.away[i] and r.S.live[i] then new = true end
+			r.S.away[i] = away
+		end
+		if now > 1 then if new then missing(r) end return end
+		C_Timer.After(1, function()
+			if ns.round ~= r or r.state ~= "play" or not alone(r) then return end
+			if r.left then walked(r) return end
+			if before == 2 and r.S.live[r.me] then finishAs(r, r.me) fire() return end -- alle anderen sind weg, die Gruppe hat sich aufgelöst
+			local e = ns.Mine().rounds[r.id]
+			if e then e.cut = true end
+			drop(r.stake and "Du bist nicht mehr in der Gruppe und raus aus der Runde. Das Ergebnis kommt nach." or "Du bist nicht mehr in der Gruppe und raus aus der Runde.")
+		end)
+	else
+		C_Timer.After(1.5, function()
+			for i = #r.seats, 1, -1 do if ns.round ~= r or r.state == "play" or r.state == "over" then return end if i ~= r.me and r.seats[i] and not ns.Roll.Together(r.seats[i].name) then gone(r.seats[i].name) end end
+		end)
+	end
+end
 ns.Event("GROUP_ROSTER_UPDATE", regroup)
+ns.On("ROUNDSTART", function() size = ns.Roll.Size() end)
+local function leaving()
+	local r = ns.round
+	if not r or r.bots or r.state ~= "play" then regroup() return end
+	r.left = true
+	-- vielleicht war nur die Instanzgruppe gemeint: erst nachsehen
+	C_Timer.After(0.5, function()
+		if ns.round ~= r or r.state ~= "play" then return end
+		if alone(r) then walked(r) else r.left = nil end
+	end)
+end
+local function throwing(who)
+	local r = ns.round
+	local i = r and not r.bots and r.state == "play" and type(who) == "string" and (seatOf(r, ns.Full(who)) or seatOf(r, ns.UnitFull(who)))
+	if not i or i == r.me or not r.S.live[i] or r.S.gone[r.me] then return end
+	pcall(RandomRoll, 1, LEAVE)
+	note("Du hast " .. ns.Short(r.seats[i].name) .. " aus der Gruppe geworfen und bist damit selbst raus aus der Runde.")
+	r.left = true
+	C_Timer.After(0.5, function() if ns.round == r and r.state == "play" and alone(r) then walked(r) end end)
+end
 if hooksecurefunc then
-	if C_PartyInfo and C_PartyInfo.LeaveParty then hooksecurefunc(C_PartyInfo, "LeaveParty", regroup) elseif LeaveParty then hooksecurefunc("LeaveParty", regroup) end
+	local P = C_PartyInfo or {}
+	if P.LeaveParty then hooksecurefunc(P, "LeaveParty", leaving) elseif LeaveParty then hooksecurefunc("LeaveParty", leaving) end
+	if P.UninviteUnit then hooksecurefunc(P, "UninviteUnit", throwing) end
+	if UninviteUnit then hooksecurefunc("UninviteUnit", throwing) end
 end
 ns.Event("PLAYER_LOGIN", function()
 	local open

@@ -151,7 +151,7 @@ function D.Compare(name)
 	local e = D.Get(name)
 	if not e or ns.Mine().block[name] then return end
 	if ns.CanTalk(name) and not ns.players[name] then return end -- offline: beim nächsten Treffen
-	if busy(name) then D.Soon(name) return end
+	if busy(name) or ns.RoundPending(name) then D.Soon(name) return end
 	local a = asked[name]
 	if a and a.b == e.b and GetTime() - a.t < 20 then return end
 	nr = nr + 1
@@ -179,13 +179,14 @@ ns.On("DECKEL", function(name) local e = D.Get(name) if e and not e.ok and (e.b 
 
 local function settle(name, e)
 	local how, new = D.Resolve(e.b, e.o)
-	if how == "adopt" and busy(name) then D.Soon(name) return end -- erst der Handel, dann die Zahl
+	if how == "adopt" and (busy(name) or ns.RoundPending(name)) then D.Soon(name) return end -- erst der Handel oder die Runde, dann die Zahl
 	if how == "adopt" then change(name, e, "a", new - e.b) else ns.Fire("DECKEL", name) end
 end
 function ns.OnDeckel(sender, cmd, n, stand)
 	n = n and n:find("^%d+$") and #n < 10 and tonumber(n)
 	local v = stand and stand:find("^%-?%d+$") and #stand <= 13 and tonumber(stand)
 	if not n or not v then return end
+	if cmd == "TQ" and ns.RoundPending(sender) then C_Timer.After(5, function() ns.OnDeckel(sender, cmd, tostring(n), stand) end) return end
 	if deciding(sender) then C_Timer.After(1, function() ns.OnDeckel(sender, cmd, tostring(n), stand) end) return end
 	local e = D.Get(sender)
 	if cmd == "TQ" then
