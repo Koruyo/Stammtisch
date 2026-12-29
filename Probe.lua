@@ -78,7 +78,12 @@ local function act(m)
 	m.level = "e"
 	local mv = tostring(ns.Rules[m.game].bot(m))
 	m.level = level
-	say("M", m.id, m.moves + 1, mv, "")
+	local v = {}
+	if m.srv then -- sein Wurf steht nicht im Chat, für die Partie sieht es aber genauso aus
+		local _, max, n = ns.Gamble.Next(m.plan, m.game, m.mode)
+		for i = 1, n do v[i] = math.random(max) ns.Roll.Seen(P.NAME, v[i], max) end
+	end
+	say("M", m.id, m.moves + 1, mv, table.concat(v, "."))
 end
 local ticker
 local function tick()
@@ -101,7 +106,7 @@ function P.Challenge(game, mode, stake)
 	ns.Forgive(P.NAME)
 	local id, s = newId(), ns.Fair.Secret()
 	offers[id] = s
-	mode = mode or ns.db.opts.mode[game]
+	mode = (mode or ns.db.opts.mode[game]) .. (ns.GAMBLE[game] and ns.db.opts.srvRoll and "r" or "")
 	if stake then say("GI", id, game, mode, 1000, "WARRIOR", stake, ns.Fair.Commit(id, s)) else say("I", id, game, mode, 1000, "WARRIOR") end
 end
 -- Welchen Stand nennt er beim Vergleich? In Kupfer aus seiner Sicht: positiv heißt, ich schulde ihm.

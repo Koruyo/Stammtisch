@@ -38,6 +38,7 @@ ns.defaults = {
 	vol = 2, snd = {}, calls = "all", strangers = true, pic = 0,
 	askQuiet = true, weekShare = "both", weekRemind = true, lfgShow = "both", lfgTo = "both",
 	goldOn = true, goldMax = 100, goldLast = 10, goldTold = false, -- Spielen um Gold
+	srvRoll = false, -- Glücksspiele mit dem /roll des Servers
 }
 
 _G.BINDING_HEADER_STAMMTISCH = "Stammtisch"
@@ -152,6 +153,7 @@ function ns.Mine()
 	m.tab = m.tab or {} -- Deckel, siehe Deckel.lua
 	-- Glücksspiele um Gold, deren Start noch nicht bestätigt ist, siehe Match.lua: late beim Gast, tell beim Einladenden
 	m.late, m.tell = m.late or {}, m.tell or {}
+	m.live = m.live or {} -- laufende Goldspiele mit /roll: Wer mittendrin verschwindet, hat verloren
 	return m
 end
 -- Bis Version 3 lagen Chats und Bilanz bei der Gilde

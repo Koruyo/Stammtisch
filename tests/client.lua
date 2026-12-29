@@ -156,7 +156,7 @@ function Client:Load()
 	local w, o, live = self.world, self.o, {}
 	self.live, self.frames, self.said = live, {}, {}
 	local env = { SlashCmdList = {}, ERR_CHAT_PLAYER_NOT_FOUND_S = "Kein Spieler mit dem Namen '%s' ist online.",
-		ERR_TRADE_COMPLETE = "Handel abgeschlossen.", WOW_PROJECT_ID = 18, StammtischDB = self.saved }
+		ERR_TRADE_COMPLETE = "Handel abgeschlossen.", RANDOM_ROLL_RESULT = "%s würfelt. Ergebnis: %d (%d-%d)", WOW_PROJECT_ID = 18, StammtischDB = self.saved }
 	for _, k in ipairs(STD) do env[k] = _G[k] end
 	env._G = env
 	env.date, env.time = os.date, function() return w.base + math.floor(w.now) end
@@ -198,7 +198,9 @@ function Client:Load()
 	env.GetPlayerTradeMoney = function() return self.give or 0 end
 	env.GetTargetTradeMoney = function() return self.get or 0 end
 	env.PlaySound, env.PlaySoundFile = function() end, function() end
-	env.IsInGroup, env.IsInRaid = function() return false end, function() return false end
+	env.IsInGroup, env.IsInRaid = function() return self.group ~= nil end, function() return false end
+	env.UnitInParty = function(n) for _, g in ipairs(self.group or {}) do if g == n then return true end end return false end
+	env.RandomRoll = function(lo, hi) w:Roll(self, lo, hi) end
 	env.strsplit = function(sep, s) local t = {} for part in (s .. sep):gmatch("(.-)%" .. sep) do t[#t + 1] = part end return unpack(t) end
 	self.env = env
 
