@@ -3,7 +3,7 @@ local W = {}
 W.__index = W
 local TICK, LAG = 0.05, 0.1
 
-function W.New() return setmetatable({ now = 1000, base = 1798500000, timers = {}, clients = {}, mail = {}, sent = {}, rolls = {}, drop = {}, n = 0 }, W) end
+function W.New() return setmetatable({ now = 1000, base = 1798500000, timers = {}, clients = {}, mail = {}, sent = {}, rolls = {}, marks = {}, drop = {}, n = 0 }, W) end
 
 -- Zeitgeber gehören zu einer Sitzung. Nach dem Neuladen laufen die alten nicht mehr.
 function W:After(live, d, fn, every)
@@ -37,7 +37,8 @@ end
 -- /roll: der Server würfelt, wer nah genug ist, sieht es. far: nur der Werfer selbst, mute: niemand
 function W:Roll(from, lo, hi)
 	local r = { who = from.name, v = math.random(lo, hi), lo = lo, hi = hi }
-	self.rolls[#self.rolls + 1] = r
+	local l = (hi == 1 or hi > 1000) and self.marks or self.rolls -- 1-1 und über 1000 sind Zeichen, keine Würfe
+	l[#l + 1] = r
 	for name in pairs(self.clients) do
 		if not self.mute and (name == from.name or not self.far) then
 			self.mail[#self.mail + 1] = { at = self.now + LAG, to = name, ev = { "CHAT_MSG_SYSTEM", ("%s würfelt. Ergebnis: %d (%d-%d)"):format(from.name, r.v, lo, hi) } }

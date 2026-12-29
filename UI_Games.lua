@@ -663,6 +663,7 @@ function UI.BuildGames()
 		if text then t:SetText(text)
 		elseif m.roll and m.state == "play" then t:SetText("Der höhere Würfel beginnt")
 		elseif m.state == "over" then t:SetText("")
+		elseif m.sync then t:SetText("Noch nicht würfeln, " .. m.oppName .. " ist gleich so weit")
 		elseif game ~= "ssp" then
 			t:SetText(m.turn == 1 and (view[game].board.Prompt and view[game].board:Prompt(m) or "Du bist dran") or m.oppName .. (m.plan and " ist dran ..." or " überlegt ..."))
 		elseif m.phase == "pick" then

@@ -2,7 +2,7 @@
 -- Der Server zeigt jeden Wurf beiden Spielern in derselben Reihenfolge. Es zählt immer der erste passende Wurf dessen, der
 -- dran ist. Darum kann niemand nachwürfeln oder eine Zahl erfinden, und ein selbst getipptes /roll zählt genauso.
 local _, ns = ...
-local R = { log = {} } -- log: { who, v, max } in der Reihenfolge des Servers
+local R = { log = {}, QUIT = 2001 } -- log: { who, v, max, t } in der Reihenfolge des Servers. QUIT: „du wirfst nicht mehr", siehe Match.lua
 ns.Roll = R
 
 -- „%s würfelt. Ergebnis: %d (%d-%d)" als Suchmuster, auch mit %1$s und in anderer Reihenfolge
@@ -23,7 +23,7 @@ function R.Parse(text)
 	return out[1], tonumber(out[2]), tonumber(out[3]), tonumber(out[4])
 end
 function R.Seen(who, v, max)
-	R.log[#R.log + 1] = { who = who, v = v, max = max }
+	R.log[#R.log + 1] = { who = who, v = v, max = max, t = GetTime() }
 	ns.Fire("ROLLSEEN", who)
 end
 ns.Event("CHAT_MSG_SYSTEM", function(text)
@@ -41,12 +41,23 @@ function R.Take(at, who, max, n)
 	return nil, #t
 end
 
-local function together(name) return (UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) or false end
+-- das Zeichen „du wirfst nicht mehr" von who hinter Stelle at, höchstens bis to
+function R.Quit(at, to, who) for i = at + 1, to do local e = R.log[i] if e.who == who and e.max == R.QUIT then return e end end end
+
+-- Einheit eines Gruppenmitglieds. Über die Namen der Plätze, weil UnitInParty mit „Vorname Nachname" nicht sicher klappt.
+function R.Unit(name)
+	local raid = IsInRaid and IsInRaid()
+	for i = 1, raid and 40 or 4 do
+		local u = (raid and "raid" or "party") .. i
+		if ns.UnitFull(u) == name then return u end
+	end
+end
+local function together(name) return name ~= nil and IsInGroup() and R.Unit(name) ~= nil or false end
 R.Together = together
 -- In einer Gruppe sieht nur die Gruppe den Wurf, sonst sehen ihn alle in der Nähe
 -- Um Gold reicht die Nähe nicht, sonst liefe weg, wer verliert
 function R.CanSee(name, gold) return ns.IsTest(name) or together(name) or not gold and not IsInGroup() end
 R.FARGOLD = "Um Gold geht /roll nur, wenn ihr in derselben Gruppe seid."
 -- in meiner Gruppe und am Server angemeldet, auch wenn sein Addon gerade nicht antwortet
-function R.Online(name) return together(name) and UnitIsConnected ~= nil and UnitIsConnected(name) and true or false end
+function R.Online(name) local u = R.Unit(name) return u ~= nil and UnitIsConnected ~= nil and UnitIsConnected(u) and true or false end
 R.FAR = "Mit /roll müsst ihr in derselben Gruppe sein, oder beide ohne Gruppe und nah beieinander."

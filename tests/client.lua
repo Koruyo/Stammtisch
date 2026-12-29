@@ -193,7 +193,9 @@ function Client:Load()
 		InChatMessagingLockdown = function() return w.lock or false end, SendChatMessage = function(...) self.said[#self.said + 1] = { ... } end }
 	env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, s) self.said[#self.said + 1] = s end }
 	env.GetBuildInfo = function() return "1.60.1", "1", "x", 16001 end
-	env.UnitName = function(u) if u == "player" then return self.first, self.last end return self.npc and self.npc[1], self.npc and self.npc[2] end
+	env.UnitName = function(u) if u == "player" then return self.first, self.last end
+		local i = u:match("^party(%d)$") if i then return (self.group or {})[tonumber(i)] end
+		if u:find("^raid") then return end return self.npc and self.npc[1], self.npc and self.npc[2] end
 	env.UnitClass = function() return "Krieger", "WARRIOR" end
 	env.UnitGUID = function() return "Player-" .. self.name end
 	env.UnitLevel = function() return 60 end
@@ -215,10 +217,10 @@ function Client:Load()
 	env.PlaySound, env.PlaySoundFile = function() end, function() end
 	env.IsInGroup, env.IsInRaid = function() return self.group ~= nil end, function() return false end
 	env.UnitInParty = function(n) for _, g in ipairs(self.group or {}) do if g == n then return true end end return false end
-	env.UnitIsConnected = function(n) return w.clients[n] ~= nil and not w.drop[n] end
+	env.UnitIsConnected = function(u) local n = env.UnitName(u) or u return w.clients[n] ~= nil and not w.drop[n] end
 	env.C_PartyInfo = env.C_PartyInfo or {}
-	env.C_PartyInfo.LeaveParty = function() self.group = nil end
-	env.UninviteUnit = function() end
+	env.C_PartyInfo.LeaveParty = function(kind) if kind ~= 2 then self.group = nil end end
+	env.UninviteUnit = function(n) for i, g in ipairs(self.group or {}) do if g == n then table.remove(self.group, i) return end end end
 	env.hooksecurefunc = function(t, k, fn)
 		if type(t) ~= "table" then t, k, fn = env, t, k end
 		local old = t[k]

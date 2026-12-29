@@ -143,6 +143,7 @@ function T.OnCount(sender, v, stamp)
 		return
 	end
 	local n = T.now
+	if n and n.who == sender and at and at < n.t - 5 then return end -- aus einem abgebrochenen Handel davor
 	local yes = v == "1"
 	if not n or n.who ~= sender or n.shut then ahead[sender] = { on = yes, t = GetTime() } end
 	if n and n.who == sender and not n.iPay then

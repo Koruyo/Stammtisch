@@ -54,6 +54,47 @@ return {
 		T.eq(#w.rolls, 2) T.eq(ma.state, "over") T.eq(mb.state, "over")
 		same(T, a, b, w.rolls[2].v == 1 and 50 or -50)
 	end,
+	["Freigabe zurückhalten hilft nicht: gezählt wird erst ab der Zeile im Chat"] = function(T)
+		local lost = 0
+		for i = 1, 40 do
+			math.randomseed(i * 53)
+			local w, a, b = two()
+			local tell, held, roll, wait = b.ns.Tell, nil, b.env.RandomRoll, nil
+			-- Bert ist verändert: Er wartet Annas getippten Wurf ab und gibt erst frei, wenn der schlecht ist
+			b.ns.Tell = function(to, cmd, id, k, ...) if cmd == "R" and tostring(k) == "2" then held = { to, cmd, id, k } return end return tell(to, cmd, id, k, ...) end
+			b.env.RandomRoll = function(lo, hi) if hi == 1 then wait = true return end roll(lo, hi) end
+			accept(w, a, b, "muenze", "1") w:Run(1)
+			local ma = a.ns.matches.muenze
+			if ma.beg == 1 then
+				a.env.RandomRoll(1, 2) w:Run(0.5)
+				if w.rolls[1].v == 2 then
+					if held then tell(unpack(held)) end if wait then roll(1, 1) end w:Run(6)
+					if stand(a, "Bert") ~= 0 then lost = lost + 1 end
+				end
+			end
+		end
+		T.eq(lost, 0, "Annas früher Wurf zählt nie")
+	end,
+	["Gehen, während der andere gerade wirft: beide buchen dasselbe"] = function(T)
+		for _, gap in ipairs({ 0, 0.05, 0.1, 0.15, 0.2, 0.3 }) do for _, lock in ipairs({ false, true }) do
+			local w, x, y = second(T, 5)
+			w:Run(185) w.lock = lock y.env.RandomRoll(1, 6) if gap > 0 then w:Run(gap) end x.ns.LeaveIdle("hoch") w:Run(30) w.lock = false w:Run(40)
+			T.eq(stand(x, y.name), -stand(y, x.name), gap .. tostring(lock))
+			w, x, y = second(T, 5)
+			w:Run(185) w.lock = lock x.ns.LeaveIdle("hoch") if gap > 0 then w:Run(gap) end y.env.RandomRoll(1, 6) w:Run(30) w.lock = false w:Run(40)
+			T.eq(stand(x, y.name), -stand(y, x.name), "danach " .. gap .. tostring(lock))
+		end end
+	end,
+	["Nur die Instanzgruppe verlassen ist kein Aufgeben"] = function(T)
+		local w, _, b = mid(T)
+		b.env.C_PartyInfo.LeaveParty(2) w:Run(3) T.eq(b.ns.matches.tod.state, "play")
+	end,
+	["Wer sich neu eingeloggt hat, kann die Niederlage nicht zurücknehmen"] = function(T)
+		local w, x, y, mx = second(T, 5)
+		w.drop[y.name] = true x.ns.Offline(y.name) w:Run(62) T.eq(stand(x, y.name), 50)
+		w.drop[y.name] = nil y:Reload() w:Run(20) y.ns.Tell(x.name, "G", mx.id, "away") w:Run(5)
+		T.eq(stand(x, y.name), 50)
+	end,
 	["Ein Wurf im Moment der Zusage blockiert nichts und zählt nicht"] = function(T)
 		for _, who in ipairs({ "Anna", "Bert" }) do for _, late in ipairs({ 0, 0.1, 0.2, 0.3 }) do
 			local seen = 0
@@ -79,6 +120,7 @@ return {
 	end,
 	["Wer gar nicht dran ist, verliert nicht durch eine falsche Meldung"] = function(T)
 		local w, x, y, mx, my = second(T, 1)
+		y.env.RandomRoll(1, 2001) w:Run(3) T.eq(mx.state, "play", "er ist selbst dran")
 		y.ns.Tell(x.name, "G", mx.id, "idle") w:Run(3)
 		T.eq(mx.result, 1, "wer so geht, verliert selbst") T.eq(stand(x, y.name), 50)
 	end,
@@ -110,7 +152,7 @@ return {
 			math.randomseed(i * 19)
 			local w, a, b = two()
 			accept(w, a, b, "muenze", "1")
-			for _ = 1, 40 do w:Run(0.05) if a.ns.matches.muenze then break end end
+			for _ = 1, 40 do w:Run(0.05) if a.ns.matches.muenze and not a.ns.matches.muenze.sync then break end end
 			local ma = a.ns.matches.muenze
 			if ma.turn == 1 then
 				a.env.RandomRoll(1, 2) w:Run(0.5) a.ns.Forfeit("muenze") w:Run(30)
@@ -184,7 +226,10 @@ return {
 		local function trade() a.npc, a.give, a.get = { "Bert" }, 0, 50 * G a:Event("TRADE_SHOW") w:Run(2) a:Event("TRADE_ACCEPT_UPDATE", 0, 1) a:Event("UI_INFO_MESSAGE", 1, "Handel abgeschlossen.") a:Event("TRADE_CLOSED") w:Run(5) end
 		a.ns.Deckel.Game("Bert", "p1", "ttt", 100 * G) b.ns.Deckel.Game("Anna", "p1", "ttt", -100 * G) w:Run(25)
 		local t0 = a.ns.Now() w:Run(20)
-		local t1 = a.ns.Now() + 1 trade()
+		local t1 = a.ns.Now() + 1
+		-- ein altes „0" aus einem abgebrochenen Handel ändert am laufenden nichts
+		a.npc, a.give, a.get = { "Bert" }, 0, 0 a:Event("TRADE_SHOW") a.ns.Trade.OnCount("Bert", "0", tostring(t0)) T.eq(a.ns.Trade.now.counts, true) a:Event("TRADE_CLOSED") w:Run(1)
+		trade()
 		T.eq(stand(a, "Bert"), 50)
 		a.ns.Trade.OnCount("Bert", "0", tostring(t0)) T.eq(stand(a, "Bert"), 50, "das war ein früherer Handel")
 		a.ns.Trade.OnCount("Bert", "0", tostring(t1)) T.eq(stand(a, "Bert"), 100)

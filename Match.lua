@@ -201,7 +201,7 @@ local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, le
 	ns.Fire("START", m)
 	ns.Fire("MATCH", game)
 	if m.plan and not m.bot and m.turn == 1 and not m.sync then ns.Fire("YOURTURN", m) end
-	if m.sync then agree(m, gold.at) end
+	if m.sync then agree(m) end
 	if m.bot then ns.BotThink(m) end
 	return m
 end
@@ -412,7 +412,7 @@ function ns.Accept(id, seen)
 	if ns.pending[i.game] then ns.CancelInvite(i.game) end
 	dropIncoming(id)
 	ns.Forgive(i.from)
-	local a = { id = id, from = i.from, game = i.game, mode = i.mode, class = i.class, stake = i.stake, hash = i.hash, open = i.open, srv = i.srv, at = #ns.Roll.log }
+	local a = { id = id, from = i.from, game = i.game, mode = i.mode, class = i.class, stake = i.stake, hash = i.hash, open = i.open, srv = i.srv }
 	ns.accepting[i.game] = a
 	if a.stake then
 		a.num = ns.Fair.Secret()
@@ -529,9 +529,18 @@ local function foresee(m)
 	while not s.plan.win do
 		local who, max, n = ns.Gamble.Next(s.plan, m.game, m.mode)
 		local v, at = ns.Roll.Take(s.at, (who == "h") == m.host and ns.me or m.opp, max, n)
+		-- Hat der andere „du wirfst nicht mehr" in den Chat gesetzt, bevor dieser Wurf fiel?
+		local q = m.stake and m.fell and ns.Roll.Quit(s.at, v and at or #ns.Roll.log, (who == "h") == m.host and m.opp or ns.me)
+		if q and q.t - (s.t or 0) >= 120 then
+			local res = (who == "h") == m.host and -1 or 1
+			m.fate = res
+			ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
+			finish(m, res, res == 1 and m.oppName .. " hat nicht mehr gewürfelt und verliert." or "Du hast nicht mehr gewürfelt.")
+			return
+		end
 		if v or at > 0 then m.fell = true end
 		if not v then break end
-		s.at = at
+		s.at, s.t = at, ns.Roll.log[at].t
 		ns.Gamble.Add(s.plan, m.game, m.mode, v[1], v[2])
 	end
 	if not m.fell then return end
@@ -543,8 +552,8 @@ local function foresee(m)
 	end
 end
 
--- Wo im Chat geht es los? Wer beginnt, setzt die Marke (1), der andere sieht nach, ob davor schon gewürfelt wurde. Wenn ja, beginnt es
--- noch einmal (0), egal wie hoch der Wurf war, sonst ist die Partie offen (2). So kann niemand vorwürfeln und dann erst starten.
+-- Wo im Chat geht es los? Wer beginnt, meldet sich bereit (R), dann gibt der andere mit einem /roll von 1 bis 1 frei. Diese Zeile sehen
+-- beide an derselben Stelle, erst danach zählen Würfe. So kann niemand vorwürfeln oder die Freigabe vom Wurf abhängig machen.
 local function open(m)
 	m.sync, m.lastAction = nil, GetTime()
 	pump(m)
@@ -552,29 +561,39 @@ local function open(m)
 	if m.turn == 1 then ns.Fire("YOURTURN", m) end
 	ns.Fire("MATCH", m.game)
 end
-local function look(m)
-	local _, max = ns.Gamble.Next(m.plan, m.game, m.mode)
-	local early = ns.Roll.Take(m.at, m.opp, max, 1)
-	m.at = #ns.Roll.log
-	ns.Tell(m.opp, "R", m.id, early and 0 or 2)
-	if not early then open(m) end
-end
--- from: ab wann der Gast nachsehen muss, das ist seine Zusage. Den ersten Anfang setzt der Start selbst.
-agree = function(m, from)
-	if m.turn == 1 then if not m.host then ns.Tell(m.opp, "R", m.id, 1) end
-	elseif not m.host then m.at = from or m.at look(m) end
-end
-later.mark = function(m, k)
+local function release(m, tries)
 	if not m.sync or m.state ~= "play" then return end
-	if k == "1" and m.turn == 2 then look(m)
-	elseif k == "0" and m.turn == 1 then m.at = #ns.Roll.log ns.Tell(m.opp, "R", m.id, 1)
-	elseif k == "2" and m.turn == 1 then open(m) end
+	m.free = true
+	pcall(RandomRoll, 1, 1)
+	if tries < 3 then C_Timer.After(5, function() release(m, tries + 1) end) end
 end
+local function seek(m)
+	if m.turn == 2 and not m.free then return end
+	local v, at = ns.Roll.Take(m.at, m.turn == 1 and m.opp or ns.me, 1, 1)
+	if v then m.at = at open(m) end
+end
+-- Die Freigabe kommt nicht an: Er sieht unsere Würfe nicht oder wir seine nicht. Hängt die Meldung noch, weiter warten.
+local function patience(m)
+	C_Timer.After(12, function()
+		if not m.sync or m.state ~= "play" then return end
+		if ns.Waiting(m.opp) or ns.CommLocked() then patience(m) return end
+		void(m, "far", "Du hast den Wurf von " .. m.oppName .. " nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.")
+	end)
+end
+agree = function(m)
+	m.at = #ns.Roll.log
+	if m.turn == 2 then if not m.host then release(m, 1) end return end
+	if not m.host then ns.Tell(m.opp, "R", m.id) end
+	patience(m)
+end
+later.mark = function(m) if m.sync and m.turn == 2 and m.host and not m.free then m.at = #ns.Roll.log release(m, 1) end end
 
 local GRACE = 3 -- so lange darf seine Meldung (mit der Wurfrichtung) nach dem Wurf kommen
 pump = function(m)
-	if not m.srv or m.state ~= "play" or m.sync then return end
+	if not m.srv or m.state ~= "play" then return end
+	if m.sync then seek(m) return end
 	foresee(m)
+	if m.state ~= "play" then return end
 	local _, max, n = ns.Gamble.Next(m.plan, m.game, m.mode)
 	if m.turn == 1 then
 		local v, at = ns.Roll.Take(m.at, ns.me, max, n)
@@ -771,8 +790,8 @@ function ns.LeaveIdle(game)
 	local m = ns.matches[game]
 	if m and ns.CanLeave(m) then
 		if deserted(m) then
-			ns.Tell(m.opp, "G", m.id, "idle")
-			finish(m, 1, m.oppName .. " hat nicht mehr gewürfelt und verliert.")
+			-- als Zeile im Chat, damit beide gleich entscheiden, ob vorher noch ein Wurf kam
+			if not m.quit or GetTime() - m.quit > 5 then m.quit = GetTime() pcall(RandomRoll, 1, ns.Roll.QUIT) end
 			return
 		end
 		ns.Tell(m.opp, "G", m.id)
@@ -916,7 +935,7 @@ function on.GS(sender, _, id, rate, secret)
 			end
 			local key = ns.Fair.Key(id, secret, a.num)
 			if ns.Mine().late[id] then ns.Mine().late[id] = nil ns.Tell(sender, "GK", id) end
-			start(g, a.mode, id, sender, ns.Fair.Int(key, 1, 2) == 2, ns.MyRating(g), rating(rate), a.class, nil, { stake = a.stake, key = key, srv = a.srv, at = a.at })
+			start(g, a.mode, id, sender, ns.Fair.Int(key, 1, 2) == 2, ns.MyRating(g), rating(rate), a.class, nil, { stake = a.stake, key = key, srv = a.srv })
 			return
 		end
 	end
@@ -944,7 +963,7 @@ function on.S(sender, _, id, first, rate)
 		local a = ns.accepting[g]
 		if a and a.id == id and a.from == sender then
 			if a.stake then return end
-			start(g, a.mode, id, sender, first == "1", ns.MyRating(g), rating(rate), a.class, nil, { srv = a.srv, at = a.at })
+			start(g, a.mode, id, sender, first == "1", ns.MyRating(g), rating(rate), a.class, nil, { srv = a.srv })
 			return
 		end
 	end
@@ -1071,6 +1090,7 @@ local function takeBack(sender, id)
 	local m = goneWins[id]
 	if not m or m.opp ~= sender then return end
 	goneWins[id] = nil
+	if m.sid ~= ns.Session(sender) then return end -- er war doch ausgeloggt
 	ns.Deckel.Game(sender, id .. "z", m.game, -m.stake * 10000, m.oppClass)
 	ns.Deckel.Void(sender)
 	m.result, m.reason = nil, "Ihr wart getrennt, ohne Wertung."
@@ -1081,7 +1101,6 @@ end
 local function quits(sender, m, why)
 	if why == "far" and not ns.IsTest(sender) and not ns.Roll.Together(sender) then
 		finish(m, nil, m.oppName .. " hat deinen Wurf nicht gesehen. Bleibt in einer Gruppe.")
-	elseif why == "idle" and ns.MyTurn(m) and GetTime() - m.lastAction > 150 then finish(m, -1, "Du hast nicht mehr gewürfelt.")
 	elseif why == "away" and ns.MyTurn(m) and ns.WasGone(sender) then
 		ns.Tell(sender, "G", m.id, "away")
 		finish(m, nil, "Ihr wart getrennt, ohne Wertung.")
@@ -1093,7 +1112,7 @@ function on.G(sender, m, _, why)
 	elseif why == "far" then finish(m, nil, m.oppName .. " hat deinen Wurf nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.")
 	else finish(m, nil, "Verbindung verloren, ohne Wertung.") end
 end
-function on.R(_, m, _, k) later.mark(m, k) end
+function on.R(_, m) later.mark(m) end
 function on.N(sender, m)
 	if ns.MyTurn(m) then ns.Fire("NUDGED", m) end
 end
@@ -1139,7 +1158,7 @@ local function lost(name, sure)
 			local function check()
 				if m.state ~= "play" or ns.LastHeard(name) > since or ns.Roll.Online(name) then m.away = nil return end
 				if m.turn == 1 then C_Timer.After(10, check) return end
-				goneWins[m.id] = m
+				if not m.fate then goneWins[m.id], m.sid = m, ns.Session(name) end
 				ns.Tell(name, "G", m.id, "away")
 				out()
 			end
@@ -1161,7 +1180,7 @@ local function lost(name, sure)
 	for id, i in pairs(ns.incoming) do if i.from == name then dropIncoming(id) end end
 end
 ns.On("OFFLINE", function(name) lost(name) end)
-ns.On("RELOGGED", function(name) lost(name, true) end)
+ns.On("RELOGGED", function(name) for id, m in pairs(goneWins) do if m.opp == name then goneWins[id] = nil end end lost(name, true) end)
 ns.On("RELOGGED", ns.Remind)
 ns.On("CAMEONLINE", ns.Remind)
 -- Gilde gewechselt: Partien mit alten Gildenkameraden enden ohne Wertung, außer man ist befreundet
@@ -1183,7 +1202,10 @@ end)
 local function split(who)
 	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
-		if m and m.state == "play" and deserted(m) and not ns.IsTest(m.opp) and (not who or type(who) == "string" and ns.Full(who) == m.opp) then ns.Forfeit(g) end
+		if m and m.state == "play" and deserted(m) and not ns.IsTest(m.opp) and (not who or type(who) == "string" and ns.Full(who) == m.opp) then
+			-- vielleicht war nur die Instanzgruppe gemeint: erst nachsehen
+			C_Timer.After(0.5, function() if ns.matches[g] == m and m.state == "play" and not ns.Roll.Together(m.opp) then ns.Forfeit(g) end end)
+		end
 	end
 end
 if hooksecurefunc then

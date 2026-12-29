@@ -202,6 +202,7 @@ function ns.Ping(name)
 end
 -- War es bis eben fast eine Minute still, waren wir wohl getrennt
 function ns.WasGone(name) return GetTime() - (peer(name).back or -999) < 60 end
+function ns.Session(name) return peer(name).sid end -- Kennung seiner Sitzung, nach dem Einloggen eine neue
 function ns.LastHeard(name) return peer(name).heard or -999 end
 
 -- Der Server meldet "Kein Spieler mit dem Namen ...": sofort auf den Gildenkanal wechseln
@@ -443,6 +444,7 @@ end
 -- Irgendeine Nachricht kam an: Der Spieler ist da, auch wenn seine Visitenkarte fehlt
 function ns.Heard(name, uid)
 	hear(name)
+	peer(name).sid = uid or peer(name).sid
 	local p = ns.players[name]
 	if p then
 		if p.uid and p.uid ~= uid then ns.Fire("RELOGGED", name) end
