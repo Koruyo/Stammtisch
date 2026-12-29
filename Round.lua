@@ -215,7 +215,15 @@ local function seated(host, list)
 end
 -- „bereit" im Chat: eine Zahl, die nur für diesen Startversuch gilt
 local function ready(r) return READY + 1 + ns.DiceSeed(r.id .. "." .. r.try) % 6000 end
-local function tellSeats(r) others(r, function(n) ns.Tell(n, "QS", r.id, names(r)) end) end
+-- Wer dazukommt, bekommt die Liste sofort, alle anderen gesammelt: WoW lässt nur etwa eine Nachricht je Sekunde durch
+local function tellSeats(r, new)
+	if new then ns.Tell(new, "QS", r.id, names(r)) end
+	local mark = {}
+	r.telling = mark
+	C_Timer.After(1, function()
+		if ns.round == r and r.telling == mark and r.state == "lobby" then others(r, function(n) if n ~= new then ns.Tell(n, "QS", r.id, names(r)) end end) end
+	end)
+end
 local function drop(text) ns.round = nil if text then note(text) end fire() end
 
 local function valid(game, mode) for _, m in ipairs(PLAYS[game] and ns.MODES[game] or {}) do if m.id == mode then return true end end end
@@ -284,7 +292,7 @@ function ns.RoundStart()
 	for name in pairs(r.asked) do if not seatOf(r, name) then ns.Tell(name, "QX", r.id, "run") end end
 	r.asked = {}
 	others(r, function(n) ns.Tell(n, "QR", r.id, try, names(r)) end)
-	C_Timer.After(10, function()
+	C_Timer.After(15, function()
 		if ns.round ~= r or r.state ~= "start" or r.try ~= try or r.drawn then return end
 		local l = {}
 		for i = #r.seats, 2, -1 do if not (r.marks and r.marks[i]) then l[#l + 1] = ns.Short(r.seats[i].name) ns.Tell(r.seats[i].name, "QX", r.id, "late") table.remove(r.seats, i) end end
@@ -500,15 +508,15 @@ function on.QJ(from, id)
 	if why then ns.Tell(from, "QX", id, why) return end
 	r.asked[from] = nil
 	r.seats[#r.seats + 1] = { name = from, class = classOf(from) }
-	tellSeats(r)
+	tellSeats(r, from)
 	fire()
 end
 local function out(r, from, text)
 	local i = seatOf(r, from)
 	if not i or i == 1 then return end
 	table.remove(r.seats, i)
-	tellSeats(r)
 	r.state = "lobby"
+	tellSeats(r)
 	note(ns.Short(from) .. (text or " ist gegangen."))
 	fire()
 end

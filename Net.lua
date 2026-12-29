@@ -167,7 +167,7 @@ local function reliable(prefix, to, logged, life, text, fail)
 	transmit(s, s.seq)
 	if not resend then resend = C_Timer.NewTicker(0.5, checkResend) end
 end
-local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, GI = 80, GO = 80, GA = 80, QI = 80, QJ = 25, QL = 80, QN = 80, QS = 80, QR = 9, QX = 80, TQ = 120, TR = 120, E = 20, N = 30 }
+local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, GI = 80, GO = 80, GA = 80, QI = 80, QJ = 25, QL = 80, QN = 80, QS = 80, QR = 14, QX = 80, TQ = 120, TR = 120, E = 20, N = 30 }
 function ns.Tell(to, cmd, ...) reliable(GAME, to, false, LIFE[cmd] or 1200, table.concat({ cmd, ... }, ":")) end
 function ns.SendText(to, ...) reliable(CHAT, to, true, 600, table.concat({ ... }, ":")) end
 function ns.SendCtl(to, cmd, ...)

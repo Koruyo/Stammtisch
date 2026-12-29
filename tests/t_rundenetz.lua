@@ -14,6 +14,7 @@ local function heard(c, text) for _, t in ipairs(c.notices) do if t:find(text, 1
 local function lobby(T, w, c, game, mode, stake)
 	c[1].ns.RoundOpen(game, mode, stake) w:Run(2)
 	for i = 2, #c do local id = next(c[i].ns.incoming) T.ok(id, NAMES[i] .. " wurde gefragt") T.ok(c[i].ns.Accept(id, true)) w:Run(1) end
+	w:Run(2)
 	for i = 1, #c do T.eq(#c[i].ns.round.seats, #c) end
 end
 local function start(T, w, c, ...) lobby(T, w, c, ...) c[1].ns.RoundStart() w:Run(4) for i = 1, #c do T.eq(c[i].ns.round.state, "play", NAMES[i]) end end
