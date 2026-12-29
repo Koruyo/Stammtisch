@@ -1,0 +1,567 @@
+-- Stammtisch – UI_Kit: Animationen, runde Flächen, Knöpfe
+local _, ns = ...
+local UI = {}
+ns.UI = UI
+
+UI.W, UI.H = 288, 600 -- Bildschirm des Handys
+local TEX = ns.PATH .. "Textures\\"
+UI.DISPLAY = ns.PATH .. "Fonts\\Titel.ttf"
+UI.TEXT = ns.PATH .. "Fonts\\Lesen2.ttf"
+
+---------------------------------------------------------------- Farben
+local function hex(h)
+	return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 }
+end
+UI.hex = hex
+UI.C = {
+	title = hex("f3cf9c"), text = hex("f4e6d4"),
+	label = { 0.97, 0.82, 0.58 }, sign = { 0.95, 0.72, 0.44 },
+	white = hex("ffffff"), black = hex("000000"), cream = hex("f0dcc0"),
+	gold = hex("f7b24e"), goldLip = hex("b5601a"), ink = hex("4a2705"),
+	green = hex("4fd675"), greenLip = hex("1f8a47"), greenInk = hex("0c3a1e"),
+	red = hex("ff5f57"), redLip = hex("a82538"),
+	x = hex("ff7a5c"), o = hex("7fe7ff"),
+}
+function UI.ClassColor(class)
+	local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	if c then return c.r, c.g, c.b end
+	return 0.72, 0.76, 0.82
+end
+
+---------------------------------------------------------------- Animationen
+UI.ease = {
+	linear = function(t) return t end,
+	out = function(t) return 1 - (1 - t) ^ 3 end,
+	inOut = function(t) return t < 0.5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2 end,
+	bounce = function(t)
+		if t < 0.6 then return (t / 0.6) ^ 2 end
+		if t < 0.84 then local q = (t - 0.72) / 0.12 return 1 - (1 - q * q) * 0.13 end
+		local q = (t - 0.92) / 0.08 return 1 - (1 - q * q) * 0.03
+	end,
+	back = function(t) local c = 1.9; return 1 + (c + 1) * (t - 1) ^ 3 + c * (t - 1) ^ 2 end,
+}
+local tweens, driver = {}, CreateFrame("Frame")
+driver:Hide()
+driver:SetScript("OnUpdate", function(self, dt)
+	local any = false
+	-- Kopie, weil Callbacks neue Animationen starten dürfen
+	local run = {}
+	for k, t in pairs(tweens) do run[k] = t end
+	for k, t in pairs(run) do
+		if tweens[k] == t then
+			t.t = t.t + dt
+			if t.t >= 0 then
+				local p = math.min(1, t.t / t.dur)
+				t.fn(t.from + (t.to - t.from) * t.ease(p))
+				if p >= 1 and tweens[k] == t then
+					tweens[k] = nil
+					if t.done then t.done() end
+				end
+			end
+		end
+	end
+	for _ in pairs(tweens) do any = true break end
+	if not any then self:Hide() end
+end)
+-- key: eindeutiger Name, eine neue Animation mit gleichem Namen ersetzt die alte
+function UI.Tween(key, dur, from, to, fn, ease, done, delay)
+	tweens[key] = { t = -(delay or 0), dur = dur, from = from, to = to, fn = fn, ease = UI.ease[ease or "out"], done = done }
+	driver:Show()
+end
+function UI.Stop(key) tweens[key] = nil end
+function UI.Animating(key) return tweens[key] ~= nil end
+
+---------------------------------------------------------------- Grundbausteine
+function UI.Tex(parent, file, layer, sub, r, g, b, a)
+	local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+	if file then t:SetTexture(TEX .. file) else t:SetColorTexture(1, 1, 1, 1) end
+	if type(r) == "table" then t:SetVertexColor(r[1], r[2], r[3], g or 1)
+	elseif r then t:SetVertexColor(r, g, b, a or 1) end
+	return t
+end
+
+-- Texturen, die es in jedem Style gibt: Dateiname beginnt mit dem Kürzel des Styles
+local styled = {}
+function UI.OnStyle(fn) styled[#styled + 1] = fn fn(ns.Style()) end
+local texts = setmetatable({}, { __mode = "k" })
+local base -- Schriftfarben der gemalten Styles
+-- Gold und Titelfarbe gehören zum Style. Umgefärbt wird nur, was gerade noch die alte Farbe trägt.
+local function recolor(s)
+	base = base or { gold = { unpack(UI.C.gold) }, title = { unpack(UI.C.title) }, label = { unpack(UI.C.label) }, sign = { unpack(UI.C.sign) } }
+	local tone = s.gold and { gold = s.gold, title = s.title or s.gold, label = s.label or s.gold, sign = s.label or s.gold } or base
+	local swap = {}
+	for k, old in pairs(base) do
+		local want = tone[k]
+		local c = UI.C[k]
+		if c[1] ~= want[1] or c[2] ~= want[2] or c[3] ~= want[3] then
+			swap[#swap + 1] = { c[1], c[2], c[3], want, k }
+			c[1], c[2], c[3] = want[1], want[2], want[3]
+		end
+	end
+	if not swap[1] then return end
+	for f, kind in pairs(texts) do
+		local r, g, b = f:GetTextColor()
+		local hit
+		for _, w in ipairs(swap) do
+			if (not hit or kind == w[5]) and math.abs(r - w[1]) + math.abs(g - w[2]) + math.abs(b - w[3]) < 0.02 then hit = w end
+		end
+		if hit then f:SetTextColor(hit[4][1], hit[4][2], hit[4][3], 1) texts[f] = hit[5] end
+	end
+end
+function UI.Restyle() local s = ns.Style() recolor(s) for _, fn in ipairs(styled) do fn(s) end end
+local STYLED = { panel = true, panel2 = true, iconframe = true, frame = true, line = true, div = true, drache = true, krone = true, kopf = true,
+	btn_r = true, btn_g = true, btn_d = true, sq_r = true, sq_g = true, sq_d = true }
+local parts = setmetatable({}, { __mode = "k" })
+function UI.STex(parent, file, layer, sub, ...)
+	local t = UI.Tex(parent, nil, layer, sub, ...)
+	parts[t] = file
+	UI.Skin(t, file, ns.Style())
+	return t
+end
+-- Teile mit eigener Aufteilung (Flächen, Knöpfe) malen sich selbst, siehe Slice und Hex
+local own = {} -- feste Liste: viele Flächen merkt sich sonst niemand, sie würden beim Aufräumen verschwinden
+function UI.Self(o) own[o] = true for _, t in ipairs(o) do parts[t] = nil end end
+function UI.Skin(t, file, s)
+	local k = s.skin and s.skin[file]
+	if k then
+		t.skinned = true
+		t:SetTexture(k[1])
+		t:SetTexCoord(unpack(k[2]))
+		t:SetVertexColor(k[3][1], k[3][2], k[3][3], t:GetAlpha())
+	else
+		-- Bilder, die es im schlichten Look nicht gibt, sind dort ausgeblendet
+		t:SetTexture(TEX .. (s.skin and "on" or s.id) .. "_" .. file)
+		if t.skinned then t.skinned = nil t:SetTexCoord(0, 1, 0, 1) t:SetVertexColor(1, 1, 1, t:GetAlpha()) end
+	end
+end
+styled[1] = function(s)
+	for t, file in pairs(parts) do UI.Skin(t, file, s) end
+	for o in pairs(own) do o:Paint(s) end
+end
+UI.STYLED = STYLED
+
+function UI.Text(parent, size, text, color, font, justify)
+	local f = parent:CreateFontString(nil, "OVERLAY")
+	f:SetFont(font or UI.TEXT, size, "")
+	f:SetJustifyH(justify or "CENTER")
+	f:SetWordWrap(false)
+	color = color or UI.C.white
+	if color == UI.C.white then color = font == UI.DISPLAY and UI.C.title or UI.C.text end
+	f:SetTextColor(color[1], color[2], color[3], 1)
+	if font == UI.DISPLAY and color ~= UI.C.ink then
+		f:SetShadowColor(0, 0, 0, 0.85)
+		f:SetShadowOffset(1, -1)
+	end
+	f:SetText(text or "")
+	texts[f] = color == UI.C.gold and "gold" or color == UI.C.title and "title" or "?"
+	return f
+end
+
+-- Text so weit verkleinern, bis er in die Breite passt
+function UI.Fit(f, w, size, font, min)
+	f:SetWidth(0)
+	local z = size
+	f:SetFont(font or UI.TEXT, z, "")
+	while z > (min or 8) and f:GetStringWidth() > w do z = z - 0.5 f:SetFont(font or UI.TEXT, z, "") end
+	if f:GetStringWidth() > w then f:SetWidth(w) end
+	return f
+end
+-- Deckende Unterlage für halb durchsichtige Flächen, spart die abgeschrägten Ecken aus
+function UI.Back(f, sub)
+	for i, p in ipairs({ { 9, 2 }, { 2, 9 } }) do
+		local b = UI.Tex(f, nil, "BACKGROUND", sub, 0.05, 0.035, 0.03)
+		b:SetPoint("TOPLEFT", p[1], -p[2]) b:SetPoint("BOTTOMRIGHT", -p[1], p[2])
+	end
+end
+-- Kleiner roter Punkt mit Goldrand, liegt immer über dem Bild daneben. Mit Zahl, wenn number gesetzt ist.
+function UI.Dot(parent, size, number)
+	local f = UI.Frame(parent, size, size)
+	f:SetFrameLevel(parent:GetFrameLevel() + 12)
+	local r = UI.Tex(f, "round", "ARTWORK", 0, 0.24, 0.12, 0.03, 1) r:SetPoint("TOPLEFT", -1, 1) r:SetPoint("BOTTOMRIGHT", 1, -1)
+	local g = UI.Tex(f, "round", "ARTWORK", 1, 0.95, 0.73, 0.35, 1) g:SetAllPoints()
+	local q = UI.Tex(f, "round", "ARTWORK", 2, 0.76, 0.09, 0.07, 1) q:SetPoint("TOPLEFT", 2, -2) q:SetPoint("BOTTOMRIGHT", -2, 2)
+	if number then f.count = UI.Text(f, number, "", UI.C.white) f.count:SetPoint("CENTER", 0, 0) f.count:SetTextColor(1, 0.96, 0.86, 1) end
+	return f
+end
+-- Schildchen in den Farben des Styles: dunkle Fläche mit Rand, goldene Schrift
+function UI.Tag(parent, w, h, size)
+	local f = UI.Frame(parent, w, h)
+	UI.Back(f, -2)
+	f.bg = UI.Slice(f, math.min(10, h / 2 - 1), UI.C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
+	f.t = UI.Text(f, size, "", UI.C.gold)
+	f.t:SetPoint("CENTER")
+	return f
+end
+-- Kästchen zum Ankreuzen
+function UI.Check(parent, size)
+	local b = UI.Frame(parent, size, size)
+	local t = UI.STex(b, "sq_d", "ARTWORK") t:SetAllPoints()
+	local k = UI.Tex(b, "i_check", "OVERLAY", 2, UI.C.gold, 1) k:SetSize(size * 0.62, size * 0.62) k:SetPoint("CENTER")
+	function b:Set(on) k:SetShown(on and true or false) end
+	return b
+end
+
+-- Fläche mit runden Ecken aus neun Teilen
+local PARTS = {
+	-- u0, u1, v0, v1
+	{ 0, 0.5, 0, 0.5 }, { 0.5, 1, 0, 0.5 }, { 0, 0.5, 0.5, 1 }, { 0.5, 1, 0.5, 1 },
+	{ 0.49, 0.51, 0, 0.5 }, { 0.49, 0.51, 0.5, 1 }, { 0, 0.5, 0.49, 0.51 }, { 0.5, 1, 0.49, 0.51 }, { 0.49, 0.51, 0.49, 0.51 },
+}
+local Slice = {}
+Slice.__index = Slice
+-- Aufteilung der klassischen Fensterränder: acht Felder nebeneinander, oben und unten liegen gedreht darin
+local EDGE = { { 0.5078, 0.6172 }, { 0.6328, 0.7422 }, { 0.7578, 0.8672 }, { 0.8828, 0.9922 }, { 0.2578, 0.3672 }, { 0.3828, 0.4922 }, { 0.0078, 0.1172 }, { 0.1328, 0.2422 } }
+function Slice:Paint(s)
+	local plain = s.plain and true or false
+	if plain == (self.plain or false) and self.id == s.id then return end
+	self.plain, self.id = plain, s.id
+	local z = plain and (self.big and 24 or 13) or self.radius
+	for i = 1, 4 do self[i]:SetSize(z, z) end
+	local l, t, r, b = unpack(self.pad)
+	self[9]:ClearAllPoints()
+	if plain then
+		local file = self.big and "Interface\\DialogFrame\\UI-DialogBox-Border" or "Interface\\Tooltips\\UI-Tooltip-Border"
+		for i = 1, 8 do
+			local e = EDGE[i]
+			self[i]:SetTexture(file)
+			if i == 5 or i == 6 then self[i]:SetTexCoord(e[1], 0.9375, e[2], 0.9375, e[1], 0.0625, e[2], 0.0625)
+			else self[i]:SetTexCoord(e[1], e[2], 0.0625, 0.9375) end
+		end
+		local q = self.big and 7 or 3
+		self[9]:SetColorTexture(1, 1, 1, 1)
+		self[9]:SetPoint("TOPLEFT", self.parent, "TOPLEFT", l + q, -t - q)
+		self[9]:SetPoint("BOTTOMRIGHT", self.parent, "BOTTOMRIGHT", -r - q, b + q)
+		self[9]:SetDrawLayer(self.layer, self.sub - 1)
+	else
+		for i = 1, 9 do self[i]:SetTexture(TEX .. s.id .. "_" .. self.file) local p = self.uv[i] self[i]:SetTexCoord(p[1], p[2], p[3], p[4]) end
+		self[9]:SetPoint("TOPLEFT", self[1], "BOTTOMRIGHT", 0, 0)
+		self[9]:SetPoint("BOTTOMRIGHT", self[4], "TOPLEFT", 0, 0)
+		self[9]:SetDrawLayer(self.layer, self.sub)
+	end
+	self:Color(unpack(self.last))
+end
+function Slice:Color(r, g, b, a)
+	self.last = { r, g, b, a }
+	if self.plain then
+		local hot = type(r) == "table" and r == UI.C.gold
+		local e = ns.Style().edge or { 0.85, 0.8, 0.7 }
+		local m = hot and { 1, 0.82, 0.3 } or self.panel == 2 and e or { e[1] * 0.74, e[2] * 0.74, e[3] * 0.74 }
+		if self.big then m = { math.min(1, e[1] * 1.15), math.min(1, e[2] * 1.15), math.min(1, e[3] * 1.15) } end
+		for i = 1, 8 do self[i]:SetVertexColor(m[1], m[2], m[3], 1) end
+		local v = hot and 0.12 or self.panel == 2 and 0.045 or 0.07
+		self[9]:SetVertexColor(v, v * 0.95, v * 0.88, self.panel == 2 and 0.92 or 0.6)
+		return self
+	end
+	if type(r) == "table" then
+		if self.panel then -- Lederfläche mit Goldrand: nur heller oder dunkler, nie umfärben
+			a = 1
+			if r == UI.C.gold or (g or 1) > 0.35 then r, g, b = 1, 1, 1 else r, g, b = 0.8, 0.76, 0.76 end
+		else r, g, b, a = r[1], r[2], r[3], g end
+	end
+	for i = 1, 9 do self[i]:SetVertexColor(r, g, b, a or 1) end
+	return self
+end
+function Slice:Alpha(a) for i = 1, 9 do self[i]:SetAlpha(a) end return self end
+function Slice:Shown(s) for i = 1, 9 do self[i]:SetShown(s) end return self end
+
+-- l, t, r, b: Abstand der Ränder vom Elternrahmen nach innen (negativ = nach außen)
+function UI.Slice(parent, radius, color, alpha, layer, sub, l, t, r, b, file, cut)
+	local big = file == "shadow" and radius
+	l, t, r, b = l or 0, t or 0, r or 0, b or 0
+	local s = setmetatable({}, Slice)
+	-- dunkle Flächen werden zu Leder mit Goldrand
+	if not file and color and color[1] + color[2] + color[3] < 0.62 then
+		if color == UI.C.black and (alpha or 1) <= 0.5 then file, cut, s.panel = "panel", 0.36, 1
+		elseif (alpha or 1) >= 0.9 then file, cut, s.panel = "panel2", 0.36, 2 end
+	end
+	if file == "btn" then return UI.Hex(parent, "r", parent:GetWidth(), parent:GetHeight()) end
+	if file == "panel" or file == "panel2" then s.panel, cut = file == "panel2" and 2 or 1, cut or 0.2 end
+	radius = big or math.min(radius, s.panel and 11 or 9)
+	local uv = {}
+	for i = 1, 9 do
+		local x = (STYLED[file] and UI.STex or UI.Tex)(parent, file or "round", layer or "BACKGROUND", sub)
+		local p = PARTS[i]
+		if cut then -- eigene Schnittkante (für den Handyrahmen)
+			local cu, cv = cut, cut
+			if s.panel then cu, cv = 0.0977, 0.195 end
+			local q = {
+				{ 0, cu, 0, cv }, { 1 - cu, 1, 0, cv }, { 0, cu, 1 - cv, 1 }, { 1 - cu, 1, 1 - cv, 1 },
+				{ cu, 1 - cu, 0, cv }, { cu, 1 - cu, 1 - cv, 1 }, { 0, cu, 0.45, 0.55 }, { 1 - cu, 1, 0.45, 0.55 }, { cu, 1 - cu, 0.45, 0.55 },
+			}
+			p = q[i]
+		end
+		x:SetTexCoord(p[1], p[2], p[3], p[4])
+		s[i] = x
+		uv[i] = p
+	end
+	for i = 1, 4 do s[i]:SetSize(radius, radius) end
+	s[1]:SetPoint("TOPLEFT", parent, "TOPLEFT", l, -t)
+	s[2]:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -r, -t)
+	s[3]:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", l, b)
+	s[4]:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -r, b)
+	local function span(i, a, ap, c, cp)
+		s[i]:SetPoint("TOPLEFT", s[a], ap, 0, 0)
+		s[i]:SetPoint("BOTTOMRIGHT", s[c], cp, 0, 0)
+	end
+	span(5, 1, "TOPRIGHT", 2, "BOTTOMLEFT")
+	span(6, 3, "TOPRIGHT", 4, "BOTTOMLEFT")
+	span(7, 1, "BOTTOMLEFT", 3, "TOPRIGHT")
+	span(8, 2, "BOTTOMLEFT", 4, "TOPRIGHT")
+	span(9, 1, "BOTTOMRIGHT", 4, "TOPLEFT")
+	s:Color(color or UI.C.white, alpha or 1)
+	if STYLED[file] then
+		s.uv, s.file, s.parent, s.radius, s.layer, s.sub, s.pad = uv, file, parent, radius, layer or "BACKGROUND", sub or 0, { l, t, r, b }
+		s.id = ns.Style().id
+		if ns.Style().plain then s.id = nil s:Paint(ns.Style()) end
+		UI.Self(s)
+	end
+	return s
+end
+-- großer Fensterrand statt des dünnen, nur im schlichten Look zu sehen
+function Slice:Window() self.big = true if self.plain then self.id = nil self:Paint(ns.Style()) end return self end
+
+function UI.Frame(parent, w, h, kind)
+	local f = CreateFrame(kind or "Frame", nil, parent)
+	f:SetSize(w, h)
+	return f
+end
+
+function UI.Panel(parent, w, h, radius, alpha, color)
+	local f = UI.Frame(parent, w, h)
+	f.bg = UI.Slice(f, radius or 16, color or UI.C.black, alpha or 0.24)
+	return f
+end
+
+---------------------------------------------------------------- Knöpfe
+local C_LABEL, C_SIGN = UI.C.label, UI.C.sign
+local KIND = { gold = "r", red = "r", green = "g", glass = "d" }
+
+function UI.Button(parent, w, h, text, style, icon, onClick, size)
+	local b = UI.Frame(parent, w, h, "Button")
+	local face = CreateFrame("Frame", nil, b)
+	face:SetSize(w, h)
+	face:SetPoint("CENTER")
+	b.face = face
+	face.bg = UI.Hex(face, KIND[style or "gold"], w, h)
+	local max = size or (h >= 46 and 16 or 13)
+	if text then
+		b.label = UI.Text(face, max, text, UI.C.white, UI.DISPLAY)
+		b.label:SetPoint("CENTER", face, "CENTER", icon and 11 or 0, 0)
+	end
+	if icon then
+		local s = text and math.min(20, math.floor(h * 0.42)) or math.floor(h * 0.46)
+		b.icon = UI.Tex(face, "i_" .. icon, "OVERLAY")
+		b.icon:SetSize(s, s)
+		if text then b.icon:SetPoint("RIGHT", b.label, "LEFT", -6, 0) else b.icon:SetPoint("CENTER", face, "CENTER", 0, 0) end
+	end
+	local over = false
+	local function tint() face.bg:Light(over) end
+	if b.label then b.label:SetTextColor(C_LABEL[1], C_LABEL[2], C_LABEL[3], 1) texts[b.label] = "label" end
+	if b.icon then UI.OnStyle(function() b.icon:SetVertexColor(C_SIGN[1], C_SIGN[2], C_SIGN[3], b.icon:GetAlpha()) end) end
+	local function fit() -- lange Texte kleiner statt abgeschnitten
+		if not b.label then return end
+		local z, room = max, b:GetWidth() - (w / h < 1.5 and 12 or h * 0.8) - (icon and 24 or 0)
+		b.label:SetFont(UI.DISPLAY, z, "")
+		while z > 8 and b.label:GetStringWidth() > room do z = z - 0.5 b.label:SetFont(UI.DISPLAY, z, "") end
+	end
+	fit()
+	local function press(d) face:SetPoint("CENTER", d, -d) end
+	b:SetScript("OnMouseDown", function() if b:IsEnabled() then press(1) end end)
+	b:SetScript("OnMouseUp", function() press(0) end)
+	b:SetScript("OnEnter", function() over = true tint() end)
+	b:SetScript("OnLeave", function() over = false tint() press(0) end)
+	b:SetScript("OnClick", function(self)
+		ns.Sound("tap")
+		if onClick then onClick(self) end
+	end)
+	function b:Enable2(on)
+		if on then b:Enable() else b:Disable() end
+		b:SetAlpha(on and 1 or 0.4)
+	end
+	function b:Icon(n) if b.icon then b.icon:SetTexture(TEX .. "i_" .. n) end end
+	function b:Text(t) if b.label then b.label:SetText(t) fit() end end
+	return b
+end
+
+-- Quadratisches Symbol mit Metallrahmen, wie im Spiel
+function UI.Icon(parent, size, name)
+	local f = UI.Frame(parent, size, size)
+	-- der dünne Rand der einfachen Styles lässt sonst einen Spalt frei
+	local under = UI.Tex(f, nil, "BORDER", 0, 0.03, 0.02, 0.02) under:SetPoint("TOPLEFT", size * 0.06, -size * 0.06) under:SetPoint("BOTTOMRIGHT", -size * 0.06, size * 0.06)
+	UI.OnStyle(function(s) under:SetShown(s.plain or false) end)
+	f.t = UI.Tex(f, nil, "ARTWORK")
+	f.t:SetPoint("TOPLEFT", size * 0.08, -size * 0.08)
+	f.t:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
+	f.edge = UI.STex(f, "iconframe", "OVERLAY")
+	f.edge:SetAllPoints()
+	function f:Set(n) f.name = n f.t:SetVertexColor(1, 1, 1, 1) ns.SetIcon(f.t, n) end
+	if name then f:Set(name) end
+	return f
+end
+
+---------------------------------------------------------------- Avatar mit Klassenfarbe
+local C_RIM = hex("20242f")
+function UI.Avatar(parent, size)
+	local f = UI.Frame(parent, size, size)
+	f.halo = UI.Tex(f, "glow", "BACKGROUND", -1, UI.C.gold, 0)
+	f.halo:SetSize(size * 1.9, size * 1.9)
+	f.halo:SetPoint("CENTER")
+	f.fill = UI.Tex(f, nil, "BORDER", 0)
+	f.fill:SetPoint("TOPLEFT", size * 0.08, -size * 0.08)
+	f.fill:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
+	f.pic = UI.Tex(f, "on_kopf", "ARTWORK", 0)
+	f.pic:SetPoint("TOPLEFT", size * 0.08, -size * 0.08)
+	f.pic:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
+	f.edge = UI.Tex(f, "iconframe2", "OVERLAY", 1)
+	f.edge:SetAllPoints()
+	f.letter = UI.Text(f, math.floor(size * 0.48), "", UI.C.white, UI.DISPLAY)
+	f.letter:SetPoint("CENTER", 0, 0)
+	f.bot = { SetTexture = function() end, Show = function() end }
+	-- name: voller Name, damit das Profilbild gefunden wird
+	function f:Set(name, class, isBot)
+		local r, g, b = UI.ClassColor(class)
+		f.edge:SetVertexColor(r, g, b, 1)
+		f.fill:SetVertexColor(r * 0.42, g * 0.42, b * 0.42, 1)
+		f.pic:SetVertexColor(1, 1, 1, 1)
+		local path, game
+		if not isBot and name then path, game = ns.PicPath(ns.PicOf(name)) end
+		f.pic:SetShown(isBot or path ~= nil)
+		if isBot then ns.SetIcon(f.pic, "bot")
+		elseif path then
+			f.pic:SetTexture(path)
+			if game then f.pic:SetTexCoord(0.07, 0.93, 0.07, 0.93) else f.pic:SetTexCoord(0, 1, 0, 1) end
+		end
+		f.letter:SetText((isBot or path) and "" or (name or "?"):match("^[%z\1-\127\194-\244][\128-\191]*") or "?")
+	end
+	function f:Icon(name)
+		f.letter:SetText("")
+		f.pic:Show()
+		ns.SetIcon(f.pic, name)
+		f.edge:SetVertexColor(0.92, 0.72, 0.36, 1)
+		f.fill:SetVertexColor(0, 0, 0, 1)
+	end
+	f.dot = UI.Frame(f, size * 0.36, size * 0.36)
+	f.dot:SetPoint("BOTTOMRIGHT", 2, -1)
+	local rim = UI.Tex(f.dot, "round", "ARTWORK", 0, C_RIM, 1) rim:SetAllPoints()
+	local core = UI.Tex(f.dot, "round", "ARTWORK", 1) core:SetPoint("TOPLEFT", 2, -2) core:SetPoint("BOTTOMRIGHT", -2, 2)
+	f.dot:Hide()
+	function f:Status(id)
+		f.dot:SetShown(id ~= nil)
+		if id then local c = id == "off" and { 0.5, 0.53, 0.6 } or ns.StatusInfo(id).c core:SetVertexColor(c[1], c[2], c[3], 1) end
+	end
+	function f:Halo(on)
+		if f.haloOn == on then return end
+		f.haloOn = on
+		UI.Tween("halo" .. tostring(f), 0.3, on and 0 or 0.95, on and 0.95 or 0, function(v) f.halo:SetVertexColor(1, 0.85, 0.4, v) end)
+	end
+	return f
+end
+
+---------------------------------------------------------------- Umschalter mit gleitender Markierung
+function UI.Segment(parent, w, h, items, onPick)
+	local f = UI.Panel(parent, w, h, h / 2, 0.28)
+	f.cells = {}
+	local n = #items
+	local cw = (w - 6) / n
+	local knob = UI.Frame(f, cw, h - 6)
+	local kbg = UI.Slice(knob, 8, UI.C.white, 1, "BACKGROUND", 0, 0, 0, 0, 0, "btn", 0.3)
+	local kink = UI.C.title
+	local function at(i) return 3 + (i - 1) * cw end
+	function f:Select(i, instant)
+		if f.sel == i then return end
+		local from = f.sel and at(f.sel) or at(i)
+		f.sel = i
+		local function put(x) knob:ClearAllPoints() knob:SetPoint("LEFT", f, "LEFT", x, 0) end
+		if instant then put(at(i)) else UI.Tween("seg" .. tostring(f), 0.25, from, at(i), put, "back") end
+		f:Paint()
+	end
+	function f:Paint()
+		for k, c in ipairs(f.cells) do
+			local on = k == f.sel
+			if c.icon then local v = on and 1 or 0.55 c.icon:SetVertexColor(v, v, v, 1)
+			else local col = on and kink or UI.C.cream c.label:SetTextColor(col[1], col[2], col[3], on and 1 or 0.8) end
+		end
+	end
+	for i, name in ipairs(items) do
+		local c = UI.Frame(f, cw, h, "Button")
+		c:SetPoint("LEFT", f, "LEFT", at(i), 0)
+		c:SetFrameLevel(knob:GetFrameLevel() + 2)
+		if type(name) == "table" then
+			c.icon = UI.Tex(c, nil, "OVERLAY")
+			ns.SetIcon(c.icon, name.icon)
+			c.icon:SetSize(math.min(20, cw - 4), math.min(20, cw - 4))
+			c.icon:SetPoint("CENTER")
+		else
+			c.label = UI.Text(c, 13, name)
+			c.label:SetPoint("CENTER")
+		end
+		c:SetScript("OnClick", function()
+			ns.Sound("tap")
+			f:Select(i)
+			onPick(i)
+		end)
+		f.cells[i] = c
+	end
+	return f
+end
+
+---------------------------------------------------------------- Eingabefeld
+function UI.Edit(parent, w, h, size, placeholder, maxBytes)
+	local e = CreateFrame("EditBox", nil, parent)
+	e:SetSize(w, h)
+	e:SetFont(UI.TEXT, size, "")
+	e:SetAutoFocus(false)
+	e:SetMaxBytes(maxBytes or 200)
+	e:SetTextColor(1, 1, 1, 1)
+	local p = UI.Text(e, size, placeholder, UI.C.white, UI.TEXT, "LEFT")
+	p:SetPoint("LEFT", 1, 0)
+	p:SetAlpha(0.5)
+	local function hint() p:SetShown(e:GetText() == "" and not e:HasFocus()) end
+	e:SetScript("OnEscapePressed", function() e:ClearFocus() end)
+	e:SetScript("OnEditFocusGained", hint)
+	e:SetScript("OnEditFocusLost", function() hint() if e.done then e.done() end end)
+	e:SetScript("OnTextChanged", function(_, user) hint() if user and e.typed then e.typed() end end)
+	return e
+end
+
+---------------------------------------------------------------- Konfetti
+function UI.Confetti(parent, w, h)
+	local f = UI.Frame(parent, w, h)
+	f:SetPoint("TOP")
+	f.bits = {}
+	local cols = { UI.C.gold, UI.C.x, UI.C.o, UI.C.green, UI.C.cream }
+	for i = 1, 34 do
+		local t = UI.Tex(f, nil, "OVERLAY", 0, cols[i % 5 + 1], 1)
+		t:SetSize(5 + i % 3 * 2, 9)
+		t:Hide()
+		f.bits[i] = { t = t }
+	end
+	f:Hide()
+	f:SetScript("OnUpdate", function(self, dt)
+		dt = math.min(dt, 0.05)
+		self.time = self.time + dt
+		for _, b in ipairs(self.bits) do
+			b.vy = b.vy - 420 * dt
+			if b.vy < -130 then b.vy = -130 end
+			b.x, b.y, b.r = b.x + b.vx * dt + math.sin(self.time * 4 + b.ph) * 0.6, b.y + b.vy * dt, b.r + b.vr * dt
+			b.t:ClearAllPoints()
+			b.t:SetPoint("CENTER", self, "CENTER", b.x, b.y)
+			b.t:SetRotation(b.r)
+			b.t:SetAlpha(math.max(0, math.min(1, (3.6 - self.time) / 0.8)))
+		end
+		if self.time > 3.6 then self:Hide() end
+	end)
+	function f:Burst()
+		self.time = 0
+		for _, b in ipairs(self.bits) do
+			local a = math.random() * math.pi
+			local v = 140 + math.random() * 240
+			b.x, b.y = 0, 40
+			b.vx, b.vy = math.cos(a) * v * 0.7, math.sin(a) * v + 60
+			b.r, b.vr, b.ph = math.random() * 6, (math.random() - 0.5) * 14, math.random() * 6
+			b.t:Show()
+		end
+		self:Show()
+	end
+	return f
+end

@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="STAMMTISCH_TOGGLE" header="STAMMTISCH" category="ADDONS">
+		Stammtisch_Toggle()
+	</Binding>
+</Bindings>

@@ -1,0 +1,39 @@
+## Interface: 16001
+## Title: |cffffc845Stammtisch|r
+## Notes: Gilden-Messenger wie früher, mit elf Spielen, Gruppensuche und Wochenliste. /handy
+## Notes-deDE: Gilden-Messenger wie früher, mit elf Spielen, Gruppensuche und Wochenliste. /handy
+## Author: Eure Gilde
+## Version: 1.0.0
+## Category: Guild
+## IconTexture: Interface\Icons\INV_Drink_05
+## SavedVariables: StammtischDB
+## AddonCompartmentFunc: Stammtisch_Toggle
+
+Core.lua
+Net.lua
+Chat.lua
+Friends.lua
+Call.lua
+Week.lua
+Search.lua
+Style.lua
+Rules.lua
+Rules2.lua
+Match.lua
+UI_Kit.lua
+UI_Drop.lua
+UI_Art.lua
+UI_Phone.lua
+UI_Case.lua
+UI_More.lua
+UI_Call.lua
+UI_Games.lua
+UI_Dice.lua
+UI_Boards.lua
+UI_Boards2.lua
+UI_Chat.lua
+UI_Window.lua
+UI_Test.lua
+UI_Welcome.lua
+UI_Lists.lua
+UI_Apps.lua
