@@ -6,7 +6,7 @@ local TEX = ns.PATH .. "Textures\\"
 local K = 900 / 1536 -- Fenstergröße zu Bildgröße
 
 local INFO = {
-	{ "hub", "Spielen", "Vierzehn Spiele gegen Gilde, Freunde oder Bot, auf Wunsch um Gold. Der Deckel merkt sich, wer wem was schuldet." },
+	{ "hub", "Spielen", "Vierzehn Spiele gegen Gilde, Freunde oder Bot, auf Wunsch um Gold. Der Deckel zählt die Schulden." },
 	{ "chat", "Chatten", "Eigener Gildenchat, private Nachrichten und Anrufe. Freunde fügst du mit ihrer Nummer hinzu." },
 	{ "group", "Gruppensuche", "Sag Gilde und Freunden, wohin du willst und wer noch fehlt. Mit einem Klick lädst du ein." },
 	{ "week", "Wochenliste", "Sieh, wer die Wochenquest aus Booty Bay schon hat und welcher Dungeon noch fehlt." },
