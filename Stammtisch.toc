@@ -10,6 +10,7 @@
 ## AddonCompartmentFunc: Stammtisch_Toggle
 
 Core.lua
+Physik.lua
 Net.lua
 Chat.lua
 Friends.lua
