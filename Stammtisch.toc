@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cffffc845Stammtisch|r
-## Notes: Gilden-Messenger wie früher, mit vierzehn Spielen (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
-## Notes-deDE: Gilden-Messenger wie früher, mit vierzehn Spielen (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
+## Notes: Gilden-Messenger wie früher, mit vierzehn Spielen und Runden für bis zu fünf (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
+## Notes-deDE: Gilden-Messenger wie früher, mit vierzehn Spielen und Runden für bis zu fünf (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
 ## Author: Eure Gilde
 ## Version: 1.1.0
 ## Category: Guild
@@ -41,6 +41,7 @@ UI_Dice.lua
 UI_Boards.lua
 UI_Boards2.lua
 UI_Gamble.lua
+UI_Round.lua
 UI_Chat.lua
 UI_Window.lua
 UI_Test.lua

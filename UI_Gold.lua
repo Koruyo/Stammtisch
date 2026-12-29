@@ -121,7 +121,7 @@ function UI.AskGold(inv)
 			UI.GoldFirst(function()
 				if not ns.Accept(i.id, true) then return end
 				ask:Close()
-				if not ns.db.opts.bigGames then ns.OpenPhone(i.game) end
+				if i.round then ns.OpenPhone("runde") elseif not ns.db.opts.bigGames then ns.OpenPhone(i.game) end
 			end)
 		end, 17):SetPoint("TOP", 0, -218)
 		UI.Button(p, W - 36, 38, "Ablehnen", "red", nil, function() ask:Close() ns.Decline(ask.inv.id) end, 14):SetPoint("TOP", 0, -268)
@@ -130,7 +130,7 @@ function UI.AskGold(inv)
 	local e = ns.Deckel.Get(inv.from)
 	ask.inv = inv
 	ask.av:Set(inv.from, inv.class)
-	ask.who:SetText(ns.Short(inv.from) .. (inv.open and " sucht einen Gegner" or " fordert dich")) UI.Fit(ask.who, W - 40, 14)
+	ask.who:SetText(ns.Short(inv.from) .. (inv.round and " lädt dich zur Runde ein" or inv.open and " sucht einen Gegner" or " fordert dich")) UI.Fit(ask.who, W - 40, 14)
 	ask.what:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv)) UI.Fit(ask.what, W - 30, 21, UI.DISPLAY)
 	ask.mode:SetText(ns.ModeName(inv.game, inv.mode))
 	ask.debt:SetText(e and e.b ~= 0 and UI.DebtText(inv.from, e.b) or "") UI.Fit(ask.debt, W - 40, 11.5)

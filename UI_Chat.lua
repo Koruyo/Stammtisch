@@ -220,7 +220,10 @@ local function buildTalk()
 		r.tick = UI.Tex(r, "i_check", "OVERLAY") r.tick:SetSize(11, 11) r.tick:SetPoint("BOTTOMRIGHT", -9, 5)
 		r.icon = UI.Tex(r, "i_pad", "OVERLAY") r.icon:SetSize(15, 15) r.icon:SetPoint("LEFT", 11, 0)
 		r.yes = UI.Button(r, 84, 28, "Annehmen", "green", nil, function()
-			if r.back then UI.OpenReasons(r.back) elseif r.inv and ns.Accept(r.inv) then UI.CloseChat() end
+			if r.back then UI.OpenReasons(r.back) else
+				local i = r.inv and ns.incoming[r.inv]
+				if i and ns.Accept(r.inv) then UI.CloseChat() if i.round then UI.GoKey("runde") end end
+			end
 		end, 12)
 		r.yes:SetPoint("RIGHT", -6, 0)
 		r:Hide()

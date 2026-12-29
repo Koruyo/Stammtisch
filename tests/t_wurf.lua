@@ -60,10 +60,12 @@ local function knopf(c)
 	for _, f in ipairs(c.frames) do local l = rawget(f, "label") if l and l.text:find("^Nochmal würfeln") then return f end end
 end
 local function count2(t, mode) local n = 0 for _, d in ipairs(t.dice) do if d.mode == mode then n = n + 1 end end return n end
--- die fünf Würfel der Reihe über dem Zettel
+-- die fünf Würfel der Reihe über dem Zettel. Das Brett der Runde (UI_Round.lua) kommt später und hat eigene fünf.
 local function reihe(c)
 	local l = {}
 	for _, f in ipairs(c.frames) do if rawget(f, "glow") and type(rawget(f, "t")) == "table" and rawget(f.t, "Tint") and rawget(f, "v") then l[#l + 1] = f end end
+	assert(#l == 10, "zwei Bretter mit je fünf Würfeln")
+	for i = 10, 6, -1 do l[i] = nil end
 	return l
 end
 

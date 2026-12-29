@@ -177,6 +177,16 @@ function K:Move(i, mv, t)
 	self.moved = true self:Next()
 	return true
 end
+-- Zu jeder Änderung den Stand danach merken
+for _, k in ipairs({ "Entry", "Move" }) do
+	local raw = K[k]
+	K[k] = function(s, ...)
+		local n = #s.ev
+		local ok = raw(s, ...)
+		if #s.ev > n then local snap = s:Snap() for i = n + 1, #s.ev do s.ev[i].snap = snap end end
+		return ok
+	end
+end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
 local FLAT = { "phase", "turn", "cur", "moves", "first" }
 function K:Snap()
@@ -414,7 +424,10 @@ function ns.RoundLeave()
 	if r.state == "over" then ns.RoundClose() return end
 	ns.round = nil
 	if not r.bots then
-		if r.state == "play" then pcall(RandomRoll, 1, LEAVE)
+		if r.state == "play" then
+			pcall(RandomRoll, 1, LEAVE)
+			local e = ns.Mine().rounds[r.id]
+			if e then e.left = true end
 		elseif r.me == 1 then
 			others(r, function(n) ns.Tell(n, "QX", r.id, "end") end)
 			for n in pairs(r.asked or {}) do if not seatOf(r, n) then ns.Tell(n, "QX", r.id, "end") end end
@@ -459,7 +472,7 @@ local function count(id, e, late)
 	for w = 1, #e.seats do local k = c[w] or 0 if k > best then lead, best, tie = w, k, false elseif k > 0 and k == best then tie = true end end
 	if not lead or tie then return end
 	for _, w in pairs(votes[id]) do if w ~= lead then against = true end end
-	self = best == 1 and c.own and c.own[lead]
+	self = best == 1 and c.own and c.own[lead] and not (e.left and n == 1) -- wer zu zweit geht, weiß, wer gewonnen hat
 	if best * 2 > n and not self then return lead end
 	return late and not against and lead or nil
 end

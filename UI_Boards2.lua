@@ -215,13 +215,16 @@ function UI.Boards.schiff(tab)
 end
 
 ---------------------------------------------------------------- Kniffel
-function UI.Boards.kniffel(tab)
+-- src: woher das Brett seine Partie bekommt. Ohne: die Partie zu zweit, sonst eine Runde (UI_Round.lua)
+function UI.Boards.kniffel(tab, src)
+	src = src or { key = "kniffel", get = function() return ns.matches.kniffel end, play = function(mv) ns.Play("kniffel", mv) end }
+	local fade = "dicetable" .. src.key
 	local bd = UI.Frame(tab, 272, 292)
 	bd:SetPoint("TOP", 0, -146)
 	local dice, keep, holds, shown = {}, {}, {}, nil
 	local refresh
 	local busy = false
-	local function mine() local m = ns.matches.kniffel return m and m.state == "play" and m.turn == 1 and GetTime() >= (m.wait or 0) and m or nil end
+	local function mine() local m = src.get() return m and m.state == "play" and m.turn == 1 and GetTime() >= (m.wait or 0) and m or nil end
 	local BIG, SMALL = 38, 29 -- Würfelkante auf dem Tisch und in der Reihe
 	for i = 1, 5 do
 		local b = UI.Frame(bd, 46, 46, "Button")
@@ -254,7 +257,7 @@ function UI.Boards.kniffel(tab)
 	local function float(who, moving, lift)
 		run = run + 1
 		busy, loose = true, nil
-		UI.Stop("dicetable")
+		UI.Stop(fade)
 		T:Clear() T:SetAlpha(1) T:Show()
 		order = { 1, 2, 3, 4, 5 }
 		for i = 5, 2, -1 do local k = math.random(i) order[i], order[k] = order[k], order[i] end
@@ -289,7 +292,7 @@ function UI.Boards.kniffel(tab)
 				C_Timer.After(0.36, function()
 					if id ~= run then return end
 					cap:Hide()
-					UI.Tween("dicetable", 0.2, 1, 0, function(v) T:SetAlpha(v) end, "out", function() T:Hide() T:Clear() end)
+					UI.Tween(fade, 0.2, 1, 0, function(v) T:SetAlpha(v) end, "out", function() T:Hide() T:Clear() end)
 					busy = false
 					refresh()
 				end)
@@ -320,7 +323,7 @@ function UI.Boards.kniffel(tab)
 		if not wait or not mine() then return end
 		local m = wait
 		wait = nil
-		if ns.matches.kniffel == m then throw(1, ns.Dice(m, m.moves + 1, holds), ALL, nil, aim) end
+		if src.get() == m then throw(1, ns.Dice(m, m.moves + 1, holds), ALL, nil, aim) end
 	end
 	-- Die losen Würfel steigen auf und warten wie beim ersten Wurf. hand: gleich in die Hand
 	local function reroll(hand)
@@ -373,7 +376,7 @@ function UI.Boards.kniffel(tab)
 			b.hot:Hide()
 			local function go()
 				if mine() ~= m or busy or m.card[1][c] ~= nil then return end
-				ns.Play("kniffel", c .. (#holds > 0 and "." or "") .. table.concat(holds, "."))
+				src.play(c .. (#holds > 0 and "." or "") .. table.concat(holds, "."))
 			end
 			-- null Punkte heißt streichen: erst nachfragen
 			if ns.DicePoints(ns.Dice(m, m.moves + 1, holds), c) == 0 then ask(c, go) else go() end
@@ -407,7 +410,7 @@ function UI.Boards.kniffel(tab)
 	local lt = UI.Text(legend, 10, "", C.gold) lt:SetPoint("CENTER")
 
 	refresh = function()
-		local m = ns.matches.kniffel
+		local m = src.get()
 		if not m then return end
 		local me = mine()
 		-- neuer eigener Zug: die Würfel schweben, bis man klickt
@@ -431,7 +434,7 @@ function UI.Boards.kniffel(tab)
 		again:Enable2(me and not busy and #holds < 2 or false)
 		again:Text(#holds >= 2 and "Feld auswählen" or "Nochmal würfeln (" .. (2 - #holds) .. ")")
 		hint:SetText(me and (#holds >= 2 and "Tipp auf ein Feld, um die Punkte einzutragen" or "Würfel antippen, die liegen bleiben sollen") or "")
-		lt:SetText(m.mode == "k" and "Runde " .. math.min(7, math.floor(m.moves / 2) + 1) .. " von 7" or "Bonus: " .. math.min(63, m.upper[1]) .. " / 63")
+		lt:SetText(m.mode == "k" and "Runde " .. (m.nr or math.min(7, math.floor(m.moves / 2) + 1)) .. " von 7" or "Bonus: " .. math.min(63, m.upper[1]) .. " / 63")
 	end
 	local acc = 0
 	bd:SetScript("OnUpdate", function(_, dt) acc = acc + dt if acc > 0.25 then acc = 0 local m = mine() if m and shown ~= m.moves + 1 then refresh() end end end)
@@ -439,7 +442,7 @@ function UI.Boards.kniffel(tab)
 		box:Hide()
 		shown, keep, holds, busy, wait, loose = nil, {}, {}, false, nil, nil
 		run = run + 1
-		UI.Stop("dicetable")
+		UI.Stop(fade)
 		T:Clear() T:Hide()
 		refresh()
 	end
@@ -450,9 +453,9 @@ function UI.Boards.kniffel(tab)
 			float(2, ALL, true)
 			local id = run
 			C_Timer.After(0.5, function() if id == run then throw(2, info.dice, ALL, m.oppName .. " würfelt") end end)
-			C_Timer.After(2.3, function() if ns.matches.kniffel == m then ns.Fire("NOTICE", m.oppName .. ": " .. ns.CATS[info.cat] .. ", " .. info.pts .. " Punkte" .. (info.bonus and " und 35 Bonus" or "")) end end)
+			C_Timer.After(2.3, function() if src.get() == m then ns.Fire("NOTICE", m.oppName .. ": " .. ns.CATS[info.cat] .. ", " .. info.pts .. " Punkte" .. (info.bonus and " und 35 Bonus" or "")) end end)
 		elseif info.bonus then ns.Fire("NOTICE", "Bonus: 35 Punkte extra!") end
-		if info.pts >= 25 and UI.Visible("kniffel") then ns.Sound("gem") elseif UI.Visible("kniffel") then ns.Sound("place") end
+		if info.pts >= 25 and UI.Visible(src.key) then ns.Sound("gem") elseif UI.Visible(src.key) then ns.Sound("place") end
 		refresh()
 	end
 	function bd:Refresh() refresh() end

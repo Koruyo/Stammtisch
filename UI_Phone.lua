@@ -11,9 +11,10 @@ local phone, screen, bubble, toast
 local decks = {
 	main = { keys = { "chat", "apps", "rank" }, icons = { "chat", "apps", "rank" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 0, show = 3 },
 	apps = { keys = { "hub", "group", "week", "deckel" }, icons = { "hub", "group", "week", "deckel" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 1, show = 4, back = "apps" },
-	games = { keys = ns.PLAY, icons = {}, pages = {}, dock = {}, pos = 1, cur = 1, depth = 2, show = 5, back = "hub" },
+	games = { keys = {}, icons = {}, pages = {}, dock = {}, pos = 1, cur = 1, depth = 2, show = 5, back = "hub" },
 }
-for i, g in ipairs(ns.PLAY) do decks.games.icons[i] = g end
+for i, g in ipairs(ns.PLAY) do decks.games.keys[i], decks.games.icons[i] = g, g end
+decks.games.keys[#ns.PLAY + 1], decks.games.icons[#ns.PLAY + 1] = "runde", "group" -- Runden mit der Gruppe, siehe UI_Round.lua
 local WHERE = {}
 for name, d in pairs(decks) do for i, k in ipairs(d.keys) do WHERE[k] = { deck = name, i = i } end end
 local ALIAS = { guild = "chat", spiele = "hub", gruppe = "group", woche = "week" }
@@ -146,13 +147,14 @@ function UI.Visible(game)
 	return phone:IsShown() and UI.layer == "games" and UI.CurrentKey() == game and not UI.chatPeer
 end
 function UI.NeedsMe(g)
+	if g == "runde" then return (ns.RoundMine() or ns.round ~= nil and ns.round.state == "over") and not UI.Visible(g) end
 	local m = ns.matches[g]
 	return m ~= nil and (ns.MyTurn(m) or m.state == "over") and not UI.Visible(g)
 end
 
 function UI.Badges()
 	local waiting = 0
-	for i, g in ipairs(ns.PLAY) do
+	for i, g in ipairs(decks.games.keys) do
 		local need = UI.NeedsMe(g)
 		decks.games.dock[i].badge:SetShown(need)
 		if need then waiting = waiting + 1 end
@@ -227,6 +229,7 @@ function ns.TogglePhone()
 	if phone:IsShown() then ns.ClosePhone() return end
 	-- direkt dorthin, wo man gebraucht wird
 	if ns.Unread() > 0 and UI.lastPeer then ns.OpenPhone("chat") UI.OpenChat(UI.lastPeer) return end
+	if ns.RoundMine() then ns.OpenPhone("runde") return end
 	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if m and ns.MyTurn(m) and not UI.WindowShown(g) then ns.OpenPhone(g) return end
@@ -284,7 +287,7 @@ local function nextToast()
 	toast.leaving = nil
 	local inv = toastInv
 	toast.avatar:Set(inv.from, inv.class)
-	toast.name:SetText(ns.Short(inv.from) .. (inv.open and " sucht Gegner" or " fordert dich!"))
+	toast.name:SetText(ns.Short(inv.from) .. (inv.round and " lädt euch ein!" or inv.open and " sucht Gegner" or " fordert dich!"))
 	toast.game:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv) .. ", " .. ns.ModeName(inv.game, inv.mode))
 	UI.Fit(toast.game, 196, inv.stake and 13.5 or 12)
 	toast:Show()
@@ -313,7 +316,7 @@ local function buildToast()
 	toast.yes = UI.Button(toast, 42, 42, nil, "green", "check", function()
 		local inv = toastInv
 		if not inv then return end
-		local function go() if ns.Accept(inv.id, true) and not ns.db.opts.bigGames then ns.OpenPhone(inv.game) end end
+		local function go() if ns.Accept(inv.id, true) and (inv.round or not ns.db.opts.bigGames) then ns.OpenPhone(inv.round and "runde" or inv.game) end end
 		if inv.stake then UI.GoldFirst(go) else go() end
 	end)
 	toast.yes:SetPoint("RIGHT", -60, 0)
@@ -546,6 +549,7 @@ function ns.CreateUI()
 	buildBubble()
 	UI.BuildGames()
 	UI.BuildDice()
+	UI.BuildRound()
 	UI.BuildApps()
 	UI.BuildLists()
 	UI.BuildChat()

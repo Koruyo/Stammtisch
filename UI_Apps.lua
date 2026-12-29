@@ -66,6 +66,8 @@ local function buildHome()
 			if ns.matches[g] then run = run + 1 end
 			if UI.NeedsMe(g) then turn = turn + 1 end
 		end
+		if ns.RoundLive() then run = run + 1 end
+		if UI.NeedsMe("runde") then turn = turn + 1 end
 		tiles.hub:Info(turn > 0 and "Du bist dran" or run == 1 and "1 Spiel läuft" or run > 0 and run .. " Spiele laufen" or #ns.PLAY .. " Spiele", turn > 0, turn > 0)
 		local wait, n = 0, #ns.SearchList()
 		for _, a in ipairs(ns.Applicants()) do if a.st == "wait" then wait = wait + 1 end end

@@ -100,6 +100,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 	UI.OnStyle(function(s) light:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0.10 or 0.14) end)
 
 	t.dice, t.top = {}, top
+	t.drift = 1 -- wie weit Würfel beim Fallen zur Seite wandern
 	local px = edge
 	for i = 1, count do
 		local d = UI.Frame(top, px * CELL, px * CELL)
@@ -293,21 +294,21 @@ function UI.DiceTable(parent, w, h, edge, count)
 					local e = 1 - (1 - rise) ^ 3
 					local bob = math.sin(clock * 2.3 + i * 1.9) * 0.13
 					show(d, math.floor(clock * 20 + i * 7) % HOVER, d.v or 1)
-					local x, y = d.x + p[1] * px * d.k * d.side, d.y + p[2] * SY * px * d.k
+					local x, y = d.x + p[1] * px * d.k * d.side * t.drift, d.y + p[2] * SY * px * d.k
 					local z = p[3] + bob
 					if e < 1 then x, y, z = d.fx + (x - d.fx) * e, d.fy + (y - d.fy) * e, 0.5 + (z - 0.5) * e end
 					put(d, x, y, z, e < 1 and d.fs + (1 - d.fs) * e or 1)
 					d.bob = bob
 				elseif d.mode == "roll" and d.t < 0 then
 					show(d, math.floor(clock * 20 + i * 7) % HOVER, d.v)
-					put(d, d.x + P[1][1] * px * d.k * d.side, d.y + P[1][2] * SY * px * d.k, P[1][3] + (d.bob or 0))
+					put(d, d.x + P[1][1] * px * d.k * d.side * t.drift, d.y + P[1][2] * SY * px * d.k, P[1][3] + (d.bob or 0))
 				elseif d.mode == "roll" then
 					local f = d.t * 30
 					local n = math.min(FRAMES - 1, math.floor(f))
 					local a, b = P[n + 1], P[math.min(FRAMES, n + 2)]
 					local q = math.min(1, f - n)
 					local fade = math.max(0, 1 - d.t / 0.12) * (d.bob or 0)
-					local x, y = d.x + (a[1] + (b[1] - a[1]) * q) * px * d.k * d.side, d.y + (a[2] + (b[2] - a[2]) * q) * SY * px * d.k
+					local x, y = d.x + (a[1] + (b[1] - a[1]) * q) * px * d.k * d.side * t.drift, d.y + (a[2] + (b[2] - a[2]) * q) * SY * px * d.k
 					show(d, HOVER + n, d.v)
 					put(d, x, y, a[3] + (b[3] - a[3]) * q + fade)
 					for k, h in ipairs(ns.DICEHITS) do if n >= h and d.hits < k then d.hits = k hit(d, x, y, k == 1) end end

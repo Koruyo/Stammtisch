@@ -211,7 +211,25 @@ end
 ---------------------------------------------------------------- Startbildschirm mit den Spielen
 local function buildHub()
 	local page = UI.NewPage("hub", "Spiele")
-	local H, GAP = 77, 6
+	local H, GAP = 72, 6
+	-- Runden für mehr als zwei stehen quer über den anderen
+	local top = UI.Frame(page, W - 32, 44, "Button") top:SetPoint("TOPLEFT", 16, -50)
+	local tf = UI.Frame(top, W - 32, 44) tf:SetPoint("TOP")
+	UI.Slice(tf, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
+	local tg = UI.Tex(tf, "glow", "BORDER", 0, C.gold, 0.3) tg:SetBlendMode("ADD") tg:SetSize(280, 70) tg:SetPoint("CENTER")
+	UI.OnStyle(function(s) tg:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.3) end)
+	for k, id in ipairs({ "d6", "d5" }) do local p = UI.Piece(tf, 26, id) p:SetPoint("LEFT", 12 + (k - 1) * 28, 0) end
+	UI.Text(tf, 13.5, "Runde mit der Gruppe", C.title, nil, "LEFT"):SetPoint("LEFT", 74, 8)
+	local ts = UI.Text(tf, 10.5, "", C.white, nil, "LEFT") ts:SetPoint("LEFT", 74, -9)
+	top:SetScript("OnMouseDown", function() tf:SetPoint("TOP", 0, -3) end)
+	top:SetScript("OnMouseUp", function() tf:SetPoint("TOP", 0, 0) end)
+	top:SetScript("OnLeave", function() tf:SetPoint("TOP", 0, 0) end)
+	top:SetScript("OnClick", function() ns.Sound("tap") UI.GoKey("runde") end)
+	local function round()
+		local r = ns.round
+		ts:SetText(not r and "Für 2 bis 5 Leute" or r.state == "over" and "Ergebnis ansehen" or ns.RoundMine() and "Du bist dran" or r.state == "play" and "Läuft" or "Wartet auf Mitspieler")
+	end
+	ns.On("ROUND", round) round()
 	local tiles = {}
 	local tilesOf = {}
 	for i, g in ipairs(ns.PLAY) do tilesOf[i] = g end
@@ -221,7 +239,7 @@ local function buildHub()
 		local TW, TH = 81, H
 		local b = UI.Frame(page, TW, TH, "Button")
 		if wide then b:SetPoint("TOPLEFT", 16, -56)
-		else b:SetPoint("TOPLEFT", 16 + ((i - 1) % 3) * (TW + 6.5), -60 - math.floor((i - 1) / 3) * (TH + GAP)) end
+		else b:SetPoint("TOPLEFT", 16 + ((i - 1) % 3) * (TW + 6.5), -101 - math.floor((i - 1) / 3) * (TH + GAP)) end
 		local face = UI.Frame(b, TW, TH)
 		face:SetPoint("TOP")
 		UI.Slice(face, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
@@ -235,12 +253,12 @@ local function buildHub()
 		for k, id in ipairs(list) do
 			local z = #list > 2 and 23 or #list == 1 and 36 or 31
 			local t = UI.Piece(face, z, id)
-			t:SetPoint("CENTER", (k - (#list + 1) / 2) * (z + (#list > 2 and 1 or 3)), 12)
+			t:SetPoint("CENTER", (k - (#list + 1) / 2) * (z + (#list > 2 and 1 or 3)), 10)
 			art[k] = { t = t, z = z }
 		end
 		local name = UI.Text(face, 11, ns.GAME_NAME[g] or "Zufall", C.title)
 		if (ns.GAME_NAME[g] or ""):find(" ") then name:SetWordWrap(true) name:SetWidth(TW - 8) else UI.Fit(name, TW - 8, 11) end
-		name:SetPoint("CENTER", face, "BOTTOM", 0, 18)
+		name:SetPoint("CENTER", face, "BOTTOM", 0, 15)
 		local pill = UI.Tag(b, 60, 22, 11)
 		pill:SetPoint("TOP", 0, 8)
 		pill:SetFrameLevel(face:GetFrameLevel() + 8)

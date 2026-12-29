@@ -26,6 +26,7 @@ local function captions(over, key)
 	function o:Step(dt, ready) time = time + dt tip:SetShown(ready) tip:SetAlpha(0.7 + 0.3 * math.sin(time * 4)) end
 	return o
 end
+UI.Captions = captions
 local function wins(m) return m.plan.win == (m.host and "h" or "g") and "Du gewinnst!" or m.oppName .. " gewinnt!" end
 -- 1 = ich, 2 = der andere
 local function side(m, step) return (step.who == "h") == m.host and 1 or 2 end
@@ -52,6 +53,8 @@ local function grab(f, can, shake, throw)
 	end
 	return grip
 end
+
+UI.Grab = grab
 
 ---------------------------------------------------------------- Hoher Wurf
 -- Eigene Würfel links, die des anderen rechts. Je Variante ein Tisch, weil die Würfel verschieden groß sind.

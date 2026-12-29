@@ -10,7 +10,7 @@ Installation
 Öffnen: Knopf an der Minimap, /handy oder eine Taste unter Optionen > Tastenbelegung
 
 Befehle (/stammtisch geht auch)
-/handy chat    direkt zu einer Seite: apps, chat, spiele, gruppe, woche, rank, ttt, ssp, vier, dame, murmel, schub, schach, raub, schiff, kniffel, flug, hoch, tod, muenze
+/handy chat    direkt zu einer Seite: apps, chat, spiele, gruppe, woche, rank, ttt, ssp, vier, dame, murmel, schub, schach, raub, schiff, kniffel, flug, hoch, tod, muenze, runde
 /handy deckel  wer wem wie viel Gold schuldet
 /handy goldtest   Spielen um Gold allein ausprobieren, mit einem gespielten Gegner und gespieltem Handel
 /handy start   Einführung und Style-Auswahl noch einmal zeigen
@@ -26,6 +26,11 @@ Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis s
 Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und jeder sieht die Würfe im Chat.
    Um Gold nur in derselben Gruppe, sonst reicht nah beieinander. Es gilt, was im Chat steht.
    Wer um Gold nach dem ersten Wurf aufgibt, neu lädt, die Gruppe verlässt, eine Minute offline ist oder drei Minuten nicht würfelt, verliert.
+Runden mit der Gruppe: Hoher Wurf, Todeswurf und Einundzwanzig für bis zu fünf Leute, Kniffel für bis zu vier.
+   Einer eröffnet, die anderen in der Gruppe bekommen eine Einladung, dann startet er. Kniffel als Runde geht nicht um Gold.
+   Gewürfelt wird mit dem /roll des Servers. Einzelne Zeilen mit "1-1" oder sehr großen Zahlen im Chat gehören dazu, so verständigen sich die Addons.
+   Um Gold riskiert jeder nur seinen Einsatz, die Verlierer schulden ihn dem Gewinner. Wer mittendrin geht, ist raus und zahlt.
+   Wer 90 Sekunden nicht würfelt (Kniffel: drei Minuten), kann von den anderen rausgeworfen werden.
 Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.
 Handeln: Unter dem Handelsfenster steht, wer wem noch wie viel geben muss. Gezahltes Gold zieht das Addon vom Deckel ab.
 Das Addon bewegt kein Gold, es zählt nur mit. Ins Handelsfenster legt ihr es selbst.
