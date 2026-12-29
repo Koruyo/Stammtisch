@@ -220,7 +220,7 @@ function UI.Boards.kniffel(tab, src)
 	src = src or { key = "kniffel", get = function() return ns.matches.kniffel end, play = function(mv) ns.Play("kniffel", mv) end }
 	local fade = "dicetable" .. src.key
 	local bd = UI.Frame(tab, 272, 292)
-	bd:SetPoint("TOP", 0, -146)
+	bd:SetPoint("TOP", 0, src.y or -146)
 	local dice, keep, holds, shown = {}, {}, {}, nil
 	local refresh
 	local busy = false

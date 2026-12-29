@@ -296,7 +296,7 @@ end
 -- Kniffel: das Brett von zu zweit. vm sieht für das Brett wie eine Partie aus, rechts steht der Zettel des gewählten Mitspielers.
 local function diceTable(tab)
 	local vm = { play = function(mv) return ns.RoundMove(mv) end }
-	local own = UI.Boards.kniffel(tab, { key = "runde", get = function() return vm.id and vm or nil end, play = function(mv) vm.play(mv) end })
+	local own = UI.Boards.kniffel(tab, { key = "runde", y = -153, get = function() return vm.id and vm or nil end, play = function(mv) vm.play(mv) end })
 	local bd = { vm = vm, frame = own, own = true }
 	function bd:SetShown(on) own:SetShown(on) end
 	local function look(r)
