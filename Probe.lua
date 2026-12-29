@@ -3,6 +3,8 @@
 local _, ns = ...
 local GOLD = 10000
 local P = { NAME = "Testgobbo", on = false, mood = "play" } -- mood: "play" spielt mit, "no" lehnt ab, "gone" verschwindet
+P.NAMES = { P.NAME, "Testgobbi", "Testgobbine" } -- die beiden anderen spielen nur in Runden mit
+P.ALL = {} for _, n in ipairs(P.NAMES) do P.ALL[n] = true end
 ns.Probe2 = P -- ns.Probe ist die Anwesenheitsfrage in Net.lua
 
 local his = 0        -- sein eigener Stand in Kupfer, aus seiner Sicht
@@ -117,6 +119,7 @@ function P.Say(v)
 	ns.Deckel.Compare(P.NAME)
 end
 function P.His() return his end
+function P.Owe(v) his = his - v end -- Runden bucht er mit
 
 ---------------------------------------------------------------- Gespielter Handel
 local api = { who = function() return P.NAME end, give = function() return trade and trade.me or 0 end, get = function() return trade and trade.he or 0 end }
@@ -168,6 +171,7 @@ function P.Stop()
 	if ns.Trade.now and ns.Trade.now.who == P.NAME then ns.Trade.now = nil ns.Fire("TRADE") end
 	ns.Fire("OFFLINE", P.NAME) -- laufende Partien, Einladungen und Anrufe enden
 	for _, g in ipairs(ns.PLAY) do if ns.matches[g] and ns.matches[g].opp == P.NAME then ns.CloseMatch(g) end end
+	if ns.round and ns.round.bots then ns.round = nil ns.Fire("ROUND") end
 	ticker:Cancel()
 	P.on, P.tab, P.chat, session = false, nil, nil, nil
 	offers, picks, turn, gone = {}, {}, {}, {}

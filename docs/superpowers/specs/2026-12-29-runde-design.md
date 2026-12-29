@@ -26,8 +26,9 @@ Brettspiele und Münzwurf zu mehrt, Mitspieler ohne Stammtisch 1.1, Schlachtzüg
   rechnet jeder den Stand selbst aus (Round.lua). Nachrichten braucht es nur zum Einladen und für die Züge bei Kniffel.
 - Auch Zeichen, die kein Wurf sind, stehen im Protokoll: Los, wer anfängt = 1 bis Anzahl der Spieler (würfelt der Gastgeber beim Start),
   „Halten" = 1 bis 1, „Ich gehe" = 1 bis 2000, „Platz n rauswerfen" = 1 bis 2000+n.
-- Start: Der Gastgeber schickt die Sitzordnung, alle prüfen sie (Gruppe, Kontakte, Gold) und bestätigen, dann fällt das Los. Hat er davor
-  schon gelost, sagt der andere „nochmal", egal was herauskam.
+- Start: Der Gastgeber schickt die Sitzordnung, alle prüfen sie (Gruppe, Kontakte, Gold) und bestätigen mit einer Zeile im Chat (1 bis zu
+  einer Zahl über 3000, die nur für diesen Start gilt). Erst wenn alle Zeilen da sind, zählt der nächste Wurf des Gastgebers als Los. So
+  sehen alle denselben Anfang, und vorher gelost zählt für niemanden.
 - Rauswerfen kann jeder Mitspieler, wenn der Platz, der dran ist, 90 Sekunden nichts getan hat (Kniffel: 180).
 - Neu geladen oder Gruppe verlassen: Der Platz bleibt leer und wird rausgeworfen. Das Ergebnis melden die anderen am Ende, dann bucht auch
   er. Nur dem angeblichen Sieger allein wird dabei erst nach einer Minute geglaubt.

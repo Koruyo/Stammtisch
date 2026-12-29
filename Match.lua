@@ -208,12 +208,14 @@ end
 
 -- Mit /roll geht nur eine Partie auf einmal, sonst zählte ein Wurf doppelt
 local function rolling(game)
+	if ns.RoundRolls() then return true end -- eine Runde mit der Gruppe, siehe Round.lua
 	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if g ~= game and (m and m.srv and m.state == "play" or ns.accepting[g] and ns.accepting[g].srv) then return true end
 	end
 end
 local function stopRolls(game) for _, g in ipairs(ns.PLAY) do if g ~= game and ns.pending[g] and ns.pending[g].srv then ns.CancelInvite(g) end end end
+ns.NewId, ns.Rolling, ns.StopRolls = newId, rolling, stopRolls
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 -- srv nil: wie eingestellt
 local function wants(game, srv) if srv == nil then srv = ns.db.opts.srvRoll end return ns.GAMBLE[game] and srv and true or nil end
@@ -351,6 +353,8 @@ local function dropIncoming(id)
 	end
 end
 
+ns.DropInvite = dropIncoming
+
 ---------------------------------------------------------------- Glücksspiele um Gold: kein Entkommen durch Trennen
 -- Der Gast merkt sich vor der Zusage alles, was er zum Nachrechnen braucht (late), der Einladende seine geheime Zahl, bis der
 -- andere sie bestätigt (tell). Reißt dazwischen die Verbindung ab, geht der Start beim nächsten Treffen noch einmal raus.
@@ -399,6 +403,7 @@ function ns.Accept(id, seen)
 	local i = ns.incoming[id]
 	if not i then return end
 	if i.stake and not seen then ns.Fire("ASKGOLD", i) return end
+	if i.round then return ns.RoundJoin(i) end
 	if ns.Busy(i.game) then
 		ns.Fire("NOTICE", "Beende erst deine laufende Partie " .. ns.GAME_NAME[i.game] .. ".")
 		return
@@ -448,13 +453,19 @@ local function tooMany(name)
 	if #g.t >= 3 then return true end
 	g.t[#g.t + 1] = now
 end
+ns.TooMany = tooMany
+-- Darf mich gerade jemand fragen? Liefert sonst den Grund
+function ns.Refuse(_, stake)
+	local o = ns.db.opts
+	return o.status == "dnd" and "dnd" or stake and (not o.goldOn and "nogold" or stake > o.goldMax and "limit") or nil
+end
 -- wer spielt oder zusagt, ist kein Störer
 function ns.Forgive(name) guard[name] = nil end
 
 function ns.Decline(id, quiet)
 	local i = ns.incoming[id]
 	if not i then return end
-	if not i.open then ns.Tell(i.from, "D", id, quiet and "dnd" or "no") end
+	if not i.open then ns.Tell(i.from, i.round and "QN" or "D", id, quiet and "dnd" or "no") end
 	dropIncoming(id)
 	if quiet then return end
 	local g = guardOf(i.from)
@@ -473,7 +484,7 @@ end
 
 function ns.FindInvite(game, from)
 	for id, i in pairs(ns.incoming) do
-		if i.game == game and i.from == from then return id end
+		if i.game == game and i.from == from and not i.round then return id end
 	end
 end
 
@@ -1130,6 +1141,7 @@ function ns.OnGameMessage(chan, sender, t)
 	if ns.OnCall and ns.CALLS[cmd] then if chan == "WHISPER" then ns.OnCall(sender, cmd, id, t[3], t[4]) end return end
 	if cmd == "TQ" or cmd == "TR" then if chan == "WHISPER" then ns.OnDeckel(sender, cmd, id, t[3]) end return end
 	if cmd == "TC" then if chan == "WHISPER" then ns.Trade.OnCount(sender, id, t[3]) end return end
+	if cmd:find("^Q%u$") then if chan == "WHISPER" then ns.OnRound(sender, cmd, id, t[3], t[4], t[5]) end return end
 	if not on[cmd] or not id then return end
 	if INGAME[cmd] then
 		if chan ~= "WHISPER" then return end

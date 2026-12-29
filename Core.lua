@@ -153,6 +153,7 @@ function ns.Mine()
 	m.tab = m.tab or {} -- Deckel, siehe Deckel.lua
 	-- Glücksspiele um Gold, deren Start noch nicht bestätigt ist, siehe Match.lua: late beim Gast, tell beim Einladenden
 	m.late, m.tell = m.late or {}, m.tell or {}
+	m.rounds = m.rounds or {} -- Runden um Gold, siehe Round.lua
 	m.live = m.live or {} -- laufende Goldspiele mit /roll: Wer mittendrin verschwindet, hat verloren
 	return m
 end

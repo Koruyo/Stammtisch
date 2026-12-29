@@ -185,3 +185,472 @@ function K:Snap()
 	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
+
+---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
+-- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
+-- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
+local MAX, READY = { kniffel = 4 }, 3000
+ns.ROUNDS = { "hoch", "tod", "ein", "kniffel" }
+local PLAYS = { hoch = true, tod = true, ein = true, kniffel = true }
+local ONE = "Mit /roll geht nur eine Partie auf einmal."
+local settle -- Ergebnis buchen, steht weiter unten
+
+local function note(t) ns.Fire("NOTICE", t) end
+local function fire() ns.Fire("ROUND", ns.round) end
+local function full(game) return MAX[game] or 5 end
+ns.RoundMax = full
+local function seatOf(r, name) for i, s in ipairs(r.seats) do if s.name == name then return i end end end
+local function classOf(name) local p, m = ns.players[name], ns.roster[name] return p and p.class ~= "?" and p.class or m and m.class end
+local function others(r, fn) if not r.bots then for i, s in ipairs(r.seats) do if i ~= r.me then fn(s.name, i) end end end end
+function ns.RoundLive() local r = ns.round return r ~= nil and r.state ~= "over" end
+-- Eine Runde mit anderen verträgt sich nicht mit einer Partie mit /roll, sonst zählte ein Wurf doppelt
+function ns.RoundRolls() return ns.RoundLive() and not ns.round.bots end
+function ns.RoundMine() local r = ns.round return r and r.state == "play" and r.S.due[r.me] or false end
+
+local function names(r) local t = {} for i = 2, #r.seats do t[#t + 1] = r.seats[i].name end return table.concat(t, ",") end
+local function seated(host, list)
+	local t = { { name = host, class = classOf(host) } }
+	for _, n in ipairs(ns.Split(list or "", ",")) do if #n > 1 and #t < 5 then t[#t + 1] = { name = n, class = classOf(n) } end end
+	return t
+end
+-- „bereit" im Chat: eine Zahl, die nur für diesen Startversuch gilt
+local function ready(r) return READY + 1 + ns.DiceSeed(r.id .. "." .. r.try) % 6000 end
+local function tellSeats(r) others(r, function(n) ns.Tell(n, "QS", r.id, names(r)) end) end
+local function drop(text) ns.round = nil if text then note(text) end fire() end
+
+local function valid(game, mode) for _, m in ipairs(PLAYS[game] and ns.MODES[game] or {}) do if m.id == mode then return true end end end
+function ns.RoundOpen(game, mode, stake)
+	if not valid(game, mode) then return end
+	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
+	if not IsInGroup() then note("Dafür müsst ihr in einer Gruppe sein.") return end
+	if ns.Rolling() then note(ONE) return end
+	if ns.CommLocked() then note("WoW sperrt gerade Nachrichten. Versuch es nach dem Kampf.") return end
+	if stake then
+		stake = ns.ParseStake(stake)
+		if not stake or game == "kniffel" then note("Das geht nicht um Gold.") return end
+		if not ns.db.opts.goldOn then note("Goldspiele sind bei dir ausgeschaltet.") return end
+		if not ns.CanPay(stake) then note("So viel Gold hast du nicht dabei.") return end
+	end
+	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, state = "lobby", me = 1, asked = {}, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
+	ns.round = r
+	if not ns.RoundAsk() then ns.round = nil return end
+	if stake then ns.db.opts.goldLast = stake end
+	ns.StopRolls()
+	fire()
+	return true
+end
+-- alle in der Gruppe fragen, die es können und noch nicht dabei sind
+function ns.RoundAsk()
+	local r = ns.round
+	if not r or r.me ~= 1 or r.state ~= "lobby" or r.bots then return end
+	local n = 0
+	for _, p in ipairs(ns.OnlinePlayers()) do
+		if ns.Supports(p.name) and not ns.IsTest(p.name) and ns.CanTalk(p.name) and ns.Roll.Together(p.name) and not seatOf(r, p.name) then
+			n = n + 1
+			r.asked[p.name] = true
+			ns.Forgive(p.name)
+			ns.Tell(p.name, "QI", r.id, r.game, r.mode, r.stake or "")
+		end
+	end
+	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "In deiner Gruppe ist niemand aus Gilde oder Freunden mit Stammtisch 1.1.") return end
+	return n
+end
+-- kommt aus ns.Accept, der Einsatz ist dann schon bestätigt
+function ns.RoundJoin(i)
+	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
+	if ns.Rolling() then note(ONE) return end
+	if i.stake and not ns.CanPay(i.stake) then note("So viel Gold hast du nicht dabei.") return end
+	if not ns.Roll.Together(i.from) then note("Dafür müsst ihr in derselben Gruppe sein.") return end
+	ns.StopRolls()
+	ns.DropInvite(i.id)
+	ns.Forgive(i.from)
+	local r = { id = i.id, game = i.game, mode = i.mode, stake = i.stake, state = "join", me = 2, seats = { { name = i.from, class = i.class }, { name = ns.me, class = ns.myClass } } }
+	ns.round = r
+	ns.Tell(i.from, "QJ", r.id)
+	C_Timer.After(30, function() if ns.round == r and r.state == "join" then ns.Tell(i.from, "QL", r.id) drop(ns.Short(i.from) .. " antwortet nicht.") end end)
+	fire()
+	return true
+end
+
+local function back(r, text) r.state = "lobby" if text then note(text) end fire() end
+function ns.RoundStart()
+	local r = ns.round
+	if not r or r.me ~= 1 or r.state ~= "lobby" then return end
+	if #r.seats < 2 then note("Es braucht mindestens zwei Spieler.") return end
+	if ns.CommLocked() then note("WoW sperrt gerade Nachrichten. Versuch es nach dem Kampf.") return end
+	if r.stake and not ns.CanPay(r.stake) then note("So viel Gold hast du nicht dabei.") return end
+	r.try, r.state, r.drawn = r.try + 1, "start", nil
+	local try = r.try
+	for name in pairs(r.asked) do if not seatOf(r, name) then ns.Tell(name, "QX", r.id, "run") end end
+	r.asked = {}
+	others(r, function(n) ns.Tell(n, "QR", r.id, try, names(r)) end)
+	C_Timer.After(10, function()
+		if ns.round ~= r or r.state ~= "start" or r.try ~= try or r.drawn then return end
+		local l = {}
+		for i = #r.seats, 2, -1 do if not (r.marks and r.marks[i]) then l[#l + 1] = ns.Short(r.seats[i].name) ns.Tell(r.seats[i].name, "QX", r.id, "late") table.remove(r.seats, i) end end
+		tellSeats(r)
+		back(r, #l > 0 and table.concat(l, ", ") .. (#l == 1 and " hat" or " haben") .. " nicht bestätigt." or "Der Start hat nicht geklappt. Versuch es noch einmal.")
+	end)
+	fire()
+	return true
+end
+
+---------------------------------------------------------------- Spielen
+local function begin(r, v, t)
+	r.state, r.asked = "play", nil
+	r.S = K.New(r.game, r.mode, #r.seats, r.id)
+	if r.stake and not r.bots then
+		local l = {} for i, s in ipairs(r.seats) do l[i] = s.name end
+		ns.Mine().rounds[r.id] = { game = r.game, stake = r.stake, seats = l, me = r.me, t = ns.Now() }
+	end
+	r.S:Entry(1, v, #r.seats, t)
+	ns.Fire("ROUNDSTART", r)
+end
+local function over(r)
+	if r.S.phase ~= "over" or r.state == "over" then return end
+	r.state = "over"
+	settle(r)
+end
+-- Los geht es für alle an derselben Stelle: Haben alle ihr „bereit" im Chat, zählt der nächste Wurf des Gastgebers als Los. Was er
+-- vorher gewürfelt hat, zählt für niemanden.
+local function starting(r)
+	local code, have, n = ready(r), {}, #r.seats
+	local left = n - 1
+	for k, e in ipairs(ns.Roll.log) do
+		local i = seatOf(r, e.who)
+		if left > 0 then
+			if i and i > 1 and e.max == code and not have[i] then have[i] = true left = left - 1 end
+		elseif i == 1 and e.max == n then
+			r.at = k
+			begin(r, e.v, e.t)
+			return
+		end
+	end
+	r.marks = have
+	if left == 0 and r.me == 1 and not r.drawn then
+		r.drawn = true
+		pcall(RandomRoll, 1, n)
+		C_Timer.After(6, function() if ns.round == r and r.state == "start" then r.drawn = nil starting(r) end end)
+	end
+end
+local function pump()
+	local r = ns.round
+	if not r or r.bots then return end
+	if r.state == "start" then starting(r) end
+	if r.state ~= "play" then return end
+	while r.at < #ns.Roll.log do
+		r.at = r.at + 1
+		local e = ns.Roll.log[r.at]
+		if e.who == ns.me then r.asked = nil end
+		r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t)
+	end
+	over(r)
+	fire()
+end
+ns.On("ROLLSEEN", pump)
+
+-- den Server würfeln lassen, bei gespielten Mitspielern den eigenen Rechner
+local function ask(r, max, n)
+	if r.asked then return end
+	local a = {} r.asked = a
+	for _ = 1, n or 1 do
+		if r.bots then C_Timer.After(0.1, function() if ns.round == r and r.state == "play" then r.asked = nil r.S:Entry(r.me, math.random(max), max, GetTime()) over(r) fire() end end)
+		else pcall(RandomRoll, 1, max) end
+	end
+	C_Timer.After(5, function() if r.asked == a and ns.round == r then r.asked = nil note("WoW hat deinen Wurf nicht gemeldet. Versuch es noch einmal.") fire() end end)
+	return true
+end
+function ns.RoundThrow()
+	local r = ns.round
+	if not ns.RoundMine() or r.game == "kniffel" then return end
+	return ask(r, r.S:Max(), r.S:Need(r.me))
+end
+function ns.RoundCanHold() local r = ns.round return ns.RoundMine() and r.game == "ein" and #r.S.rolls[r.me] > 0 and r.S:Need(r.me) == r.S:Per() end
+function ns.RoundHold() if ns.RoundCanHold() then return ask(ns.round, 1) end end
+-- Wie lange noch, bis Platz i rausgeworfen werden darf? nil, wenn er gar nicht dran ist
+function ns.RoundIdle(i)
+	local r = ns.round
+	if not r or r.state ~= "play" or r.bots or i == r.me or not r.S.due[i] or r.S.gone[r.me] then return end
+	return math.max(0, K.Idle(r.game) - (GetTime() - r.S.t))
+end
+function ns.RoundKick(i)
+	local left = ns.RoundIdle(i)
+	if not left then return end
+	if left > 0 then note(ns.Short(ns.round.seats[i].name) .. " hat noch " .. math.ceil(left) .. " Sekunden.") return end
+	if ns.CommLocked() then note("Im Bosskampf geht das nicht.") return end
+	pcall(RandomRoll, 1, LEAVE + i)
+	return true
+end
+-- Kniffel: jeder Zug hat eine Nummer, fehlt davor noch einer, wartet er
+local function moves(r)
+	while r.S.phase == "play" do
+		local b = r.moves and r.moves[r.S.moves + 1]
+		if not b then break end
+		r.moves[r.S.moves + 1] = nil
+		if not r.S:Move(b.i, b.mv, GetTime()) then ns.round = nil others(r, function(n) ns.Tell(n, "QL", r.id) end) note("Eure Stände passen nicht mehr zusammen. Die Runde ist für dich beendet.") break end
+	end
+	over(r)
+	fire()
+end
+function ns.RoundMove(mv)
+	local r = ns.round
+	if not ns.RoundMine() or not r.S:Move(r.me, mv, GetTime()) then return end
+	others(r, function(n) ns.Tell(n, "QM", r.id, r.S.moves, mv) end)
+	moves(r)
+	return true
+end
+
+function ns.RoundLeave()
+	local r = ns.round
+	if not r then return end
+	if r.state == "over" then ns.RoundClose() return end
+	ns.round = nil
+	if not r.bots then
+		if r.state == "play" then pcall(RandomRoll, 1, LEAVE)
+		elseif r.me == 1 then
+			others(r, function(n) ns.Tell(n, "QX", r.id, "end") end)
+			for n in pairs(r.asked or {}) do if not seatOf(r, n) then ns.Tell(n, "QX", r.id, "end") end end
+		else ns.Tell(r.seats[1].name, "QL", r.id) end
+	end
+	fire()
+end
+function ns.RoundClose() if ns.round and ns.round.state == "over" then ns.round = nil fire() end end
+
+---------------------------------------------------------------- Buchen
+-- Jeder bucht nur, was zwischen ihm und dem Sieger liegt. e: { game, stake, seats, me, win }
+local function book(id, e, win)
+	if e.win then return end
+	e.win = win
+	for i, name in ipairs(e.seats) do
+		if i ~= e.me and (i == win or win == e.me) then
+			local v = (win == e.me and 1 or -1) * e.stake * 10000
+			ns.Deckel.Game(name, id, e.game, v, classOf(name))
+			if ns.Probe2.on and name == ns.Probe2.NAME then ns.Probe2.Owe(v) end
+		end
+	end
+end
+settle = function(r)
+	if not r.stake then return end
+	if r.bots then
+		local l = {} for i, s in ipairs(r.seats) do l[i] = s.name end
+		book(r.id, { game = r.game, stake = r.stake, seats = l, me = r.me }, r.S.win[1])
+		return
+	end
+	local e = ns.Mine().rounds[r.id]
+	if not e then return end
+	book(r.id, e, r.S.win[1])
+	others(r, function(n) ns.Tell(n, "QE", r.id, e.win) end)
+end
+
+-- Wer das Ende nicht gesehen hat, fragt die anderen. votes[Platz] = Sieger, 0 heißt: läuft noch.
+local votes = {}
+local function count(id, e, late)
+	local n, lead, best, tie, self, against = #e.seats - 1, nil, 0, false, false, false
+	local c = {}
+	for i, w in pairs(votes[id]) do c[w] = (c[w] or 0) + 1 if i == w then c.own = c.own or {} c.own[w] = true end end
+	for w = 1, #e.seats do local k = c[w] or 0 if k > best then lead, best, tie = w, k, false elseif k > 0 and k == best then tie = true end end
+	if not lead or tie then return end
+	for _, w in pairs(votes[id]) do if w ~= lead then against = true end end
+	self = best == 1 and c.own and c.own[lead]
+	if best * 2 > n and not self then return lead end
+	return late and not against and lead or nil
+end
+local function decide(id, late)
+	local e = ns.Mine().rounds[id]
+	if not e or e.win or not votes[id] then return end
+	local r = ns.round
+	local mine = r and r.id == id and r.state == "play" and r
+	local w = count(id, e, late and not mine)
+	if not w or mine and not late then return end
+	votes[id] = nil
+	if mine then r.S:Win({ w }) over(r) fire() return end
+	book(id, e, w)
+	note("Nachgetragen: " .. ns.GAME_NAME[e.game] .. " mit der Gruppe, " .. (w == e.me and "du hast gewonnen." or ns.Short(e.seats[w]) .. " hat gewonnen."))
+end
+local function inquire(name) for id, e in pairs(ns.Mine().rounds) do if not e.win and not (ns.round and ns.round.id == id) then for i, n in ipairs(e.seats) do if i ~= e.me and n == name then ns.Tell(name, "QF", id) end end end end end
+ns.On("CAMEONLINE", inquire)
+
+---------------------------------------------------------------- Nachrichten
+local on = {}
+local WHY = { no = " macht nicht mit.", dnd = " möchte gerade nicht gestört werden.", busy = " spielt gerade.", nogold = " spielt nicht um Gold.", limit = ": Der Einsatz ist zu hoch.", cool = " möchte gerade keine Einladung." }
+function on.QI(from, id, game, mode, stake)
+	if not valid(game, mode) or ns.incoming[id] then return end
+	stake = ns.ParseStake(stake)
+	if stake and game == "kniffel" then return end
+	local why = ns.Refuse(from, stake) or (ns.RoundLive() or ns.Rolling()) and "busy" or not ns.Roll.Together(from) and "busy" or ns.TooMany(from) and "cool"
+	if why then ns.Tell(from, "QN", id, why) return end
+	local inv = { id = id, game = game, mode = mode, from = from, class = classOf(from), stake = stake, round = true, t = GetTime() }
+	ns.incoming[id] = inv
+	C_Timer.After(ns.INVITE_TIME, function() if ns.incoming[id] == inv then ns.DropInvite(id) end end)
+	ns.AddLine(from, { d = 0, x = ns.Short(from) .. " lädt zur Runde: " .. ns.GameTitle(game, stake), g = game, inv = id })
+	ns.Fire("INVITED", inv)
+end
+function on.QN(from, id, why)
+	local r = ns.round
+	if not r or r.id ~= id or r.me ~= 1 or not r.asked or not r.asked[from] then return end
+	r.asked[from] = nil
+	note(ns.Short(from) .. (WHY[why] or WHY.no))
+	fire()
+end
+function on.QJ(from, id)
+	local r = ns.round
+	if not r or r.id ~= id or r.me ~= 1 then ns.Tell(from, "QX", id, "end") return end
+	if seatOf(r, from) then ns.Tell(from, "QS", id, names(r)) return end
+	local why = r.state ~= "lobby" and "run" or #r.seats >= full(r.game) and "full" or not (r.asked[from] and ns.Roll.Together(from)) and "end"
+	if why then ns.Tell(from, "QX", id, why) return end
+	r.asked[from] = nil
+	r.seats[#r.seats + 1] = { name = from, class = classOf(from) }
+	tellSeats(r)
+	fire()
+end
+local function out(r, from, text)
+	local i = seatOf(r, from)
+	if not i or i == 1 then return end
+	table.remove(r.seats, i)
+	tellSeats(r)
+	r.state = "lobby"
+	note(ns.Short(from) .. (text or " ist gegangen."))
+	fire()
+end
+function on.QL(from, id)
+	local r = ns.round
+	if not r or r.id ~= id then return end
+	if r.me == 1 and r.state ~= "play" and r.state ~= "over" then out(r, from) end
+end
+-- Mitspieler, die ich nicht kenne, können mir nichts schicken
+local function stranger(r) for i, s in ipairs(r.seats) do if i ~= r.me and not (ns.CanTalk(s.name) and ns.Roll.Together(s.name)) then return s.name end end end
+local function waiting(from, id) local r = ns.round return r and r.id == id and r.me ~= 1 and r.seats[1].name == from and r.state ~= "play" and r.state ~= "over" and r or nil end
+function on.QS(from, id, list)
+	local r = waiting(from, id)
+	if not r then return end
+	r.seats = seated(from, list)
+	r.me = seatOf(r, ns.me)
+	if not r.me then drop("Du bist nicht mehr in der Runde.") return end
+	r.state = "lobby"
+	local s = stranger(r)
+	if s then ns.Tell(from, "QL", id) drop(ns.Short(s) .. " ist nicht in deiner Gilde und kein Freund. Alle in der Runde müssen sich kennen.") return end
+	fire()
+end
+function on.QR(from, id, try, list)
+	local r = waiting(from, id)
+	try = tonumber(try)
+	if not r or not try then return end
+	r.seats = seated(from, list)
+	r.me = seatOf(r, ns.me)
+	if not r.me then drop("Du bist nicht mehr in der Runde.") return end
+	if stranger(r) or #r.seats > full(r.game) or r.stake and not ns.CanPay(r.stake) then ns.Tell(from, "QL", id) drop("Die Runde passt für dich nicht mehr, du bist draußen.") return end
+	r.state, r.try = "start", try
+	pcall(RandomRoll, 1, ready(r))
+	C_Timer.After(30, function() if ns.round == r and r.state == "start" and r.try == try then back(r) end end)
+	pump()
+	fire()
+end
+local GONE = { ["end"] = "Die Runde wurde aufgelöst.", full = "Die Runde ist schon voll.", run = "Die Runde läuft schon.", late = "Der Start ging ohne dich weiter." }
+function on.QX(from, id, why)
+	local i = ns.incoming[id]
+	if i and i.round and i.from == from then ns.DropInvite(id) end
+	if waiting(from, id) then drop(GONE[why] or GONE["end"]) end
+end
+function on.QM(from, id, n, mv)
+	local r, i = ns.round, nil
+	if r and r.id == id then i = seatOf(r, from) end
+	n = tonumber(n)
+	if not i or not n or r.game ~= "kniffel" or r.state ~= "play" and r.state ~= "start" or r.S and n <= r.S.moves or n > 99 then return end
+	r.moves = r.moves or {}
+	r.moves[n] = { i = i, mv = mv }
+	if r.S then moves(r) end
+end
+ns.On("ROUNDSTART", function(r) if r.moves then moves(r) end end)
+function on.QE(from, id, w)
+	local e = ns.Mine().rounds[id]
+	w = tonumber(w)
+	if not e or e.win or not w or w < 0 or w > #e.seats or w % 1 ~= 0 then return end
+	local i for k, n in ipairs(e.seats) do if n == from then i = k end end
+	if not i or i == e.me then return end
+	local first = not votes[id]
+	votes[id] = votes[id] or {}
+	votes[id][i] = w
+	decide(id)
+	if first and votes[id] then for k, n in ipairs(e.seats) do if k ~= e.me and k ~= i then ns.Tell(n, "QF", id) end end end
+	C_Timer.After(ns.round and ns.round.id == id and 20 or 60, function() decide(id, true) end)
+end
+function on.QF(from, id)
+	local e = ns.Mine().rounds[id]
+	if not e then return end
+	local r = ns.round
+	if not e.win and not (r and r.id == id) then return end -- weiß es selbst nicht
+	for _, n in ipairs(e.seats) do if n == from then ns.Tell(from, "QE", id, e.win or 0) end end
+end
+function ns.OnRound(from, cmd, ...) if on[cmd] and (...) then on[cmd](from, ...) end end
+
+---------------------------------------------------------------- Weg, neu geladen, Gruppe verlassen
+local function gone(name)
+	local r = ns.round
+	if not r or r.bots or r.state == "play" or r.state == "over" then return end
+	if r.me ~= 1 then if r.seats[1].name == name then drop("Die Runde wurde aufgelöst, " .. ns.Short(name) .. " ist weg.") end
+	else out(r, name, " ist weg.") end
+end
+ns.On("OFFLINE", gone)
+ns.On("RELOGGED", gone)
+local function regroup()
+	C_Timer.After(1.5, function()
+		local r = ns.round
+		if not r or r.bots or r.state == "over" then return end
+		if r.state == "play" then
+			for i, s in ipairs(r.seats) do if i ~= r.me and ns.Roll.Together(s.name) then return end end
+			drop(r.stake and "Du bist nicht mehr in der Gruppe und raus aus der Runde. Das Ergebnis kommt nach." or "Du bist nicht mehr in der Gruppe und raus aus der Runde.")
+		else
+			for i = #r.seats, 1, -1 do if i ~= r.me and r.seats[i] and not ns.Roll.Together(r.seats[i].name) then gone(r.seats[i].name) end if ns.round ~= r then return end end
+		end
+	end)
+end
+ns.Event("GROUP_ROSTER_UPDATE", regroup)
+if hooksecurefunc then
+	if C_PartyInfo and C_PartyInfo.LeaveParty then hooksecurefunc(C_PartyInfo, "LeaveParty", regroup) elseif LeaveParty then hooksecurefunc("LeaveParty", regroup) end
+end
+ns.Event("PLAYER_LOGIN", function()
+	local open
+	for id, e in pairs(ns.Mine().rounds) do if e.t < ns.Now() - 14 * 86400 then ns.Mine().rounds[id] = nil elseif not e.win then open = e end end
+	if open then C_Timer.After(5, function() ns.Print("Du warst mitten in einer Runde " .. ns.GAME_NAME[open.game] .. " um " .. open.stake .. " Gold weg. Das Ergebnis kommt von den anderen.") end) end
+end)
+
+---------------------------------------------------------------- Üben gegen gespielte Mitspieler
+local PLAYER = { { name = "Gobbo" }, { name = "Gobbi" }, { name = "Gobbine" } }
+local function think(r, i)
+	local S = r.S
+	if r.game == "kniffel" then
+		local m = { seed = S.seed, moves = S.moves, card = { {}, S.card[i] }, upper = { 0, S.upper[i] }, level = "h", mode = r.mode }
+		S:Move(i, tostring(ns.Rules.kniffel.bot(m)), GetTime())
+		return
+	end
+	if r.game == "ein" and #S.rolls[i] > 0 and S:Need(i) == S:Per() then
+		local best = 0
+		for j in pairs(S.heat) do if S.held[j] and S.val[j] <= 21 then best = math.max(best, S.val[j]) end end
+		if S.val[i] >= math.max(best, S:Per() == 2 and 15 or 17) or S.val[i] > best and S.val[i] >= 14 and best > 0 then S:Entry(i, 1, 1, GetTime()) return end
+	end
+	local max = S:Max()
+	for _ = 1, S:Need(i) do S:Entry(i, math.random(max), max, GetTime()) end
+end
+-- r.wait: so lange zeigt der Tisch noch den letzten Wurf, bis dahin warten sie
+function ns.RoundBots(game, mode, stake)
+	if not valid(game, mode) then return end
+	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
+	stake = ns.Probe2.on and game ~= "kniffel" and ns.ParseStake(stake) or nil
+	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, bots = true, state = "start", me = 1, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
+	for i = 1, 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i].name, class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
+	ns.round = r
+	local tick
+	local due = {}
+	C_Timer.After(0.6, function() if ns.round == r then begin(r, math.random(4), GetTime()) fire() end end)
+	tick = C_Timer.NewTicker(0.2, function()
+		if ns.round ~= r or r.state == "over" then tick:Cancel() return end
+		if r.state ~= "play" or GetTime() < (r.wait or 0) then return end
+		for i = 2, 4 do
+			if not r.S.due[i] then due[i] = nil
+			elseif not due[i] then due[i] = GetTime() + 0.5 + math.random() * 0.8
+			elseif GetTime() >= due[i] then due[i] = nil think(r, i) over(r) fire() break end
+		end
+	end)
+	fire()
+	return true
+end

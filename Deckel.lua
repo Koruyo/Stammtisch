@@ -126,10 +126,11 @@ function D.List()
 		if math.abs(a.b) ~= math.abs(b.b) then return math.abs(a.b) > math.abs(b.b) end
 		return a.name < b.name
 	end)
-	-- der gespielte Gegner steht zum Ansehen darunter, zählt aber nicht zur Summe
-	local n = ns.Probe2 and ns.Probe2.NAME
-	local e = n and D.Get(n)
-	if e and (e.b ~= 0 or D.Differs(n)) then l[#l + 1] = { name = n, class = e.c, b = e.b, o = D.Differs(n), test = true } end
+	-- die gespielten Gegner stehen zum Ansehen darunter, zählen aber nicht zur Summe
+	for _, n in ipairs(ns.Probe2 and ns.Probe2.NAMES or {}) do
+		local e = D.Get(n)
+		if e and (e.b ~= 0 or D.Differs(n)) then l[#l + 1] = { name = n, class = e.c, b = e.b, o = D.Differs(n), test = true } end
+	end
 	return l, get, owe
 end
 
