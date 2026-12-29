@@ -4,10 +4,14 @@ local ADDON, ns = ...
 ns.VERSION = "1.0.0"
 ns.PATH = "Interface\\AddOns\\Stammtisch\\"
 ns.GAMES = { "ttt", "ssp", "vier", "dame", "murmel", "schub", "schach", "raub", "schiff", "kniffel", "flug" } -- neue Spiele nur hinten anhängen, die Reihenfolge steckt in der Bestenliste
+ns.PLAY = {} -- alles, was man spielen kann: dazu die Glücksspiele, die nicht für die Bestenliste zählen
+for i, g in ipairs(ns.GAMES) do ns.PLAY[i] = g end
+for _, g in ipairs({ "hoch", "tod", "muenze" }) do ns.PLAY[#ns.PLAY + 1] = g end
 ns.GAME_NAME = {
 	ttt = "Tic Tac Toe", ssp = "Schere Stein Papier", vier = "Vier gewinnt",
 	dame = "Dame", murmel = "Murmelrempler", schub = "Schiebekiste", schach = "Schach", raub = "Räuberschach",
 	schiff = "Schiffe versenken", kniffel = "Kniffel", flug = "Welpen-Flug",
+	hoch = "Hoher Wurf", tod = "Todeswurf", muenze = "Münzwurf",
 }
 ns.GAME_ICON = { ttt = "grid", ssp = "scis", vier = "four", dame = "crown", murmel = "marble", schub = "gem", schach = "knight", raub = "flag", schiff = "flag", kniffel = "grid", flug = "gem" }
 ns.MODES = {
@@ -22,6 +26,9 @@ ns.MODES = {
 	schiff = { { id = "c", name = "Klassisch" }, { id = "t", name = "Treffer: nochmal" } },
 	kniffel = { { id = "k", name = "Kurz: 7 Runden" }, { id = "l", name = "Ganz: 13" } },
 	flug = { { id = "1", name = "Ein Flug" }, { id = "3", name = "Drei Flüge" } },
+	hoch = { { id = "1", name = "Ein Würfel" }, { id = "2", name = "Zwei Würfel" } },
+	tod = { { id = "100", name = "Ab 100" }, { id = "1000", name = "Ab 1000" } },
+	muenze = { { id = "1", name = "Ein Wurf" }, { id = "3", name = "Bester aus drei" } },
 }
 ns.EMOTES = { "Gut gespielt!", "Haha!", "Ups ...", "Viel Glück!", "Zu leicht!", "Für die Gilde!" }
 
@@ -143,6 +150,8 @@ function ns.Mine()
 		all[ns.me] = m
 	end
 	m.tab = m.tab or {} -- Deckel, siehe Deckel.lua
+	-- Glücksspiele um Gold, deren Start noch nicht bestätigt ist, siehe Match.lua: late beim Gast, tell beim Einladenden
+	m.late, m.tell = m.late or {}, m.tell or {}
 	return m
 end
 -- Bis Version 3 lagen Chats und Bilanz bei der Gilde
@@ -288,7 +297,7 @@ ns.Event("ADDON_LOADED", function(name)
 			db.opts[k] = v
 		end
 	end
-	for _, g in ipairs(ns.GAMES) do db.opts.mode[g] = db.opts.mode[g] or ns.MODES[g][1].id end
+	for _, g in ipairs(ns.PLAY) do db.opts.mode[g] = db.opts.mode[g] or ns.MODES[g][1].id end
 	if db.opts.dnd ~= nil then -- aus Version 1
 		if db.opts.dnd then db.opts.status = "dnd" end
 		db.opts.dnd = nil

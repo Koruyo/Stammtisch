@@ -48,9 +48,27 @@ return {
 		end
 		T.ok(seen[1] and seen[-1], "beide Ausgänge kamen vor")
 	end,
+	["Glücksspiele: sofort gebucht, auch bei ihm, und nichts wird gemerkt"] = function(T)
+		local w, a, P = one()
+		local sum, seen = 0, {}
+		for i, g in ipairs({ "hoch", "tod", "muenze", "hoch", "tod", "muenze", "hoch", "tod" }) do
+			P.mood = i > 5 and "gone" or "play"
+			local m
+			if i % 2 == 0 then m = challenge(T, w, a, P, g) else a.ns.Invite(g, N, nil, 50) w:Run(4) m = a.ns.matches[g] end
+			T.ok(m and m.fate, g) sum = sum + m.fate * 50 * G seen[m.fate] = true
+			T.eq(stand(a), sum, "vor dem ersten Wurf") T.eq(P.His(), -sum)
+			T.eq(next(a.ns.Mine().late), nil) T.eq(next(a.ns.Mine().tell), nil)
+			w:Run(25) T.eq(stand(a), sum, "nach dem Vergleich")
+			for _ = 1, 400 do if m.state == "over" then break end a.ns.Play(g, "w") w:Run(0.5) end
+			T.eq(m.state, "over") T.eq(m.result, m.fate) w:Run(25)
+			T.eq(stand(a), sum) T.eq(P.His(), -sum) T.eq(a.ns.Deckel.Get(N).void, 0)
+			P.mood = "play" a.ns.CloseMatch(g)
+		end
+		T.ok(seen[1] and seen[-1])
+	end,
 	["jedes Spiel um Gold endet mit Buchung"] = function(T)
 		local w, a, P = one()
-		for g in pairs(a.ns.GOLD) do
+		for g in pairs(a.ns.GOLD) do if not a.ns.GAMBLE[g] then -- die sind schon vor dem ersten Wurf gebucht, siehe oben
 			local before
 			for _ = 1, 12 do -- bis er anfängt und selbst zieht
 				local m = challenge(T, w, a, P, g, 7)
@@ -68,7 +86,7 @@ return {
 				if moved then break end
 			end
 			T.eq(before, "ok", g .. ": er hat gezogen")
-		end
+		end end
 	end,
 	["ich fordere ihn, und wie er sich verhält"] = function(T)
 		local w, a, P = one()

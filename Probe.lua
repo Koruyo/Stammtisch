@@ -82,13 +82,15 @@ local function act(m)
 end
 local ticker
 local function tick()
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if m and m.opp == P.NAME and m.state == "play" then act(m) end
 	end
 end
+-- Glücksspiele bucht auch er sofort
+ns.On("START", function(m) if P.on and m.opp == P.NAME and m.fate then his = his - m.fate * m.stake * GOLD end end)
 ns.On("OVER", function(m)
-	if P.on and m.opp == P.NAME and m.stake and (m.result == 1 or m.result == -1) then his = his - m.result * m.stake * GOLD end
+	if P.on and m.opp == P.NAME and m.stake and not m.fate and (m.result == 1 or m.result == -1) then his = his - m.result * m.stake * GOLD end
 end)
 
 -- Er fordert mich
@@ -160,7 +162,7 @@ function P.Stop()
 	P.TradeClose(false)
 	if ns.Trade.now and ns.Trade.now.who == P.NAME then ns.Trade.now = nil ns.Fire("TRADE") end
 	ns.Fire("OFFLINE", P.NAME) -- laufende Partien, Einladungen und Anrufe enden
-	for _, g in ipairs(ns.GAMES) do if ns.matches[g] and ns.matches[g].opp == P.NAME then ns.CloseMatch(g) end end
+	for _, g in ipairs(ns.PLAY) do if ns.matches[g] and ns.matches[g].opp == P.NAME then ns.CloseMatch(g) end end
 	ticker:Cancel()
 	P.on, P.tab, P.chat, session = false, nil, nil, nil
 	offers, picks, turn, gone = {}, {}, {}, {}

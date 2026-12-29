@@ -653,9 +653,9 @@ local function onMessage(prefix, text, chan, sender)
 	local cmd = text:sub(1, 2)
 	if chan == "WHISPER" and not ns.CanTalk(sender) then
 		-- Fremde dürfen nur eine Freundschaftsanfrage schicken oder eine von uns beantworten.
-		-- Solange zwischen uns etwas offen ist, dazu die Nachrichten des Deckels.
+		-- Solange zwischen uns etwas offen ist, dazu die Nachrichten des Deckels und der Start eines Glücksspiels.
 		local ask = prefix == SYNC and (cmd == "K:" or text:match("^E:%w+:%d+:%d+:%w+:F:"))
-			or prefix == GAME and ns.Deckel.Open(sender) and (cmd == "K:" or text:match("^E:%w+:%d+:%d+:%w+:T[QRC]:"))
+			or prefix == GAME and (ns.Deckel.Open(sender) or ns.Unsettled(sender)) and (cmd == "K:" or text:match("^E:%w+:%d+:%d+:%w+:T[QRC]:") or text:match("^E:%w+:%d+:%d+:%w+:G[SK]:"))
 		if not ask then return end
 	end
 	if prefix == SYNC then

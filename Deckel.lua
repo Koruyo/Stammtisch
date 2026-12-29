@@ -54,9 +54,9 @@ function D.Game(name, id, game, v, class)
 	e.c = class or e.c
 	change(name, e, "g", v, game, id)
 end
-function D.Void(name)
+function D.Void(name, n)
 	local e = entry(name)
-	e.void = e.void + 1
+	e.void = math.max(0, e.void + (n or 1))
 	ns.Fire("DECKEL", name)
 end
 -- Es zählt nur, was der Schuldner gibt, und höchstens bis null
@@ -152,6 +152,7 @@ function D.Compare(name)
 	if a and a.b == e.b and GetTime() - a.t < 20 then return end
 	nr = nr + 1
 	asked[name] = { nr = nr, b = e.b, t = GetTime() }
+	ns.Remind(name) -- was er noch nicht gebucht hat, muss vor der Frage ankommen
 	ns.Tell(name, "TQ", nr, string.format("%.0f", e.b))
 end
 -- 15 Sekunden nach der letzten Änderung, damit beide fertig gebucht haben
@@ -175,6 +176,7 @@ function ns.OnDeckel(sender, cmd, n, stand)
 	local e = D.Get(sender)
 	if cmd == "TQ" then
 		if not e then if v == 0 then return end e = entry(sender) end
+		ns.Remind(sender)
 		ns.Tell(sender, "TR", n, string.format("%.0f", e.b))
 		if e.ok and e.o == 0 - v then return end -- kennen wir schon
 		e.o = 0 - v
@@ -194,5 +196,5 @@ local function meet(name) if D.Open(name) then C_Timer.After(2 + math.random() *
 ns.On("CAMEONLINE", meet)
 ns.On("RELOGGED", function(name) asked[name] = nil meet(name) end)
 -- Nach dem Einloggen: alle, die weder in der Gilde noch Freunde sind. Die anderen melden sich von selbst.
-function D.Greet() for name in pairs(ns.Mine().tab) do if D.Open(name) and not ns.CanTalk(name) then D.Compare(name) end end end
+function D.Greet() for name in pairs(ns.Mine().tab) do if (D.Open(name) or ns.Unsettled(name)) and not ns.CanTalk(name) then D.Compare(name) end end end
 function D.CompareAll() for _, e in ipairs((D.List())) do D.Compare(e.name) end end

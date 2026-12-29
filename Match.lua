@@ -10,8 +10,11 @@ local INVITE_TIME = 90
 ns.INVITE_TIME = INVITE_TIME
 
 -- Um Gold geht alles, was sich nicht mit einem umgeschriebenen Addon sicher gewinnen lässt
-ns.GOLD = { ttt = true, ssp = true, vier = true, dame = true, murmel = true, schub = true, schach = true, raub = true, kniffel = true }
+ns.GOLD = { ttt = true, ssp = true, vier = true, dame = true, murmel = true, schub = true, schach = true, raub = true, kniffel = true, hoch = true, tod = true, muenze = true }
 function ns.GameTitle(game, stake) return ns.GAME_NAME[game] .. (stake and " um " .. stake .. " Gold" or "") end
+
+-- Glücksspiele haben keine Punkte
+function ns.MyRating(game) local s = ns.MyRecord()[game] return s and s.r or 1000 end
 
 local function newId() return string.format("%x%x", math.random(4096, 65535), math.random(4096, 65535)) end
 
@@ -35,11 +38,15 @@ end
 
 local function finish(m, res, reason)
 	if m.state == "over" then return end
+	if m.fate then -- Glücksspiel um Gold: steht seit dem Start fest und ist gebucht, egal wie es endet
+		if res ~= m.fate then reason = "Das Ergebnis stand schon fest." end
+		res = m.fate
+	end
 	m.state, m.result, m.reason = "over", res, reason
 	m.overAt = GetTime()
 	done[m.id] = true
-	if not m.bot and res and not ns.IsTest(m.opp) then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
-	if m.stake then
+	if not m.bot and res and not ns.GAMBLE[m.game] and not ns.IsTest(m.opp) then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
+	if m.stake and not m.fate then
 		-- ohne Ergebnis schuldet keiner etwas, es wird nur gezählt
 		if res == 1 or res == -1 then ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
 		elseif not res and m.moves > 0 then ns.Deckel.Void(m.opp) end
@@ -153,14 +160,24 @@ function ns.Throw(m, aim)
 end
 
 ---------------------------------------------------------------- Partie starten
--- gold: { stake = Einsatz, key = gemeinsamer Zufall, host = ich habe eingeladen }
+-- gold: { stake = Einsatz, key = gemeinsamer Zufall, host = ich habe eingeladen }, stake und key nur um Gold
+local function myFate(plan, host) return (plan.win == "h") == (host or false) and 1 or -1 end
 local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, level, gold)
 	local m = {
 		id = id, rnd = gold and gold.key or id, stake = gold and gold.stake, host = gold and gold.host, game = game, mode = mode, state = "play", opp = opp, bot = (opp == "BOT"), level = opp == "BOT" and (level or "h") or nil,
 		oppName = opp == "BOT" and "Gobbo" or ns.Short(opp),
 		oppClass = class, myRating = myRating or 1000, oppRating = oppRating or 1000,
-		rated = opp ~= "BOT" and ns.IsMember(opp), guild = ns.guildKey, moves = 0, startedAt = GetTime(), lastAction = GetTime(),
+		rated = opp ~= "BOT" and not ns.GAMBLE[game] and ns.IsMember(opp), guild = ns.guildKey, moves = 0, startedAt = GetTime(), lastAction = GetTime(),
 	}
+	if ns.GAMBLE[game] then
+		m.host = m.bot or m.host or false
+		m.plan = ns.Gamble.Plan(game, mode, m.rnd)
+		iBegin = (m.plan.first == "h") == m.host
+		if m.stake then
+			m.fate = myFate(m.plan, m.host)
+			ns.Deckel.Game(opp, id, game, m.fate * m.stake * 10000, class)
+		end
+	end
 	if game ~= "ssp" then
 		m.turn = iBegin and 1 or 2
 		m.beg = m.turn
@@ -173,9 +190,10 @@ local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, le
 	end
 	ns.matches[game] = m
 	ns.pending[game], ns.accepting[game] = nil, nil
-	if not m.bot and game ~= "ssp" then ns.RollOff(m) end
+	if not m.bot and game ~= "ssp" and not ns.GAMBLE[game] then ns.RollOff(m) end
 	ns.Fire("START", m)
 	ns.Fire("MATCH", game)
+	if m.plan and not m.bot and m.turn == 1 then ns.Fire("YOURTURN", m) end
 	if m.bot then ns.BotThink(m) end
 	return m
 end
@@ -218,14 +236,17 @@ function ns.Invite(game, to, mode, stake)
 		return
 	end
 	local asked
+	if to and ns.GAMBLE[game] and not ns.Supports(to) then ns.Fire("NOTICE", ns.Short(to) .. " braucht dafür Stammtisch 1.1.") return end
 	if stake then
 		local why
 		stake, why = checkStake(game, to, stake)
 		if not stake then ns.Fire("NOTICE", why) return end
+	end
+	if stake or ns.GAMBLE[game] then
 		if not to then -- nie in den Gildenkanal, nur an die, die es können
 			asked = {}
 			for _, q in ipairs(ns.OnlinePlayers()) do if q.member and ns.Supports(q.name) and #asked < 15 then asked[#asked + 1] = q.name end end
-			if #asked == 0 then ns.Fire("NOTICE", "Gerade ist niemand da, der um Gold spielen kann.") return end
+			if #asked == 0 then ns.Fire("NOTICE", stake and "Gerade ist niemand da, der um Gold spielen kann." or "Gerade ist niemand mit Stammtisch 1.1 da.") return end
 		end
 	end
 	-- auch die eigene Seite bremst, damit niemand aus Versehen nervt
@@ -248,7 +269,7 @@ function ns.Invite(game, to, mode, stake)
 		mark = ns.Fair.Commit(p.id, p.secret)
 	end
 	ns.pending[game] = p
-	local rating = ns.MyRecord()[game].r
+	local rating = ns.MyRating(game)
 	if to then
 		if stake then ns.Tell(to, "GI", p.id, game, mode, rating, ns.myClass, stake, mark)
 		else ns.Tell(to, "I", p.id, game, mode, rating, ns.myClass) end
@@ -256,6 +277,9 @@ function ns.Invite(game, to, mode, stake)
 	elseif stake then
 		p.asked = asked
 		for _, name in ipairs(asked) do ns.Tell(name, "GO", p.id, game, mode, rating, ns.myClass, stake, mark) end
+	elseif asked then
+		p.asked = asked
+		for _, name in ipairs(asked) do ns.Tell(name, "O", p.id, game, mode, rating, ns.myClass) end
 	else
 		-- Ruf an die ganze Gilde, dazu einzeln und mit Bestätigung an alle, die gerade online sind
 		ns.Shout("O", p.id, game, mode, rating, ns.myClass)
@@ -278,7 +302,7 @@ function ns.Invite(game, to, mode, stake)
 end
 
 function ns.CloseOpen(p, except)
-	if not p.stake then ns.Shout("X", p.id) end
+	if not p.stake and not ns.GAMBLE[p.game] then ns.Shout("X", p.id) end
 	for _, name in ipairs(p.asked or {}) do if name ~= except then ns.Tell(name, "X", p.id) end end
 end
 
@@ -297,6 +321,41 @@ local function dropIncoming(id)
 	end
 end
 
+---------------------------------------------------------------- Glücksspiele um Gold: kein Entkommen durch Trennen
+-- Der Gast merkt sich vor der Zusage alles, was er zum Nachrechnen braucht (late), der Einladende seine geheime Zahl, bis der
+-- andere sie bestätigt (tell). Reißt dazwischen die Verbindung ab, geht der Start beim nächsten Treffen noch einmal raus.
+local KEEP = 14 * 86400
+-- aus der Zusage wurde keine Partie: zählt als Spiel ohne Ergebnis, außer der Start kommt doch noch
+local function unstarted(id)
+	local l = ns.Mine().late[id]
+	if l and not l.void then l.void = true ns.Deckel.Void(l.from) end
+end
+-- alles noch einmal schicken, was dieser Spieler nicht bestätigt hat. Muss vor jedem Vergleich der Deckel raus.
+function ns.Remind(name)
+	for id, t in pairs(ns.Mine().tell) do if t.to == name then ns.Tell(name, "GS", id, 1000, t.secret) end end
+end
+-- ist zwischen uns noch ein Start offen?
+function ns.Unsettled(name)
+	local my = ns.Mine()
+	for _, t in pairs(my.tell) do if t.to == name then return true end end
+	for _, l in pairs(my.late) do if l.from == name then return true end end
+	return false
+end
+-- Start kam erst nach dem Abbruch: nachrechnen und buchen
+local function bookLate(id, l)
+	local fate = myFate(ns.Gamble.Plan(l.game, l.mode, ns.Fair.Key(id, l.secret, l.num)), false)
+	ns.Mine().late[id] = nil
+	done[id] = true
+	if l.void then ns.Deckel.Void(l.from, -1) end
+	ns.Deckel.Game(l.from, id, l.game, fate * l.stake * 10000, l.class)
+	ns.Fire("NOTICE", "Nachgetragen: " .. ns.GAME_NAME[l.game] .. " gegen " .. ns.Short(l.from) .. ", " .. l.stake .. " Gold " .. (fate == 1 and "gewonnen." or "verloren."))
+end
+ns.Event("PLAYER_LOGIN", function()
+	local my, old = ns.Mine(), ns.Now() - KEEP
+	for id, l in pairs(my.late) do if l.t < old then unstarted(id) my.late[id] = nil end end
+	for id, t in pairs(my.tell) do if t.t < old then my.tell[id] = nil end end
+end)
+
 -- seen: der Spieler hat den Einsatz gesehen und zugestimmt. Ohne das wird bei Gold nur gefragt.
 function ns.Accept(id, seen)
 	local i = ns.incoming[id]
@@ -310,15 +369,19 @@ function ns.Accept(id, seen)
 	if ns.pending[i.game] then ns.CancelInvite(i.game) end
 	dropIncoming(id)
 	ns.Forgive(i.from)
-	local a = { id = id, from = i.from, game = i.game, mode = i.mode, class = i.class, stake = i.stake, hash = i.hash }
+	local a = { id = id, from = i.from, game = i.game, mode = i.mode, class = i.class, stake = i.stake, hash = i.hash, open = i.open }
 	ns.accepting[i.game] = a
 	if a.stake then
 		a.num = ns.Fair.Secret()
-		ns.Tell(i.from, "GA", id, ns.MyRecord()[i.game].r, ns.myClass, a.num)
-	else ns.Tell(i.from, "A", id, ns.MyRecord()[i.game].r, ns.myClass) end
+		if ns.GAMBLE[i.game] and not ns.IsTest(i.from) then
+			ns.Mine().late[id] = { from = i.from, game = i.game, mode = i.mode, stake = i.stake, hash = i.hash, num = a.num, class = i.class, t = ns.Now() }
+		end
+		ns.Tell(i.from, "GA", id, ns.MyRating(i.game), ns.myClass, a.num)
+	else ns.Tell(i.from, "A", id, ns.MyRating(i.game), ns.myClass) end
 	C_Timer.After(75, function()
 		if ns.accepting[a.game] == a then
 			ns.accepting[a.game] = nil
+			unstarted(a.id)
 			-- Falls der Start doch noch unterwegs ist, soll der andere nicht ins Leere spielen
 			ns.Tell(a.from, "G", a.id)
 			ns.Fire("NOTICE", ns.Short(a.from) .. " ist nicht mehr bereit.")
@@ -473,10 +536,17 @@ function ns.OppReady(m) return m.hashes[m.round] ~= nil end
 function ns.BotThink(m)
 	if m.game ~= "ssp" then
 		if m.turn ~= 2 then return end
-		local pause = math.max(0, (m.wait or 0) - GetTime()) + 0.6 + math.random() * 0.8
-		C_Timer.After(pause, function()
+		local pause = 0.6 + math.random() * 0.8
+		local function act()
 			if m.state == "play" and m.turn == 2 then play(m, 2, tostring(ns.Rules[m.game].bot(m))) end
-		end)
+		end
+		if not m.plan then C_Timer.After(math.max(0, (m.wait or 0) - GetTime()) + pause, act) return end
+		-- Glücksspiele: sobald der letzte Wurf liegt, das kann früher sein als gedacht
+		local function rest()
+			local left = (m.wait or 0) - GetTime()
+			if left > 0 then C_Timer.After(math.min(left, 0.2), rest) else C_Timer.After(pause, act) end
+		end
+		rest()
 	else
 		local round = m.round
 		C_Timer.After(0.6 + math.random() * 1.2, function()
@@ -550,7 +620,7 @@ end
 
 ---------------------------------------------------------------- Nachrichten der Mitspieler
 local function byId(id, sender)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if m and m.id == id and m.opp == sender then return m end
 	end
@@ -612,18 +682,20 @@ function on.GI(sender, _, ...) goldInvite(sender, false, ...) end
 function on.GO(sender, _, ...) goldInvite(sender, true, ...) end
 
 local function accepted(sender, id, rate, class, num)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local p = ns.pending[g]
 		if p and p.id == id and (not p.to or p.to == sender) then
 			if (p.stake ~= nil) ~= (num ~= nil) then return end
-			local mine = ns.MyRecord()[g].r
+			local mine = ns.MyRating(g)
 			local iBegin, gold
 			if num then
 				gold = { stake = p.stake, key = ns.Fair.Key(id, p.secret, num), host = true }
 				iBegin = ns.Fair.Int(gold.key, 1, 2) == 1
+				if ns.GAMBLE[g] and not ns.IsTest(sender) then ns.Mine().tell[id] = { to = sender, secret = p.secret, t = ns.Now() } end
 				ns.Tell(sender, "GS", id, mine, p.secret)
 			else
 				iBegin = math.random(2) == 1
+				if ns.GAMBLE[g] then gold = { host = true } end
 				ns.Tell(sender, "S", id, iBegin and 2 or 1, mine)
 			end
 			if not p.to then ns.CloseOpen(p, sender) end
@@ -641,29 +713,48 @@ function on.GA(sender, _, id, rate, class, num)
 end
 
 function on.GS(sender, _, id, rate, secret)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local a = ns.accepting[g]
 		if a and a.id == id and a.from == sender and a.stake then
 			if not secret or ns.Fair.Commit(id, secret) ~= a.hash then
 				ns.accepting[g] = nil
+				unstarted(id)
 				ns.Tell(sender, "G", id)
 				ns.Fire("NOTICE", "Unstimmiger Start, kein Spiel.")
 				ns.Fire("MATCH", g)
 				return
 			end
 			local key = ns.Fair.Key(id, secret, a.num)
-			start(g, a.mode, id, sender, ns.Fair.Int(key, 1, 2) == 2, ns.MyRecord()[g].r, rating(rate), a.class, nil, { stake = a.stake, key = key })
+			if ns.Mine().late[id] then ns.Mine().late[id] = nil ns.Tell(sender, "GK", id) end
+			start(g, a.mode, id, sender, ns.Fair.Int(key, 1, 2) == 2, ns.MyRating(g), rating(rate), a.class, nil, { stake = a.stake, key = key })
 			return
 		end
 	end
-	ns.Tell(sender, "G", id)
+	local l = ns.Mine().late[id]
+	if l and l.from == sender then
+		if not secret or ns.Fair.Commit(id, secret) ~= l.hash then return end
+		l.secret = secret
+		bookLate(id, l)
+		ns.Tell(sender, "GK", id)
+		ns.Tell(sender, "G", id)
+		return
+	end
+	-- schon erledigt oder gar nicht bekannt: Er muss es nicht noch einmal schicken
+	ns.Tell(sender, "GK", id)
+	if not byId(id, sender) and not done[id] then ns.Tell(sender, "G", id) end
+end
+function on.GK(sender, _, id)
+	local my = ns.Mine()
+	if not my.tell[id] or my.tell[id].to ~= sender then return end
+	my.tell[id] = nil
+	if ns.Deckel.Get(sender) then ns.Deckel.Soon(sender) end
 end
 function on.S(sender, _, id, first, rate)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local a = ns.accepting[g]
 		if a and a.id == id and a.from == sender then
 			if a.stake then return end
-			start(g, a.mode, id, sender, first == "1", ns.MyRecord()[g].r, rating(rate), a.class)
+			start(g, a.mode, id, sender, first == "1", ns.MyRating(g), rating(rate), a.class)
 			return
 		end
 	end
@@ -671,7 +762,7 @@ function on.S(sender, _, id, first, rate)
 end
 
 function on.D(sender, _, id, why)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local p, a = ns.pending[g], ns.accepting[g]
 		if p and p.id == id and p.to == sender then
 			ns.pending[g] = nil
@@ -681,6 +772,9 @@ function on.D(sender, _, id, why)
 			ns.Fire("MATCH", g)
 		elseif a and a.id == id and a.from == sender then
 			ns.accepting[g] = nil
+			-- wer mich selbst gefordert hat, kann nicht vergeben sein: Er will nicht mehr
+			if not a.open then unstarted(id) end
+			ns.Mine().late[id] = nil
 			ns.Fire("NOTICE", "Da war jemand schneller.")
 			ns.Fire("MATCH", g)
 		end
@@ -792,7 +886,7 @@ function ns.OnGameMessage(chan, sender, t)
 end
 
 local function lost(name)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local m, p, a = ns.matches[g], ns.pending[g], ns.accepting[g]
 		if m and m.opp == name and m.state == "play" then finish(m, nil, m.oppName .. " ist offline, ohne Wertung.") end
 		if p and p.to == name then
@@ -800,22 +894,24 @@ local function lost(name)
 			ns.Fire("NOTICE", ns.Short(name) .. " ist nicht erreichbar.")
 			ns.Fire("MATCH", g)
 		end
-		if a and a.from == name then ns.accepting[g] = nil; ns.Fire("MATCH", g) end
+		if a and a.from == name then ns.accepting[g] = nil unstarted(a.id) ns.Fire("MATCH", g) end
 	end
 	for id, i in pairs(ns.incoming) do if i.from == name then dropIncoming(id) end end
 end
 ns.On("OFFLINE", lost)
 ns.On("RELOGGED", lost)
+ns.On("RELOGGED", ns.Remind)
+ns.On("CAMEONLINE", ns.Remind)
 -- Gilde gewechselt: Partien mit alten Gildenkameraden enden ohne Wertung, außer man ist befreundet
 ns.On("LEFTGUILD", function(name)
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if m and m.opp == name and m.state == "play" then finish(m, nil, "Ihr seid nicht mehr in derselben Gilde.") end
 	end
 	lost(name)
 end)
 ns.On("GUILD", function()
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local p = ns.pending[g]
 		if p and not p.to then ns.pending[g] = nil ns.Fire("MATCH", g) end
 	end

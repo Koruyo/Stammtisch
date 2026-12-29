@@ -22,6 +22,7 @@ Search.lua
 Style.lua
 Rules.lua
 Rules2.lua
+Gamble.lua
 Match.lua
 Trade.lua
 Probe.lua
