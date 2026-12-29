@@ -183,6 +183,7 @@ function ns.DicePoints(d, cat)
 	if cat == 12 then return top == 5 and 50 or 0 end
 	return sum
 end
+ns.DiceSeed = seedOf
 local function diceMove(mv)
 	local cat, rest = tostring(mv):match("^(%d+)(.*)$")
 	cat = tonumber(cat)
@@ -192,6 +193,7 @@ local function diceMove(mv)
 	if #holds > 2 or #rest ~= #holds * 6 then return end
 	return cat, holds
 end
+ns.DiceMove = diceMove
 R.kniffel = {
 	init = function(m)
 		m.seed, m.card, m.score, m.upper = seedOf(m.rnd), { {}, {} }, { 0, 0 }, { 0, 0 }
