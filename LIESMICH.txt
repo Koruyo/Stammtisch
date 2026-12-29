@@ -23,12 +23,14 @@ Neu in 1.1
 Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, loslassen zum Werfen. Ein kurzer Klick wirft auch.
 Um Gold spielen: Vor dem Einladen "Um Gold spielen" anhaken und den Einsatz eintragen. Der andere sieht ihn und muss zustimmen.
 Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis schon beim Start fest, Aufgeben oder Ausloggen ändert nichts.
+Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und jeder sieht die Würfe im Chat.
+   Geht nur in einer Gruppe oder nah beieinander. Wer um Gold nach dem ersten Wurf aufgibt, neu lädt oder eine Minute weg ist, verliert.
 Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.
 Handeln: Unter dem Handelsfenster steht, wer wem noch wie viel geben muss. Gezahltes Gold zieht das Addon vom Deckel ab.
 Das Addon bewegt kein Gold, es zählt nur mit. Ins Handelsfenster legt ihr es selbst.
 Goldspiele und Glücksspiele brauchen auf beiden Seiten Version 1.1.
 Unter Einstellungen lassen sich Goldspiele ausschalten und ein Höchsteinsatz festlegen.
-Neuer Style "Dunkel": schlicht, mit Glas und flachen Symbolen.
+Neue Styles "Dunkel" und "Hell": schlicht, mit Glas und flachen Symbolen.
 
 Gut zu wissen
 Üben gegen Gobbo: Vor jeder Partie wählst du Leicht oder Schwer. Übungsspiele zählen nicht für die Bestenliste.

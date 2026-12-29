@@ -320,3 +320,19 @@ Vier Stufen, jede für sich im Spiel prüfbar, in dieser Reihenfolge **(Vorschla
   vergleicht.
 - Aussehen der neuen Seiten und Zeilen, im Stil der vorhandenen (`UI_Kit.lua`, `Style.lua`).
 - Aufteilung auf Dateien.
+
+## 11. Nachtrag: /roll und Style „Hell" (Wünsche des Besitzers, noch in 1.1.0)
+
+**/roll:** Schalter „Mit /roll" bei den drei Glücksspielen, aus als Vorgabe. Geworfen wird weiter mit der Maus, die Zahl
+kommt vom Server und steht für alle im Chat.
+
+- Es zählt der erste passende Wurf in der Reihenfolge des Servers, auch ein selbst getippter. Nachwürfeln geht nicht.
+- Beide müssen in einer Gruppe oder nah beieinander sein. Sieht einer einen Wurf nicht, gibt es kein Ergebnis.
+- Vorab gebucht wird nichts. Um Gold verliert, wer nach dem ersten Wurf aufgibt, neu lädt oder eine Minute weg ist.
+- Nur eine Partie mit /roll auf einmal. Ein offener Ruf geht nur an die eigene Gruppe.
+
+**Fingerabdruck:** Alles, wovon Gold abhängt, nutzt SHA-256 (160 Bit). Der alte Fingerabdruck gilt nur noch ohne Gold
+gegenüber Version 1.0.
+
+**„Hell" (`hl`):** Gegenstück zu „Dunkel" mit demselben Aufbau, denselben Symbolen und hellem Glas. Schrift und Zeichen
+werden auf hellem Grund automatisch dunkel (`UI.Ink`), auf bunten Knöpfen, eigenen Chatblasen und Spielfeldern bleiben sie hell.

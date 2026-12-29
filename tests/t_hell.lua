@@ -63,9 +63,9 @@ return {
 	end,
 	["Ergebnis: heller Grund mit dunkler Schrift, bei Dunkel wie bisher"] = function(T)
 		local w, c = neu("hl")
-		c.ns.StartBot("ttt", "e") w:Run(2) c.ns.Forfeit("ttt") w:Run(3)
-		local f, dim -- das Wort steht auch in den Ton-Einstellungen, gesucht ist das mit dem Grund dahinter
-		for _, t in ipairs(c.frames) do if t.text == "Niederlage" then
+		c.ns.OpenPhone("ttt") w:Run(1) c.ns.StartBot("ttt", "e") w:Run(2) c.ns.Forfeit("ttt") w:Run(3)
+		local f, dim -- ohne Zug heißt es „Vorbei"; „Niederlage" steht auch in den Ton-Einstellungen, gesucht ist das Wort mit dem Grund dahinter
+		for _, t in ipairs(c.frames) do if t.text == "Niederlage" or t.text == "Vorbei" then
 			for _, x in ipairs(c.frames) do if x._kind == "tex" and x:GetParent() == t:GetParent() and x._vc and x._alpha == 0.93 then f, dim = t, x end end
 		end end
 		T.ok(f, "Ergebnis da") dunkel(T, f)
