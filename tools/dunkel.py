@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zeichnet alle Bilder des Styles "Dunkel" (nd_*). Aufruf: python3 tools/dunkel.py  (braucht PIL, numpy, rsvg-convert)"""
+"""Zeichnet alle Bilder der Styles "Dunkel" (nd_*) und "Hell" (hl_*). Aufruf: python3 tools/dunkel.py  (braucht PIL, numpy, rsvg-convert)"""
 import io, subprocess, sys, os
 import numpy as np
 from PIL import Image
@@ -109,7 +109,7 @@ M, SW, SH = 10, 288, 600
 b = Bild(512, 1024, (0, 0, 0))
 u, v = b.x / 512 * (SW + 2 * M), b.y / 1024 * (SH + 2 * M)
 out = rounded(u, v, 0, 0, SW + 2 * M, SH + 2 * M, 34)
-inn = rounded(u, v, M - 1, M - 1, SW + M + 1, SH + M + 1, 27)
+inn = rounded(u, v, M + 0.8, M + 0.8, SW + M - 0.8, SH + M - 0.8, 26)  # deckt den Bildschirmrand, sonst sieht man dort die Welt
 b.over(lerp((150, 152, 160), (74, 75, 82), np.abs(np.sin(v / (SH + 2 * M) * 6.0 + u * 0.004))), out <= 0)
 b.over((40, 40, 45), out <= -1.6)
 b.over((4, 4, 6), out <= -2.6)
@@ -208,6 +208,60 @@ for i, n in enumerate(("chat", "hub", "rank", "gear")): card.alpha_composite(til
 card.putalpha(mask)
 save(card, "w_nd")
 print(len([f for f in os.listdir(OUT) if f.startswith("nd_")]), "Bilder")
+
+# ---- Style „Hell": gleiche Formen, helles Glas mit feiner grauer Kante. Symbole, Masken und Unterlage kommen von „Dunkel"
+def kante(b, d, px, dark):
+    """graue Außenlinie, damit helles Glas auf hellem Grund zu sehen ist"""
+    b.over((70, 84, 120), np.clip(1 + d / px, 0, 1) * (d <= 0) * dark)
+def hell_panel(name, fill, dark):
+    b = Bild(256, 128)
+    d = rounded(b.x, b.y, 1, 1, 255, 127, 24)
+    b.over((255, 255, 255), (d <= 0) * fill)
+    kante(b, d, 2.2, dark)
+    b.over((255, 255, 255), np.clip(1 - np.abs(d + 3.2) / 1.4, 0, 1) * 0.7 * np.clip(1 - b.y / 90, 0, 1))
+    save(b.image(), name)
+hell_panel("hl_panel2", 0.66, 0.20)
+hell_panel("hl_panel", 0.46, 0.15)
+hell_panel("hl_panelh", 0.36, 0.30)  # ausgewählt, wird im Addon blau gefärbt
+KIND["d"] = ((255, 255, 255), (238, 241, 248), 0.80)
+for k, (hi, lo, alpha) in KIND.items():
+    for name, w, h, rx, ry in (("btn", 512, 128, 0.13 * 512 / 0.62 / 2 - 1, 62), ("sq", 128, 128, 40, 40)):
+        b = Bild(w, h, lo)
+        d = rounded(b.x, b.y, 1, 2, w - 1, h - 2, rx, ry)
+        b.over(lerp(hi, lo, b.y / h), (d <= 0) * alpha)
+        if k == "d": kante(b, d, 2.6, 0.24)
+        else: glass(b, d, 2, h - 2, 3.2, 0.8, 0.18)
+        save(b.image(), "hl_%s_%s" % (name, k))
+def grau(name, w, h, y):
+    b = Bild(w, h)
+    b.over((60, 72, 104), (np.abs(b.y - y) < 1.0) * 0.20 * np.clip(np.minimum(b.x, w - b.x) / (w * 0.12), 0, 1))
+    save(b.image(), name)
+grau("hl_line", 512, 64, 22)
+grau("hl_div", 512, 128, 40)
+for n in ("drache", "krone"): save(Image.new("RGBA", (32, 32), (0, 0, 0, 0)), "hl_" + n)
+b = Bild(128, 128)
+kante(b, rounded(b.x, b.y, 10.5, 10.5, 117.5, 117.5, 28), 2.2, 0.16)
+save(b.image(), "hl_iconframe")
+save(tile("hub"), "hl_kopf")
+# Handyrand in Silber mit weißem Rahmen
+b = Bild(512, 1024, (255, 255, 255))
+b.over(lerp((226, 228, 233), (168, 171, 180), np.abs(np.sin(v / (SH + 2 * M) * 6.0 + u * 0.004))), out <= 0)
+b.over((150, 154, 166), out <= -1.6)
+b.over((250, 250, 252), out <= -2.4)
+b.over((196, 200, 210), inn <= 0.9)
+b.c[hole] = 0; b.a[hole] = 0
+b.over((10, 10, 14), rounded(u, v, mx - 36, M + 6, mx + 36, M + 23, 8.5) <= 0)
+b.over((38, 44, 70), np.hypot(u - mx - 26, v - M - 14.5) <= 3.4)
+save(b.image(), "hl_frame")
+def zart(w, h, spots): return verlauf(w, h, [(x, y, r, tuple(k - 255 for k in c)) for x, y, r, c in spots], (238, 241, 248))
+zart(512, 1024, [(0.08, 0.04, 0.46, (206, 226, 255)), (1.00, 0.36, 0.40, (240, 222, 252)), (0.02, 0.74, 0.42, (214, 242, 246)), (0.90, 1.00, 0.40, (218, 220, 252))]).save(os.path.join(OUT, "bg2_hl.jpg"), quality=93, subsampling=0)
+card = zart(512, 256, [(0.05, 0.05, 0.42, (188, 214, 255)), (0.95, 0.35, 0.42, (236, 206, 250))]).convert("RGBA")
+b = Bild(512, 256)
+kante(b, rounded(b.x, b.y, 4, 4, 508, 252, 30), 2.4, 0.35)
+card.alpha_composite(b.image())
+for i, n in enumerate(("chat", "hub", "rank", "gear")): card.alpha_composite(tile(n, 64), (36 + i % 2 * 76, 56 + i // 2 * 76))
+card.putalpha(mask)
+save(card, "w_hl")
 
 # ---- Helle Würfel: Marmor des vorhandenen Bildes aufgehellt und beruhigt
 v = np.asarray(Image.open(os.path.join(OUT, "dice_b.tga")).convert("RGBA"), float) / 255

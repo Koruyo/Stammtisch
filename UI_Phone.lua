@@ -45,7 +45,7 @@ local function setPos(d, p)
 		b:ClearAllPoints()
 		b:SetPoint("LEFT", d.strip, "LEFT", (i - first) * d.cw, 0)
 		b:SetShown(i > first - 0.95 and i < first + d.view - 0.05)
-		local k = lerp(0.75, 1, near)
+		local k = lerp(ns.Style().light and 0.94 or 0.75, 1, near)
 		b.icon.t:SetVertexColor(k, k, k, 1)
 		b.icon:SetSize(d.isize + near * d.grow, d.isize + near * d.grow)
 	end
@@ -462,7 +462,8 @@ function ns.CreateUI()
 	UI.screen = screen
 	function UI.ApplyBackground()
 		local own = ns.SetBackground(screen.pic, ns.db.opts.bg)
-		screen.shade:SetVertexColor(0, 0, 0, own and 0 or ns.db.opts.dim)
+		local v = ns.Style().light and 1 or 0 -- „Hell" hellt auf, sonst wäre die dunkle Schrift auf dunklen Bildern weg
+		screen.shade:SetVertexColor(v, v, v, own and 0 or v * 0.6 + ns.db.opts.dim * (1 - v * 0.6))
 	end
 	local acc = 0
 	screen:SetScript("OnUpdate", function(_, dt)
@@ -532,7 +533,7 @@ function ns.CreateUI()
 		kg:SetPoint("CENTER") kg:SetSize(d.isize * 2.1, d.isize * 2.1) kg:SetBlendMode("ADD")
 		UI.OnStyle(function(s)
 			local z = d.isize * (s.flat and 1.42 or 2.1)
-			kg:SetTexture(ns.PATH .. "Textures\\" .. (s.flat and "nd_sq_d" or "glow")) kg:SetBlendMode(s.flat and "BLEND" or "ADD") kg:SetSize(z, z)
+			kg:SetTexture(ns.PATH .. "Textures\\" .. (s.flat and s.id .. "_sq_d" or "glow")) kg:SetBlendMode(s.flat and "BLEND" or "ADD") kg:SetSize(z, z)
 			if s.flat then kg:SetVertexColor(1, 1, 1, 1) else kg:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.8) end
 		end)
 		for i, icon in ipairs(d.icons) do

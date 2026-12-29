@@ -81,11 +81,52 @@ end
 function UI.Stop(key) tweens[key] = nil end
 function UI.Animating(key) return tweens[key] ~= nil end
 
+---------------------------------------------------------------- Heller Grund
+-- Ein Rahmen kann seinen Grund nennen: f.ground = "dark" (Spielfeld, bunter Knopf) oder "light". Sonst entscheidet der Style.
+local function bright(o)
+	local p = o
+	while p do
+		if p.ground then return p.ground == "light" end
+		p = p.GetParent and p:GetParent()
+	end
+	return ns.Style().light or false
+end
+UI.Bright = bright
+-- Helle Farben umdrehen: Grau wird dunkel, bunte Farben kräftiger und dunkler, bis man sie auf Weiß lesen kann
+local function flip(r, g, b)
+	local l = 0.3 * r + 0.59 * g + 0.11 * b
+	if l < 0.42 then return r, g, b end
+	local lo, hi = math.min(r, g, b), math.max(r, g, b)
+	if hi - lo < 0.2 then
+		local v = 0.10 + (1 - l) * 0.72
+		return v * 0.94, v * 0.98, math.min(1, v * 1.12)
+	end
+	r, g, b = r - lo * 0.9, g - lo * 0.9, b - lo * 0.9
+	local k = math.min(0.33 / (0.3 * r + 0.59 * g + 0.11 * b), 1 / (hi - lo * 0.9))
+	return r * k, g * k, b * k
+end
+-- Schrift und einfarbige Zeichen merken sich ihre gewünschte Farbe, gemalt wird die zum Grund passende
+local inks = setmetatable({}, { __mode = "k" })
+function UI.Ink(o, set, get)
+	local put, now = o[set], o[get]
+	local want = { 1, 1, 1 }
+	o[set] = function(_, r, g, b, a)
+		want[1], want[2], want[3] = r, g, b
+		if bright(o) then r, g, b = flip(r, g, b) end
+		put(o, r, g, b, a or 1)
+	end
+	o[get] = function() local _, _, _, a = now(o) return want[1], want[2], want[3], a end
+	inks[o] = function() o[set](o, o[get]()) end
+	return o
+end
+local function reink() for _, fn in pairs(inks) do fn() end end
+
 ---------------------------------------------------------------- Grundbausteine
 local tints = setmetatable({}, { __mode = "k" }) -- Bilder, die mit einer Farbe aus UI.C gefärbt sind
 function UI.Tex(parent, file, layer, sub, r, g, b, a)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
 	if file then t:SetTexture(TEX .. file) else t:SetColorTexture(1, 1, 1, 1) end
+	if file and file:find("^i_") or not file and type(r) == "table" then UI.Ink(t, "SetVertexColor", "GetVertexColor") end
 	if type(r) == "table" then t:SetVertexColor(r[1], r[2], r[3], g or 1) tints[t] = r
 	elseif r then t:SetVertexColor(r, g, b, a or 1) end
 	return t
@@ -132,7 +173,7 @@ local function recolor(s)
 end
 -- Überschriften haben einen Schatten, nur nicht in der schlichten Schrift
 local function shade(f)
-	if f.shaded then f:SetShadowColor(0, 0, 0, ns.Style().flat and 0 or 0.85) f:SetShadowOffset(1, -1) end
+	if f.shaded then f:SetShadowColor(0, 0, 0, (ns.Style().flat or bright(f)) and 0 or 0.85) f:SetShadowOffset(1, -1) end
 end
 local flat = false
 local function refont(s)
@@ -140,7 +181,7 @@ local function refont(s)
 	flat = s.flat or false
 	for f in pairs(texts) do f:SetFont(f.face, f.points, "") shade(f) end
 end
-function UI.Restyle() local s = ns.Style() recolor(s) refont(s) ns.RestyleIcons() for _, fn in ipairs(styled) do fn(s) end end
+function UI.Restyle() local s = ns.Style() recolor(s) reink() refont(s) ns.RestyleIcons() for _, fn in ipairs(styled) do fn(s) end end
 local STYLED = { panel = true, panel2 = true, iconframe = true, frame = true, line = true, div = true, drache = true, krone = true, kopf = true,
 	btn_r = true, btn_g = true, btn_d = true, sq_r = true, sq_g = true, sq_d = true }
 local parts = setmetatable({}, { __mode = "k" })
@@ -182,6 +223,7 @@ function UI.Text(parent, size, text, color, font, justify)
 		return raw(f, q, k, flags or "")
 	end
 	f:SetFont(font or UI.TEXT, size, "")
+	UI.Ink(f, "SetTextColor", "GetTextColor")
 	f:SetJustifyH(justify or "CENTER")
 	f:SetWordWrap(false)
 	color = color or UI.C.white
@@ -205,7 +247,7 @@ function UI.Fit(f, w, size, font, min)
 end
 -- Dunkler Grund hinter Menüs und Fenstern, passend zum Style
 function UI.Ground(t, a, flatA)
-	UI.OnStyle(function(s) if s.flat then t:SetVertexColor(0.075, 0.085, 0.135, flatA or a or 1) else t:SetVertexColor(0.05, 0.035, 0.03, a or 1) end end)
+	UI.OnStyle(function(s) if s.light then t:SetVertexColor(0.93, 0.94, 0.97, flatA or a or 1) elseif s.flat then t:SetVertexColor(0.075, 0.085, 0.135, flatA or a or 1) else t:SetVertexColor(0.05, 0.035, 0.03, a or 1) end end)
 	return t
 end
 -- Deckende Unterlage für halb durchsichtige Flächen, spart die abgeschrägten Ecken aus.
@@ -225,11 +267,11 @@ function UI.Back(f, sub, only, pad)
 		if s.flat and not dark then
 			local p = pad or { 1, 1, 1, 1 }
 			dark = UI.Slice(f, 9, UI.C.white, 1, "BACKGROUND", sub, p[1], p[2], p[3], p[4], "nd_back", 0.2)
-			dark:Color(0.095, 0.105, 0.165, 0.975)
 			local h = f:GetHeight() - p[2] - p[4]
 			local z = math.min(15.4, h > 0 and h / 2 or 15.4)
 			for i = 1, 4 do dark[i]:SetSize(z, z) end
 		end
+		if dark and s.light then dark:Color(0.955, 0.96, 0.98, 0.985) elseif dark then dark:Color(0.095, 0.105, 0.165, 0.975) end
 		if dark then dark:Shown(s.flat and not back.off or false) end
 	end)
 	return back
@@ -253,6 +295,7 @@ end
 function UI.Dot(parent, size, number)
 	local f = UI.Frame(parent, size, size)
 	f:SetFrameLevel(parent:GetFrameLevel() + 12)
+	f.ground = "dark"
 	local r = UI.Tex(f, "round", "ARTWORK", 0) r:SetPoint("TOPLEFT", -1, 1) r:SetPoint("BOTTOMRIGHT", 1, -1)
 	local g = UI.Tex(f, "round", "ARTWORK", 1) g:SetAllPoints()
 	local q = UI.Tex(f, "round", "ARTWORK", 2) q:SetPoint("TOPLEFT", 2, -2) q:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -262,6 +305,11 @@ function UI.Dot(parent, size, number)
 	end)
 	if number then f.count = UI.Text(f, number, "", UI.C.white) f.count:SetPoint("CENTER", 0, 0) f.count:SetTextColor(1, 0.96, 0.86, 1) end
 	return f
+end
+-- Weicher Schatten hinter Schrift auf einem Spielfeld, auf hellem Grund ein heller Schein
+function UI.Smudge(t, a)
+	UI.OnStyle(function() local v = bright(t:GetParent()) and 1 or 0 t:SetVertexColor(v, v, v, a) end)
+	return t
 end
 -- Schildchen in den Farben des Styles: dunkle Fläche mit Rand, goldene Schrift
 function UI.Tag(parent, w, h, size)
@@ -434,6 +482,7 @@ function UI.Button(parent, w, h, text, style, icon, onClick, size)
 	local face = CreateFrame("Frame", nil, b)
 	face:SetSize(w, h)
 	face:SetPoint("CENTER")
+	if style ~= "glass" then face.ground = "dark" end
 	b.face = face
 	face.bg = UI.Hex(face, KIND[style or "gold"], w, h)
 	local max = size or (h >= 46 and 16 or 13)
@@ -499,6 +548,7 @@ end
 local C_RIM = hex("20242f")
 function UI.Avatar(parent, size)
 	local f = UI.Frame(parent, size, size)
+	f.ground = "dark" -- der Buchstabe steht auf der Klassenfarbe
 	f.halo = UI.Tex(f, "glow", "BACKGROUND", -1, UI.C.gold, 0)
 	f.halo:SetSize(size * 1.9, size * 1.9)
 	f.halo:SetPoint("CENTER")
@@ -582,7 +632,7 @@ function UI.Segment(parent, w, h, items, onPick)
 		for k, c in ipairs(f.cells) do
 			local on = k == f.sel
 			if c.icon then local v = on and 1 or 0.55 c.icon:SetVertexColor(v, v, v, 1)
-			else local col = on and kink or UI.C.cream c.label:SetTextColor(col[1], col[2], col[3], on and 1 or 0.8) end
+			else c.ground = on and "dark" or nil local col = on and kink or UI.C.cream c.label:SetTextColor(col[1], col[2], col[3], on and 1 or 0.8) end
 		end
 	end
 	for i, name in ipairs(items) do
@@ -616,6 +666,7 @@ function UI.Edit(parent, w, h, size, placeholder, maxBytes)
 	UI.OnStyle(function() local q, k = UI.Face(UI.TEXT, size) e:SetFont(q, k, "") end)
 	e:SetAutoFocus(false)
 	e:SetMaxBytes(maxBytes or 200)
+	UI.Ink(e, "SetTextColor", "GetTextColor")
 	e:SetTextColor(1, 1, 1, 1)
 	local p = UI.Text(e, size, placeholder, UI.C.white, UI.TEXT, "LEFT")
 	p:SetPoint("LEFT", 1, 0)

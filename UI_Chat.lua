@@ -208,7 +208,7 @@ local function buildTalk()
 		r.mine = UI.Slice(r, 14, UI.hex("5a1a10"), 1, nil, nil, 0, 0, 0, 0, "round")
 		r.other = UI.Slice(r, 14, UI.hex("3a3040"), 1, nil, nil, 0, 0, 0, 0, "round")
 		UI.OnStyle(function(s)
-			if s.flat then r.mine:Color(0.04, 0.44, 0.92, 0.96) r.other:Color(1, 1, 1, 0.14) return end
+			if s.flat then r.mine:Color(0.04, 0.44, 0.92, 0.96) r.other:Color(1, 1, 1, s.light and 0.82 or 0.14) return end
 			local g = s.glow
 			r.other:Color(UI.hex("3a3040"), 1)
 			r.mine:Color(0.10 + g[1] * 0.26, 0.05 + g[2] * 0.20, 0.05 + g[3] * 0.26, 1)
@@ -244,6 +244,7 @@ local function buildTalk()
 			if r.back then invite = true end
 			r.yes:Text(r.back and "Rückruf" or "Annehmen")
 			r.mine:Shown(mine) r.other:Shown(e.d == 2) r.note:Shown(note)
+			r.ground = mine and "dark" or nil
 			local col = C.text
 			r.t:SetTextColor(col[1], col[2], col[3])
 			r.t:SetWidth(0)

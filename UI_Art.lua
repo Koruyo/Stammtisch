@@ -21,7 +21,7 @@ function UI.Hex(parent, kind, w, h)
 		leaf:SetShown(shown and tint ~= nil)
 	end
 	function o:Color() return o end
-	function o:Light(on) lit = on for _, t in ipairs(o) do local v = on and 1 or 0.86 t:SetVertexColor(v, v, v, 1) end end
+	function o:Light(on) lit = on for _, t in ipairs(o) do local v = on and 1 or 0.86 if kind == "d" and ns.Style().light then v = on and 0.92 or 1 end t:SetVertexColor(v, v, v, 1) end end
 	function o:Shown(s) shown = s and true or false show() return o end
 	function o:Paint(s)
 		plain = s.plain or false

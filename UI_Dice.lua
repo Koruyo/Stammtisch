@@ -67,6 +67,7 @@ end)
 local WOOD = "Interface\\Gamepad\\WoodTile"
 function UI.DiceTable(parent, w, h, edge, count)
 	local t = UI.Frame(parent, w, h, "Button")
+	t.ground = "dark"
 	UI.Back(t, -8, false, { -5, -5, -5, -5 })
 	UI.Slice(t, 11, C.white, 1, "BACKGROUND", -6, -5, -5, -5, -5, "panel2")
 	local inner = UI.Frame(t, w - 10, h - 10)
@@ -77,7 +78,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 	local wood = top:CreateTexture(nil, "BACKGROUND", nil, 0)
 	wood:SetPoint("TOPLEFT", -8, 8) wood:SetPoint("BOTTOMRIGHT", 8, -8)
 	UI.OnStyle(function(s)
-		if s.flat then wood:SetColorTexture(1, 1, 1, 1) wood:SetTexCoord(0, 1, 0, 1) wood:SetVertexColor(0.17, 0.18, 0.22) return end
+		if s.flat then wood:SetColorTexture(1, 1, 1, 1) wood:SetTexCoord(0, 1, 0, 1) if s.light then wood:SetVertexColor(0.34, 0.42, 0.56) else wood:SetVertexColor(0.17, 0.18, 0.22) end return end
 		if not GetFileIDFromPath or (GetFileIDFromPath(WOOD) or 0) ~= 0 then
 			wood:SetTexture(WOOD)
 			wood:SetTexCoord(0.004, 0.496, 0.004, 0.004 + 0.492 * math.min(1, h / w))

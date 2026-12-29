@@ -8,7 +8,7 @@ local BW, BH = 268, 288
 
 -- Titel oben, Hinweis unten, beide auf einem weichen Schatten. key: eigener Name für die Bewegung
 local function captions(over, key)
-	local shade = UI.Tex(over, "glow", "BACKGROUND", 0, 0, 0, 0, 0.8) shade:SetSize(330, 84) shade:SetPoint("CENTER", over, "TOP", 0, -28) shade:Hide()
+	local shade = UI.Smudge(UI.Tex(over, "glow", "BACKGROUND"), 0.8) shade:SetSize(330, 84) shade:SetPoint("CENTER", over, "TOP", 0, -28) shade:Hide()
 	local title = UI.Text(over, 20, "", C.gold, UI.DISPLAY) title:SetPoint("CENTER", over, "TOP", 0, -28)
 	local tip = UI.Text(over, 11.5, "", C.white) tip:SetPoint("CENTER", over, "BOTTOM", 0, 14)
 	local time = 0
@@ -60,7 +60,7 @@ function UI.Boards.hoch(tab)
 	local bd = UI.Frame(tab, BW, BH)
 	bd:SetPoint("TOP", 0, -148)
 	local tables, T, spots, per = {}, nil, nil, 1
-	local over = UI.Frame(bd, BW, BH) over:SetPoint("CENTER")
+	local over = UI.Frame(bd, BW, BH) over:SetPoint("CENTER") over.ground = "dark" -- liegt auf dem Würfeltisch
 	local cap = captions(over, "hochtitel") cap.game = "hoch"
 	cap:Tip(UI.DICETIP)
 	local names = {}
@@ -252,7 +252,7 @@ function UI.Boards.muenze(tab)
 	local cap = captions(bd, "muenztitel") cap.game = "muenze"
 	bd.title = cap.title
 	cap:Tip("Klick zum Werfen, oder halten und loslassen")
-	local shade = UI.Tex(bd, "glow", "BORDER", 0, 0, 0, 0, 0.8) shade:SetPoint("CENTER", bd, "CENTER", 0, REST - 62)
+	local shade = UI.Smudge(UI.Tex(bd, "glow", "BORDER"), 0.8) shade:SetPoint("CENTER", bd, "CENTER", 0, REST - 62)
 	local shine = UI.Tex(bd, "glow", "BORDER", 1, C.gold, 1) shine:SetBlendMode("ADD") shine:SetSize(230, 230) shine:SetPoint("CENTER", bd, "CENTER", 0, REST) shine:SetAlpha(0)
 	bd.coin = UI.Tex(bd, FACE[1], "ARTWORK", 1)
 	-- wer welche Seite hat, beim Besten aus drei mit Punkten

@@ -200,6 +200,7 @@ local function buildPics()
 		for k = 1, 5 do
 			local b = UI.Frame(r, 46, 46, "Button")
 			b:SetPoint("LEFT", (k - 1) * 52, 0)
+			b.ground = "dark"
 			b.glow = UI.Tex(b, "glow", "BACKGROUND", 0, C.gold, 1) b.glow:SetSize(76, 76) b.glow:SetPoint("CENTER")
 			b.fill = UI.Tex(b, nil, "BORDER", 0, 0.12, 0.09, 0.07) b.fill:SetPoint("TOPLEFT", 4, -4) b.fill:SetPoint("BOTTOMRIGHT", -4, 4)
 			b.t = UI.Tex(b, "on_kopf", "ARTWORK") b.t:SetPoint("TOPLEFT", 4, -4) b.t:SetPoint("BOTTOMRIGHT", -4, 4)

@@ -104,15 +104,16 @@ local function create()
 			c.state:SetTextColor(col[1], col[2], col[3], on and 1 or 0.7)
 		end
 	end
-	local first, more = UI.Frame(step[2], 900, 600), UI.Frame(step[2], 900, 600)
-	first:SetPoint("CENTER") more:SetPoint("CENTER") more:Hide()
-	local at = 0
+	-- drei Seiten: Drachen, klassische Fenster, schlichte
+	local pages, count = {}, { 0, 0, 0 }
+	for i = 1, 3 do pages[i] = UI.Frame(step[2], 900, 600) pages[i]:SetPoint("CENTER") pages[i]:SetShown(i == 1) end
+	UI.StyleCards = cards
 	for i, st in ipairs(ns.STYLES) do do
-		local later = st.plain or st.flat -- zweite Seite
-		local slot = later and at + 1 or i
-		if later then at = slot end
-		local c = UI.Frame(later and more or first, 434 * K, 246 * K, "Button")
-		c:SetPoint("TOPLEFT", spot(slot))
+		local pg = st.flat and 3 or st.plain and 2 or 1
+		count[pg] = count[pg] + 1
+		local c = UI.Frame(pages[pg], 434 * K, 246 * K, "Button")
+		if pg == 3 then c:SetPoint("CENTER", (count[3] - 1.5) * 290, -14) else c:SetPoint("TOPLEFT", spot(count[pg])) end
+		c.ground = st.light and "light" or "dark" -- jede Karte zeigt ihren eigenen Style
 		c.glow = UI.Tex(c, "glow", "BACKGROUND", 0, st.glow, 0.9)
 		c.glow:SetBlendMode("ADD") c.glow:SetSize(400, 260) c.glow:SetPoint("CENTER")
 		if st.art and st.plain then
@@ -127,6 +128,7 @@ local function create()
 		else c.pic = UI.Tex(c, "w_" .. st.id, "ARTWORK") c.pic:SetAllPoints() end
 		local n = UI.Text(c, 15, st.name, C.gold, UI.DISPLAY) n:SetPoint("CENTER", 62, 32)
 		local m = UI.Text(c, 11.5, MOTTO[st.id] or st.motto or "", C.white) m:SetPoint("CENTER", 62, -14)
+		c.name, c.motto = n, m
 		c.state = UI.Text(c, 11.5, "", C.white) c.state:SetPoint("CENTER", 62, -42)
 		c.ok = UI.Tex(c, "i_check", "OVERLAY", 0, C.green, 1) c.ok:SetSize(15, 15) c.ok:SetPoint("RIGHT", c.state, "LEFT", -5, 0)
 		if st.art and st.plain then -- Text in die Mitte des kleinen Bildschirms
@@ -147,12 +149,10 @@ local function create()
 		end)
 		cards[st.id] = c
 	end end
-	-- zweite Seite mit weiteren Styles
 	local flip
-	flip = UI.Button(step[2], 230, 46, "Mehr Styles", "glass", nil, function()
-		first:SetShown(not first:IsShown()) more:SetShown(not first:IsShown())
-		flip:Text(first:IsShown() and "Mehr Styles" or "Drachen")
-	end, 16)
+	local NEXT, open = { "Mehr Styles", "Dunkel und Hell", "Drachen" }, 1
+	local function turn(i) open = i for k, p in ipairs(pages) do p:SetShown(k == i) end flip:Text(NEXT[i]) end
+	flip = UI.Button(step[2], 230, 46, NEXT[1], "glass", nil, function() turn(open % 3 + 1) end, 16)
 	flip:SetPoint("TOPLEFT", 126, -471)
 	mark()
 	-- Rahmen an oder aus zeigt die dritte Seite nur für die sechs Drachen

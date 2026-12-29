@@ -31,7 +31,7 @@ return {
 	["steht zur Auswahl, die anderen bleiben in ihrer Reihenfolge"] = function(T)
 		local c = Client.New(W.New(), "Anna", {})
 		local ids = {} for i, s in ipairs(c.ns.STYLES) do ids[i] = s.id end
-		T.eq(table.concat(ids, " "), "on al ys de ma no az ho la ne kr nd")
+		T.eq(table.concat(ids, " "), "on al ys de ma no az ho la ne kr nd hl")
 		T.eq(c.ns.STYLES[12].name, "Dunkel") T.eq(c.ns.db.opts.style, "on")
 	end,
 	["alle Bilder und Schriften sind da"] = function(T)

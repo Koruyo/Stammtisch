@@ -53,6 +53,13 @@ ns.STYLES[#ns.STYLES + 1] = { id = "nd", name = "Dunkel", motto = "Schlicht, mit
 	tone = { gold = { 0.40, 0.70, 1 }, title = { 0.97, 0.98, 1 }, label = { 0.99, 0.97, 0.99 }, sign = { 0.93, 0.96, 1 }, text = { 0.92, 0.93, 0.96 }, cream = { 0.88, 0.90, 0.95 },
 		sand = { 0.79, 0.80, 0.85 }, dim = { 0.66, 0.67, 0.73 }, note = { 0.72, 0.73, 0.79 }, faint = { 0.52, 0.53, 0.59 } },
 	snd = { ring = "bell", win = "harp", msg = "page", notify = "bell", online = "bell", lose = "stone", draw = "stone", breath = "tap", fall = "stone", place = "tap", move = "tap" } }
+-- Hell: derselbe Aufbau mit hellem Glas. Er übernimmt die Schriftfarben von „Dunkel", UI.Ink macht sie auf hellem Grund dunkel
+do
+	local st = {}
+	for k, v in pairs(ns.STYLES[#ns.STYLES]) do st[k] = v end
+	st.id, st.name, st.motto, st.light = "hl", "Hell", "Hell, mit Glas.", true
+	ns.STYLES[#ns.STYLES + 1] = st
+end
 function ns.Style()
 	for _, s in ipairs(ns.STYLES) do if s.id == ns.db.opts.style then return s end end
 	return ns.STYLES[1]
