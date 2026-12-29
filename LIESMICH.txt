@@ -1,4 +1,4 @@
-Stammtisch 1.0 für World of Warcraft: Forever (Interface 16001)
+Stammtisch 1.1 für World of Warcraft: Forever (Interface 16001)
 
 Installation
 1. Spiel beenden.
@@ -10,12 +10,25 @@ Installation
 Öffnen: Knopf an der Minimap, /handy oder eine Taste unter Optionen > Tastenbelegung
 
 Befehle (/stammtisch geht auch)
-/handy chat    direkt zu einer Seite: apps, chat, spiele, gruppe, woche, rank, ttt, ssp, vier, dame, murmel, schub, schach, raub, schiff, kniffel, flug
+/handy chat    direkt zu einer Seite: apps, chat, spiele, gruppe, woche, rank, ttt, ssp, vier, dame, murmel, schub, schach, raub, schiff, kniffel, flug, hoch, tod, muenze
+/handy deckel  wer wem wie viel Gold schuldet
+/handy goldtest   Spielen um Gold allein ausprobieren, mit einem gespielten Gegner und gespieltem Handel
 /handy start   Einführung und Style-Auswahl noch einmal zeigen
 /handy test    Grafik-Test: zeigt, welche WoW-Grafiken dein Client hat
 /handy reset   Position von Handy und Schwebeknopf zurücksetzen
 /handy wochentest   zeigt, was dein Client zur Wochenquest meldet
 /handy info    zeigt, mit wem die Verbindung steht. Bei Problemen diese Zeilen weitergeben.
+
+Neu in 1.1
+Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, loslassen zum Werfen. Ein kurzer Klick wirft auch.
+Um Gold spielen: Vor dem Einladen "Um Gold spielen" anhaken und den Einsatz eintragen. Der andere sieht ihn und muss zustimmen.
+Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis schon beim Start fest, Aufgeben oder Ausloggen ändert nichts.
+Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.
+Handeln: Unter dem Handelsfenster steht, wer wem noch wie viel geben muss. Gezahltes Gold zieht das Addon vom Deckel ab.
+Das Addon bewegt kein Gold, es zählt nur mit. Ins Handelsfenster legt ihr es selbst.
+Goldspiele und Glücksspiele brauchen auf beiden Seiten Version 1.1.
+Unter Einstellungen lassen sich Goldspiele ausschalten und ein Höchsteinsatz festlegen.
+Neuer Style "Dunkel": schlicht, mit Glas und flachen Symbolen.
 
 Gut zu wissen
 Üben gegen Gobbo: Vor jeder Partie wählst du Leicht oder Schwer. Übungsspiele zählen nicht für die Bestenliste.

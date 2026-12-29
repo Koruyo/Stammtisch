@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffc845Stammtisch|r
-## Notes: Gilden-Messenger wie früher, mit vierzehn Spielen, Gruppensuche und Wochenliste. /handy
-## Notes-deDE: Gilden-Messenger wie früher, mit vierzehn Spielen, Gruppensuche und Wochenliste. /handy
+## Notes: Gilden-Messenger wie früher, mit vierzehn Spielen (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
+## Notes-deDE: Gilden-Messenger wie früher, mit vierzehn Spielen (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
 ## Author: Eure Gilde
-## Version: 1.0.0
+## Version: 1.1.0
 ## Category: Guild
 ## IconTexture: Interface\Icons\INV_Drink_05
 ## SavedVariables: StammtischDB
