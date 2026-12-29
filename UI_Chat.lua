@@ -312,7 +312,7 @@ local function buildTalk()
 			sub:SetTextColor(col[1], col[2], col[3])
 		end
 		f.strip = nil
-		for _, g in ipairs(ns.GAMES) do
+		for _, g in ipairs(ns.PLAY) do
 			local m = ns.matches[g]
 			if m and m.opp == peer and m.state == "play" and (not f.strip or ns.MyTurn(m)) then f.strip = g end
 		end
@@ -365,7 +365,7 @@ local function buildTalk()
 	f.faces = faces
 
 	-- Spiel vorschlagen
-	local games = UI.Frame(f, W - 24, 290)
+	local games = UI.Frame(f, W - 24, 350)
 	games:SetPoint("TOP", 0, -86)
 	games:SetFrameLevel(log:GetFrameLevel() + 20)
 	games:EnableMouse(true)
@@ -384,10 +384,10 @@ local function buildTalk()
 			b:SetAlpha(can and 1 or 0.3)
 		end
 	end
-	for i, g in ipairs(ns.GAMES) do
+	for i, g in ipairs(ns.PLAY) do
 		local b = UI.Frame(games, 60, 64, "Button")
 		games.b[g] = b
-		b:SetPoint("TOPLEFT", 8 + ((i - 1) % 4) * 63, -70 - math.floor((i - 1) / 4) * 71)
+		b:SetPoint("TOPLEFT", 8 + ((i - 1) % 4) * 63, -70 - math.floor((i - 1) / 4) * 69)
 		local ic = UI.Icon(b, 44, g)
 		ic:SetPoint("TOP", 0, 0)
 		local t = UI.Text(b, 9.5, ns.GAME_NAME[g], C.white) t:SetPoint("BOTTOM", 0, 3)

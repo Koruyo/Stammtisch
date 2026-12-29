@@ -62,11 +62,11 @@ local function buildHome()
 	end
 	local function refresh()
 		local turn, run = 0, 0
-		for _, g in ipairs(ns.GAMES) do
+		for _, g in ipairs(ns.PLAY) do
 			if ns.matches[g] then run = run + 1 end
 			if UI.NeedsMe(g) then turn = turn + 1 end
 		end
-		tiles.hub:Info(turn > 0 and "Du bist dran" or run == 1 and "1 Spiel läuft" or run > 0 and run .. " Spiele laufen" or #ns.GAMES .. " Spiele", turn > 0, turn > 0)
+		tiles.hub:Info(turn > 0 and "Du bist dran" or run == 1 and "1 Spiel läuft" or run > 0 and run .. " Spiele laufen" or #ns.PLAY .. " Spiele", turn > 0, turn > 0)
 		local wait, n = 0, #ns.SearchList()
 		for _, a in ipairs(ns.Applicants()) do if a.st == "wait" then wait = wait + 1 end end
 		tiles.group:Info(wait > 0 and (wait == 1 and "1 möchte mit" or wait .. " möchten mit") or ns.search and "Deine Suche läuft" or n == 1 and "1 Gruppe sucht" or n > 0 and n .. " Gruppen suchen" or "Gerade keine Suche",

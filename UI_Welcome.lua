@@ -6,7 +6,7 @@ local TEX = ns.PATH .. "Textures\\"
 local K = 900 / 1536 -- Fenstergröße zu Bildgröße
 
 local INFO = {
-	{ "hub", "Spielen", "Elf Spiele gegen Gilde und Freunde, zum Beispiel Drachenschach. Zum Üben gibt es einen Bot." },
+	{ "hub", "Spielen", "Vierzehn Spiele gegen Gilde und Freunde, zum Beispiel Drachenschach. Zum Üben gibt es einen Bot." },
 	{ "chat", "Chatten", "Eigener Gildenchat, private Nachrichten und Anrufe. Freunde fügst du mit ihrer Nummer hinzu." },
 	{ "group", "Gruppensuche", "Sag Gilde und Freunden, wohin du willst und wer noch fehlt. Mit einem Klick lädst du ein." },
 	{ "week", "Wochenliste", "Sieh, wer die Wochenquest aus Booty Bay schon hat und welcher Dungeon noch fehlt." },

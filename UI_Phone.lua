@@ -11,9 +11,9 @@ local phone, screen, bubble, toast
 local decks = {
 	main = { keys = { "chat", "apps", "rank" }, icons = { "chat", "apps", "rank" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 0, show = 3 },
 	apps = { keys = { "hub", "group", "week", "deckel" }, icons = { "hub", "group", "week", "deckel" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 1, show = 4, back = "apps" },
-	games = { keys = ns.GAMES, icons = {}, pages = {}, dock = {}, pos = 1, cur = 1, depth = 2, show = 5, back = "hub" },
+	games = { keys = ns.PLAY, icons = {}, pages = {}, dock = {}, pos = 1, cur = 1, depth = 2, show = 5, back = "hub" },
 }
-for i, g in ipairs(ns.GAMES) do decks.games.icons[i] = g end
+for i, g in ipairs(ns.PLAY) do decks.games.icons[i] = g end
 local WHERE = {}
 for name, d in pairs(decks) do for i, k in ipairs(d.keys) do WHERE[k] = { deck = name, i = i } end end
 local ALIAS = { guild = "chat", spiele = "hub", gruppe = "group", woche = "week" }
@@ -152,7 +152,7 @@ end
 
 function UI.Badges()
 	local waiting = 0
-	for i, g in ipairs(ns.GAMES) do
+	for i, g in ipairs(ns.PLAY) do
 		local need = UI.NeedsMe(g)
 		decks.games.dock[i].badge:SetShown(need)
 		if need then waiting = waiting + 1 end
@@ -227,7 +227,7 @@ function ns.TogglePhone()
 	if phone:IsShown() then ns.ClosePhone() return end
 	-- direkt dorthin, wo man gebraucht wird
 	if ns.Unread() > 0 and UI.lastPeer then ns.OpenPhone("chat") UI.OpenChat(UI.lastPeer) return end
-	for _, g in ipairs(ns.GAMES) do
+	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
 		if m and ns.MyTurn(m) and not UI.WindowShown(g) then ns.OpenPhone(g) return end
 	end

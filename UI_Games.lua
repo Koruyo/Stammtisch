@@ -9,6 +9,7 @@ UI.PROPS = {
 	ttt = { "x", "o" }, ssp = { "rock", "paper", "scissors" }, vier = { "disc1", "disc2" }, dame = { "man1", "man2" },
 	murmel = { "marble1", "marble2" }, schub = { "g1", "g2", "g3" }, raub = { "cwP", "cbN" }, schach = { "cwQ", "cbK" },
 	schiff = { "boot", "treffer" }, kniffel = { "d5", "d3", "d6" }, flug = { "welpe", "welpe2" },
+	hoch = { "d6", "d3" }, tod = { "tod" }, muenze = { "kopf", "zahl" },
 }
 UI.HINT = {
 	ttt = { c = "Drei in einer Reihe gewinnt.", e = "Jeder hat nur 3 Steine, der älteste verschwindet." },
@@ -21,6 +22,9 @@ UI.HINT = {
 	schiff = { c = "Versenke alle fünf Schiffe.", t = "Wer trifft, darf gleich nochmal schießen." },
 	kniffel = { k = "Sieben Felder nach Wahl.", l = "Alle 13 Felder, oben gibt es Bonus." },
 	flug = { ["1"] = "Beide fliegen dieselbe Strecke.", ["3"] = "Drei Strecken, alles wird addiert." },
+	hoch = { ["1"] = "Die höhere Augenzahl gewinnt.", ["2"] = "Die höhere Summe gewinnt." },
+	tod = { ["100"] = "Würfelt euch runter. Wer die 1 wirft, verliert.", ["1000"] = "Langer Weg nach unten. Wer die 1 wirft, verliert." },
+	muenze = { ["1"] = "Wer einlädt, hat Kopf, der andere Zahl.", ["3"] = "Wer einlädt, hat Kopf. Zwei Treffer gewinnen." },
 	schach = { c = "Setz den König matt.", h = "Matt, oder König auf eins der vier Mittelfelder." },
 }
 
@@ -92,12 +96,13 @@ local function buildIdle(page, game)
 	float()
 	f:SetScript("OnUpdate", function(_, dt) time = time + dt float() end)
 
-	-- eigene Werte
+	-- eigene Werte, bei Glücksspielen der offene Deckel
+	local luck = ns.GAMBLE[game]
 	local stats = UI.Panel(f, W - 32, 52, 18)
 	stats:SetPoint("TOP", 0, -246)
 	local vals = {}
-	for i, n in ipairs({ "Punkte", "Siege", "Beste Serie" }) do
-		local x = (i - 2) * 84
+	for i, n in ipairs(luck and { "Du bekommst", "Du schuldest" } or { "Punkte", "Siege", "Beste Serie" }) do
+		local x = luck and (i - 1.5) * 122 or (i - 2) * 84
 		vals[i] = UI.Text(stats, 20, "0", C.white, UI.DISPLAY)
 		vals[i]:SetPoint("CENTER", x, 8)
 		local l = UI.Text(stats, 11, n, C.white)
@@ -137,7 +142,7 @@ local function buildIdle(page, game)
 	local bw, bh, by = (W - 32 - 10) / 2, row and 34 or 44, row and -443 or -428
 	local guild = UI.Button(f, bw, bh, "Kontakte", "glass", "chat", function() UI.GoKey("chat") end)
 	guild:SetPoint("TOPLEFT", 16, by)
-	local bot = UI.Button(f, bw, bh, "Üben", "glass", "bot", function() UI.AskLevel(game) end)
+	local bot = UI.Button(f, bw, bh, "Üben", "glass", "bot", function() if luck then ns.StartBot(game, "e") else UI.AskLevel(game) end end)
 	bot:SetPoint("TOPRIGHT", -16, by)
 
 	-- im großen Fenster spielen, gilt für alle Spiele
@@ -162,9 +167,18 @@ local function buildIdle(page, game)
 			end
 		end
 	end)
-	function f:Refresh()
+	function f:Stats()
+		if luck then
+			local _, get, owe = ns.Deckel.List()
+			for i, v in ipairs({ get, owe }) do vals[i]:SetText(ns.GoldText(v)) UI.Fit(vals[i], 116, 17, UI.DISPLAY) end
+			return
+		end
 		local s = ns.MyRecord()[game]
 		vals[1]:SetText(s.r) vals[2]:SetText(s.w) vals[3]:SetText(s.b)
+	end
+	if luck then ns.On("DECKEL", function() f:Stats() end) end
+	function f:Refresh()
+		f:Stats()
 		local p = ns.pending[game]
 		f.left = nil
 		go:Enable2(not ns.accepting[game])
@@ -243,7 +257,7 @@ local function buildTable(page, game)
 		if not m then return end
 		if ns.CanLeave(m) then ns.LeaveIdle(game) return end
 		if m.bot or m.moves == 0 or GetTime() - sure < 4 then sure = 0 ns.Forfeit(game)
-		else sure = GetTime() ns.Fire("NOTICE", "Aufgeben zählt als Niederlage. Nochmal tippen zum Bestätigen.") end
+		else sure = GetTime() ns.Fire("NOTICE", m.fate and "Das Ergebnis steht schon fest. Nochmal tippen zum Beenden." or "Aufgeben zählt als Niederlage. Nochmal tippen zum Bestätigen.") end
 	end)
 	f.flag:SetPoint("LEFT", f.nudge, "RIGHT", 7, 0)
 	f.pop = UI.Button(f, bw, 44, nil, "gold", "big", function() UI.TogglePop(game) end)
@@ -279,6 +293,10 @@ local function buildTable(page, game)
 		f.b:Set(m.opp, m.oppClass, m.bot)
 		f.an:SetText(ns.Short(ns.me)) f.bn:SetText(m.oppName) UI.Fit(f.an, 68, 12) UI.Fit(f.bn, 68, 12)
 		f.ap:SetText(m.bot and "" or m.myRating) f.bp:SetText(m.bot and ns.LEVELS[m.level] or m.rated and m.oppRating or "Freund")
+		if m.plan then -- Glücksspiel: keine Punkte, beim Münzwurf die Seite
+			local coin = game == "muenze"
+			f.ap:SetText(coin and UI.COINSIDE[m.host and 1 or 2] or "") f.bp:SetText(coin and UI.COINSIDE[m.host and 2 or 1] or "")
+		end
 	end
 	-- Kommt eine Nachricht länger nicht durch, sieht man das
 	local late = UI.Text(f, 11, "", C.gold)
@@ -355,12 +373,13 @@ local function buildResult(page, game)
 		title:SetTextColor(col[1], col[2], col[3])
 		sub:SetText(m.reason or (win and (m.bot and (m.level == "h" and "Gobbo auf Schwer geschlagen!" or "Geschafft! Trau dich an Schwer.") or "Stark gegen " .. m.oppName .. "!"))
 			or (lose and (m.oppName .. " war diesmal besser.")) or "Keiner gibt nach.")
+		if m.plan and not m.reason then sub:SetText(win and "Das Glück war auf deiner Seite." or m.oppName .. " hatte mehr Glück.") end
 		local up = m.stake and 1 or 0
 		title:SetPoint("CENTER", f, "TOP", 0, -264 + up * 10)
 		sub:SetPoint("CENTER", f, "TOP", 0, -298 + up * 14)
 		pts:SetPoint("CENTER", f, "TOP", 0, -334 + up * 21)
 		local e = m.stake and ns.Deckel.Get(m.opp)
-		gold:SetText(m.stake and ((win or lose) and m.stake .. " Gold kommen auf den Deckel" or "Der Einsatz zählt nicht") or "")
+		gold:SetText(m.stake and ((win or lose) and m.stake .. (m.fate and " Gold stehen auf dem Deckel" or " Gold kommen auf den Deckel") or "Der Einsatz zählt nicht") or "")
 		UI.Fit(gold, W - 30, 14, UI.DISPLAY)
 		debt:SetText(m.stake and (e and e.b ~= 0 and UI.DebtText(m.opp, e.b, true) or "Zwischen euch ist nichts offen.") or "")
 		UI.Fit(debt, W - 30, 11.5)
@@ -372,7 +391,7 @@ local function buildResult(page, game)
 				pts.t:SetText((m.delta >= 0 and "+" or "") .. m.delta .. "  =  " .. math.floor(v + 0.5))
 			end, "out", nil, 0.5)
 		end
-		local WINART = { schiff = { "x", "o" }, kniffel = { "d6", "d5" }, flug = { "welpe", "welpe2" }, vier = { "disc1", "disc2" }, dame = { "king1", "king2" }, murmel = { "marble1", "marble2" }, schub = { "g1", "g6" }, raub = { m.beg == 1 and "cwN" or "cbN", m.beg == 1 and "cbN" or "cwN" }, schach = { m.beg == 1 and "cwK" or "cbK", m.beg == 1 and "cbK" or "cwK" } }
+		local WINART = { hoch = { "d6", "d3" }, tod = { "king1", "tod" }, muenze = m.host and { "kopf", "zahl" } or { "zahl", "kopf" }, schiff = { "x", "o" }, kniffel = { "d6", "d5" }, flug = { "welpe", "welpe2" }, vier = { "disc1", "disc2" }, dame = { "king1", "king2" }, murmel = { "marble1", "marble2" }, schub = { "g1", "g6" }, raub = { m.beg == 1 and "cwN" or "cbN", m.beg == 1 and "cbN" or "cwN" }, schach = { m.beg == 1 and "cwK" or "cbK", m.beg == 1 and "cbK" or "cwK" } }
 		local file = "disc1"
 		if WINART[game] then file = WINART[game][lose and 2 or 1]
 		elseif game == "ttt" then file = lose and m.oppMark or m.myMark or "x"
@@ -614,7 +633,7 @@ end
 ---------------------------------------------------------------- Seiten zusammensetzen
 function UI.BuildGames()
 	local view = {}
-	for _, game in ipairs(ns.GAMES) do
+	for _, game in ipairs(ns.PLAY) do
 		local page = UI.NewPage(game, ns.GAME_NAME[game])
 		local v = { page = page }
 		v.idle, v.tab, v.res = buildIdle(page, game), buildTable(page, game), buildResult(page, game)
@@ -630,7 +649,7 @@ function UI.BuildGames()
 		elseif m.roll and m.state == "play" then t:SetText("Der höhere Würfel beginnt")
 		elseif m.state == "over" then t:SetText("")
 		elseif game ~= "ssp" then
-			t:SetText(m.turn == 1 and (view[game].board.Prompt and view[game].board:Prompt(m) or "Du bist dran") or m.oppName .. " überlegt ...")
+			t:SetText(m.turn == 1 and (view[game].board.Prompt and view[game].board:Prompt(m) or "Du bist dran") or m.oppName .. (m.plan and " ist dran ..." or " überlegt ..."))
 		elseif m.phase == "pick" then
 			t:SetText(not m.myPick and (ns.OppReady(m) and m.oppName .. " hat gewählt" or "Runde " .. m.round .. ": wähle!") or "Warte auf " .. m.oppName .. " ...")
 		end
@@ -664,10 +683,10 @@ function UI.BuildGames()
 		end
 		if game == "ssp" then arena:Refresh(m) elseif v.board.Refresh then v.board:Refresh(m) end
 	end
-	for _, g in ipairs(ns.GAMES) do refresh(g) end
+	for _, g in ipairs(ns.PLAY) do refresh(g) end
 
 	ns.On("MATCH", refresh)
-	ns.On("RECORDS", function() for _, g in ipairs(ns.GAMES) do if not ns.matches[g] then refresh(g) end end end)
+	ns.On("RECORDS", function() for _, g in ipairs(ns.PLAY) do if not ns.matches[g] then refresh(g) end end end)
 	ns.On("START", function(m)
 		local v = view[m.game]
 		v.res:Hide() v.tab.menu:Hide()
@@ -696,7 +715,7 @@ function UI.BuildGames()
 	end)
 	-- Chatnachricht des Gegners erscheint als Sprechblase am Brett
 	function UI.SayInGame(peer, text)
-		for _, g in ipairs(ns.GAMES) do
+		for _, g in ipairs(ns.PLAY) do
 			local m = ns.matches[g]
 			if m and m.opp == peer and UI.Visible(g) and not view[g].res:IsShown() then
 				view[g].tab:Say(2, text)

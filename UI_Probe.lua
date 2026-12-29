@@ -31,7 +31,7 @@ local function create()
 	local IN = WW - 36
 	-- Spiel und Einsatz
 	local list, icons = {}, {}
-	for _, g in ipairs(ns.GAMES) do if ns.GOLD[g] then list[#list + 1] = g icons[#icons + 1] = { icon = g } end end
+	for _, g in ipairs(ns.PLAY) do if ns.GOLD[g] then list[#list + 1] = g icons[#icons + 1] = { icon = g } end end
 	local game = list[1]
 	local name
 	local seg = UI.Segment(win, IN, 32, icons, function(i) game = list[i] name:SetText(ns.GAME_NAME[game]) end)

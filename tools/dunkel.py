@@ -140,7 +140,7 @@ S5 = S.replace('"4"', '"5"')
 F = 'fill="#fff"'
 def dots(*p, r=3.4, c="#fff"): return "".join('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (x, y, r, c) for x, y in p)
 def text(t, y=43, s=30): return '<text x="32" y="%g" font-family="Adwaita Sans" font-weight="700" font-size="%g" text-anchor="middle" fill="#fff">%s</text>' % (y, s, t)
-BLUE, GREEN, ORANGE, YELLOW, GRAY, PURPLE, TEAL, RED, PINK, INDIGO = ("2f95ff", "0060df"), ("4ade72", "1f9e46"), ("ffa63d", "e06c00"), ("ffd23f", "d99a00"), ("a0a2ab", "5d5f68"), ("c07bff", "7a35d6"), ("4fd3e6", "138aa3"), ("ff7a70", "d92b2b"), ("ff7db4", "d92f74"), ("8583ff", "4640cf")
+BLUE, GREEN, ORANGE, YELLOW, GRAY, PURPLE, TEAL, RED, PINK, INDIGO, DARK = ("2f95ff", "0060df"), ("4ade72", "1f9e46"), ("ffa63d", "e06c00"), ("ffd23f", "d99a00"), ("a0a2ab", "5d5f68"), ("c07bff", "7a35d6"), ("4fd3e6", "138aa3"), ("ff7a70", "d92b2b"), ("ff7db4", "d92f74"), ("8583ff", "4640cf"), ("70737f", "2c2e38")
 ICON = {
     "chat": (GREEN, f'<path {F} d="M32 14c-11.6 0-20 7.2-20 16.4 0 5.300 2.900 9.900 7.300 12.900-.3 2.700-1.500 5-3.300 6.900 3.900-.3 7.400-1.700 10.100-3.900 1.900.4 3.900.6 5.900.6 11.600 0 20-7.300 20-16.500S43.600 14 32 14z"/>'),
     "hub": (BLUE, f'<path {F} d="M21 22h22c7 0 10.500 6 11.500 14 .8 6.500-1 11-5.200 11-3.600 0-5.300-3.300-7.300-6H22c-2 2.700-3.700 6-7.300 6-4.200 0-6-4.500-5.200-11C10.500 28 14 22 21 22z"/><path fill="none" stroke="#0a63d8" stroke-width="3.4" stroke-linecap="round" d="M22 27v8M18 31h8"/>' + dots((40, 34), (45, 29), r=2.5, c="#0a63d8")),
@@ -172,6 +172,9 @@ ICON = {
     "kniffel": (GREEN, f'<rect x="14" y="14" width="36" height="36" rx="9" {F}/>' + dots((24, 24), (40, 24), (32, 32), (24, 40), (40, 40), r=3.8, c="#1f9e46")),
     "zufall": (PURPLE, f'<path {S} d="M12 22h8c10 0 13 20 23 20h7M12 42h8c4 0 7-3 9.500-7M35 28c2-3.500 4.500-6 8-6h7M46 16.500l5.500 5.500-5.500 5.500M46 36.500l5.500 5.500-5.500 5.500"/>'),
     "flug": (ORANGE, f'<path {F} d="M53 11L9 29l14 6.500zM53 11L27.500 38.500V52l7.500-9 9.500 5z"/>'),
+    "hoch": (PINK, f'<rect x="11" y="24" width="27" height="27" rx="7" {F}/>' + dots((18.5, 31.5), (30.5, 31.5), (24.5, 37.5), (18.5, 43.500), (30.5, 43.500), r=2.9, c="#d92f74") + f'<path {S5} d="M46 43V17M38 24l8-8 8 8"/>'),
+    "tod": (DARK, f'<path {F} d="M32 11c-11.500 0-19 7.500-19 18 0 6 2.500 10 7 13v7c0 1.700 1.300 3 3 3h18c1.700 0 3-1.300 3-3v-7c4.500-3 7-7 7-13 0-10.500-7.500-18-19-18z"/>' + dots((24.500, 30), (39.500, 30), r=4.8, c="#2c2e38") + '<path fill="#2c2e38" d="M32 36l3.200 6h-6.400z"/><path fill="none" stroke="#2c2e38" stroke-width="2.600" stroke-linecap="round" d="M28 47v5M36 47v5"/>'),
+    "muenze": (TEAL, f'<circle cx="23.500" cy="25" r="13.500" fill="#fff" fill-opacity=".5"/><circle cx="37" cy="37" r="16.500" fill="#fff" stroke="#1c93ab" stroke-width="2.500"/>' + '<path fill="none" stroke="#138aa3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M33.500 32.500l4.500-4v17"/>'),
     "tank": (BLUE, f'<path {F} d="M32 11l18 6v14c0 11-7 18-18 22-11-4-18-11-18-22V17z"/>'),
     "heal": (GREEN, f'<path {F} d="M26 13h12v13h13v12H38v13H26V38H13V26h13z"/>'),
     "dps": (RED, f'<path {F} d="M51 11l-2 11-21 21-7-7 21-21z"/><path {S5} d="M17 33l14 14M23 41L13 51"/>'),

@@ -151,7 +151,8 @@ function UI.DiceTable(parent, w, h, edge, count)
 	---------------- Hand und Flug: gerechnet wird in Physik.lua, in Würfelkanten
 	local Y = SY * px -- Punkte je Kante in die Tiefe
 	local phys, grip
-	function t:Bounds(topY) phys = ns.Phys.New({ w = (w - 10) / px, h = (h - 10) / Y, top = topY and topY / Y }) end
+	-- topY: darüber fliegt nichts hin. lowY: darunter bleibt nichts liegen, side: Abstand zum Rand in Kanten
+	function t:Bounds(topY, lowY, side) phys = ns.Phys.New({ w = (w - 10) / px, h = (h - 10) / Y, top = topY and topY / Y, low = lowY and lowY / Y, edge = side }) end
 	t:Bounds()
 	-- Maus von der Tischmitte aus, in Punkten des Tisches
 	local function mouse()

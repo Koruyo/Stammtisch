@@ -64,7 +64,7 @@ ns.Rules.hoch = rules(function(m, _, info)
 	info.round = math.ceil(m.moves / 2)
 	info.tie = m.moves % 2 == 0 and not info.last
 	-- mit Flug dauert es, bis der Tisch meldet, dass alles liegt (ns.Rest)
-	info.time = (info.aim and ns.TOSS_MAX or 1.4) + (info.tie and 1.8 or 0.3)
+	info.time = (info.aim and ns.TOSS_MAX or 1.4) + (info.tie and 1.8 or info.last and 0.8 or 0.3)
 end, function() return "w" .. ns.Phys.Aim(math.random() * 8 - 7, math.random() * 6 - 3) end)
 ns.Rules.tod = rules(function(_, _, info) info.time = 1.4 end)
 ns.Rules.muenze = rules(function(m, _, info, s)

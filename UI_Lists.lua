@@ -211,10 +211,10 @@ end
 ---------------------------------------------------------------- Startbildschirm mit den Spielen
 local function buildHub()
 	local page = UI.NewPage("hub", "Spiele")
-	local H, GAP = 98, 7
+	local H, GAP = 77, 6
 	local tiles = {}
 	local tilesOf = {}
-	for i, g in ipairs(ns.GAMES) do tilesOf[i] = g end
+	for i, g in ipairs(ns.PLAY) do tilesOf[i] = g end
 	tilesOf[#tilesOf + 1] = "zufall"
 	for i, g in ipairs(tilesOf) do
 		local wide = false
@@ -228,19 +228,19 @@ local function buildHub()
 		local glow = UI.Tex(face, "glow", "BORDER", 0, C.white, 0.35)
 		glow:SetBlendMode("ADD")
 		UI.OnStyle(function(s) glow:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.38) end)
-		glow:SetSize(84, 84)
+		glow:SetSize(72, 72)
 		glow:SetPoint("CENTER", wide and 62 or 0, 10)
 		local art = {}
 		local list = UI.PROPS[g] or { "zufall" }
 		for k, id in ipairs(list) do
-			local z = #list > 2 and 23 or #list == 1 and 42 or 33
+			local z = #list > 2 and 23 or #list == 1 and 36 or 31
 			local t = UI.Piece(face, z, id)
-			t:SetPoint("CENTER", (k - (#list + 1) / 2) * (z + (#list > 2 and 1 or 3)), 13)
+			t:SetPoint("CENTER", (k - (#list + 1) / 2) * (z + (#list > 2 and 1 or 3)), 12)
 			art[k] = { t = t, z = z }
 		end
 		local name = UI.Text(face, 11, ns.GAME_NAME[g] or "Zufall", C.title)
 		if (ns.GAME_NAME[g] or ""):find(" ") then name:SetWordWrap(true) name:SetWidth(TW - 8) else UI.Fit(name, TW - 8, 11) end
-		name:SetPoint("CENTER", face, "BOTTOM", 0, 24)
+		name:SetPoint("CENTER", face, "BOTTOM", 0, 18)
 		local pill = UI.Tag(b, 60, 22, 11)
 		pill:SetPoint("TOP", 0, 8)
 		pill:SetFrameLevel(face:GetFrameLevel() + 8)
@@ -249,7 +249,7 @@ local function buildHub()
 		b:SetScript("OnLeave", function() UI.Tween("hub" .. i, 0.2, 1.12, 1, zoom) face:SetPoint("TOP", 0, 0) end)
 		b:SetScript("OnMouseDown", function() face:SetPoint("TOP", 0, -4) end)
 		b:SetScript("OnMouseUp", function() face:SetPoint("TOP", 0, 0) end)
-		b:SetScript("OnClick", function() ns.Sound("tap") UI.GoKey(g == "zufall" and ns.GAMES[math.random(#ns.GAMES)] or g) end)
+		b:SetScript("OnClick", function() ns.Sound("tap") UI.GoKey(g == "zufall" and ns.PLAY[math.random(#ns.PLAY)] or g) end)
 		if g == "zufall" then pill:Hide() else tiles[g] = pill end
 	end
 	local function refresh()

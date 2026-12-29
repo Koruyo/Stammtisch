@@ -42,7 +42,8 @@ local P = {}
 P.__index = P
 -- w, h: Breite und Tiefe, top: weiter hinten landet nichts
 function Phys.New(o)
-	return setmetatable({ x = o.w / 2 - 0.5, lo = 0.5 - o.h / 2, hi = math.min(o.h / 2, o.top or o.h / 2) - 0.5, list = {}, acc = 0 }, P)
+	return setmetatable({ x = o.w / 2 - 0.5, lo = 0.5 - o.h / 2, hi = math.min(o.h / 2, o.top or o.h / 2) - 0.5, list = {}, acc = 0,
+		wide = o.w / 2 - (o.edge or 0.5), low = o.low and o.low + 0.5 or 0.5 - o.h / 2 }, P) -- wide, low: hier dürfen sie liegen bleiben
 end
 function P:Add(b)
 	for _, o in ipairs(self.list) do if o == b then return end end
@@ -118,7 +119,7 @@ function P:Land(b)
 		for _, turn in ipairs(TURN) do
 			for _, d in ipairs(far) do
 				local x, y = b.x + math.cos(a + turn) * d, b.y + math.sin(a + turn) * d
-				if room < GAP and math.abs(x) <= self.x and y >= self.lo and y <= self.hi then
+				if room < GAP and math.abs(x) <= self.wide and y >= self.low and y <= self.hi then
 					local near = 99
 					for _, o in ipairs(self.list) do
 						if o ~= b and (o.state == "film" or o.state == "rest" or o.state == "spot") then near = math.min(near, len(x - (o.tx or o.x), y - (o.ty or o.y))) end
