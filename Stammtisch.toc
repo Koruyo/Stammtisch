@@ -31,6 +31,7 @@ UI_Art.lua
 UI_Phone.lua
 UI_Case.lua
 UI_More.lua
+UI_Gold.lua
 UI_Call.lua
 UI_Games.lua
 UI_Dice.lua
@@ -42,3 +43,4 @@ UI_Test.lua
 UI_Welcome.lua
 UI_Lists.lua
 UI_Apps.lua
+UI_Probe.lua

@@ -357,12 +357,14 @@ SlashCmdList.STAMMTISCH = function(msg)
 		ns.OpenWelcome()
 	elseif msg == "test" then
 		ns.OpenGraphicTest()
+	elseif msg == "goldtest" then -- Spielen um Gold allein ausprobieren
+		ns.OpenGoldTest()
 	elseif msg == "wochentest" then -- zeigt, was der Client zur Wochenquest liefert
 		ns.WeekInfo()
 	elseif msg == "info" then -- zum Weitergeben, falls bei jemandem etwas klemmt
 		ns.Print("Version " .. ns.VERSION .. ", ich: " .. tostring(ns.me) .. ", Gilde: " .. tostring(ns.guildKey) .. ", Nachrichten gesperrt: " .. (ns.CommLocked() and "ja" or "nein"))
 		for name, q in pairs(ns.players) do ns.Print(name .. ": Version " .. tostring(q.version) .. ", " .. ns.RouteInfo(name)) end
 	else
-		ns.Print("/handy öffnet das Handy. Dazu: apps, chat, spiele, gruppe, woche, rank, der Name eines Spiels oder reset (Position zurücksetzen).")
+		ns.Print("/handy öffnet das Handy. Dazu: apps, chat, spiele, gruppe, woche, deckel, rank, der Name eines Spiels, goldtest (Spielen um Gold allein ausprobieren) oder reset (Position zurücksetzen).")
 	end
 end

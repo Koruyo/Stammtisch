@@ -14,36 +14,38 @@ end
 ---------------------------------------------------------------- Startseite
 local function buildHome()
 	local page = UI.NewPage("apps", "Apps")
-	local TW, TH = 124, 134
+	local TW, TH, IC = 124, 103, 46
 	local tiles = {}
 	local APPS = {
 		{ "hub", "Spiele", function() UI.GoKey("hub") end }, { "group", "Gruppensuche", function() UI.GoKey("group") end },
 		{ "week", "Wochenliste", function() UI.GoKey("week") end }, { "guild", "Gildenchat", function() UI.GoKey("chat") UI.OpenChat(ns.ROOM) end },
-		{ "rank", "Bestenliste", function() UI.GoKey("rank") end }, { "gear", "Einstellungen", function() UI.OpenSettings() end },
+		{ "rank", "Bestenliste", function() UI.GoKey("rank") end }, { "deckel", "Deckel", function() UI.GoKey("deckel") end },
+		{ "gear", "Einstellungen", function() UI.OpenSettings() end },
 	}
 	for i, a in ipairs(APPS) do
-		local b = UI.Frame(page, TW, TH, "Button")
-		b:SetPoint("TOPLEFT", 16 + ((i - 1) % 2) * (TW + 8), -62 - math.floor((i - 1) / 2) * (TH + 8))
-		local face = UI.Frame(b, TW, TH)
+		local w = i == #APPS and i % 2 == 1 and W - 32 or TW -- die letzte Kachel füllt die Reihe
+		local b = UI.Frame(page, w, TH, "Button")
+		b:SetPoint("TOPLEFT", 16 + ((i - 1) % 2) * (TW + 8), -62 - math.floor((i - 1) / 2) * (TH + 7))
+		local face = UI.Frame(b, w, TH)
 		face:SetPoint("TOP")
 		UI.Slice(face, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
 		local glow = UI.Tex(face, "glow", "BORDER", 0, C.white, 0.35)
 		glow:SetBlendMode("ADD")
-		glow:SetSize(120, 116)
-		glow:SetPoint("CENTER", 0, 19)
+		glow:SetSize(96, 92)
+		glow:SetPoint("CENTER", 0, 16)
 		UI.OnStyle(function(s) glow:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.42) end)
-		local ic = UI.Icon(face, 58, a[1])
-		ic:SetPoint("CENTER", 0, 19)
+		local ic = UI.Icon(face, IC, a[1])
+		ic:SetPoint("CENTER", 0, 16)
 		local n = UI.Text(face, 13, a[2], C.white, UI.DISPLAY)
 		UI.Fit(n, TW - 14, 13, UI.DISPLAY)
-		n:SetPoint("CENTER", face, "BOTTOM", 0, 34)
+		n:SetPoint("CENTER", face, "BOTTOM", 0, 28)
 		b.sub = UI.Text(face, 11, "", DIM)
-		b.sub:SetPoint("CENTER", face, "BOTTOM", 0, 17)
+		b.sub:SetPoint("CENTER", face, "BOTTOM", 0, 13)
 		b.dot = UI.Dot(face, 17)
 		b.dot:SetPoint("CENTER", ic, "TOPRIGHT", -2, -2)
 		b.dot:Hide()
 		-- Rahmen und Bild wachsen gemeinsam, die Bildkante hängt an der Größe des Rahmens
-		local function zoom(v) ic:SetSize(58 * v, 58 * v) end
+		local function zoom(v) ic:SetSize(IC * v, IC * v) end
 		b:SetScript("OnEnter", function() UI.Tween("app" .. i, 0.2, 1, 1.1, zoom, "back") end)
 		b:SetScript("OnLeave", function() UI.Tween("app" .. i, 0.2, 1.1, 1, zoom) face:SetPoint("TOP", 0, 0) end)
 		b:SetScript("OnMouseDown", function() face:SetPoint("TOP", 0, -3) end)
@@ -78,12 +80,14 @@ local function buildHome()
 		local rank
 		for _, e in ipairs(ns.Ranking("all")) do if ns.IsMe(e.name) then rank = e.rank end end
 		tiles.rank:Info(rank and "Du bist Platz " .. rank or "Noch ohne Platz", rank == 1)
+		local open, bad = UI.TabState()
+		tiles.deckel:Info(bad and "Zahlen prüfen" or open > 0 and open .. " offen" or "Nichts offen", open > 0, bad)
 		tiles.gear:Info(ns.Style().name)
 	end
 	UI.OnStyle(function(s) tiles.gear:Info(s.name) end)
 	function page:OnOpen() refresh() end
 	local function maybe() if page:IsVisible() then refresh() end end
-	for _, s in ipairs({ "MATCH", "SEARCH", "WEEK", "UNREAD", "RECORDS", "GUILD" }) do ns.On(s, maybe) end
+	for _, s in ipairs({ "MATCH", "SEARCH", "WEEK", "UNREAD", "RECORDS", "GUILD", "DECKEL" }) do ns.On(s, maybe) end
 	page:SetScript("OnShow", function() refresh() end)
 end
 

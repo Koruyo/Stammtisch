@@ -161,11 +161,11 @@ ns.ICONS = {
 	schub = "INV_Misc_Gem_Ruby_01", schach = "Achievement_Boss_Nefarion", raub = "INV_Misc_MonsterClaw_03", call = "INV_Misc_Horn_01", gear = "INV_Misc_Gear_01",
 	dragon = "INV_Misc_Head_Dragon_01", friends = "INV_ValentinesCard01", guild = "INV_Shirt_GuildTabard_01", bot = "INV_Gizmo_02", bell = "INV_Misc_Bell_01",
 	schiff = "INV_Misc_Spyglass_03", kniffel = "!d6", flug = "Ability_Mount_Drake_Azure", zufall = "INV_Misc_Dice_01",
-	apps = "INV_Misc_Rune_01", group = "INV_Misc_GroupLooking|INV_Misc_Horn_01", week = "INV_Misc_Note_01", gold = "INV_Misc_Coin_02|INV_Misc_Coin_01",
+	apps = "INV_Misc_Rune_01", group = "INV_Misc_GroupLooking|INV_Misc_Horn_01", week = "INV_Misc_Note_01", gold = "INV_Misc_Coin_02|INV_Misc_Coin_01", deckel = "INV_Drink_05|INV_Misc_Coin_01",
 	tank = "INV_Shield_06|INV_Shield_04", heal = "Spell_Holy_FlashHeal|Spell_Holy_HolyBolt|INV_Potion_54", dps = "INV_Sword_27",
 	flag = "INV_BannerPVP_01", flower = "INV_Misc_Flower_02",
 }
-local NOFILE = { apps = true, group = true, week = true, gold = true, tank = true, heal = true, dps = true } -- ohne eigenes Ersatzbild
+local NOFILE = { apps = true, group = true, week = true, gold = true, deckel = true, tank = true, heal = true, dps = true } -- ohne eigenes Ersatzbild
 local ok = {}
 local function exists(path)
 	if ok[path] == nil then

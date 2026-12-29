@@ -119,22 +119,33 @@ local function buildIdle(page, game)
 	if not many then for i, m in ipairs(ns.MODES[game]) do if m.id == ns.db.opts.mode[game] then seg:Select(i, true) end end end
 	f.hint()
 
-	local go = UI.Button(f, W - 32, 52, "Gegner suchen", "gold", nil, function()
-		if ns.pending[game] then ns.CancelInvite(game) else ns.Invite(game) end
-	end, 20)
-	go:SetPoint("TOP", 0, -368)
-	local bw = (W - 32 - 10) / 2
-	local guild = UI.Button(f, bw, 44, "Kontakte", "glass", "chat", function() UI.GoKey("chat") end)
-	guild:SetPoint("TOPLEFT", 16, -428)
-	local bot = UI.Button(f, bw, 44, "Üben", "glass", "bot", function() UI.AskLevel(game) end)
-	bot:SetPoint("TOPRIGHT", -16, -428)
+	-- Spiele um Gold haben eine Zeile mehr, dafür rückt alles darunter zusammen
+	local row = ns.GOLD[game] and UI.StakeRow(f, W - 32)
+	f.row = row or nil
+	local go = UI.Button(f, W - 32, row and 42 or 52, "Gegner suchen", "gold", nil, function()
+		if ns.pending[game] then ns.CancelInvite(game) return end
+		if not row then ns.Invite(game) return end
+		local stake = row:Ask()
+		if stake then UI.GoldFirst(function() ns.Invite(game, nil, nil, stake) end) elseif stake == nil then ns.Invite(game) end
+	end, row and 18 or 20)
+	go:SetPoint("TOP", 0, row and -396 or -368)
+	local function title() local s = row and row:Get() return s and "Suchen um " .. s .. " Gold" or "Gegner suchen" end
+	if row then
+		row:SetPoint("TOP", 0, -362)
+		row.changed = function() if not ns.pending[game] and not ns.accepting[game] then go:Text(title()) end end
+	end
+	local bw, bh, by = (W - 32 - 10) / 2, row and 34 or 44, row and -443 or -428
+	local guild = UI.Button(f, bw, bh, "Kontakte", "glass", "chat", function() UI.GoKey("chat") end)
+	guild:SetPoint("TOPLEFT", 16, by)
+	local bot = UI.Button(f, bw, bh, "Üben", "glass", "bot", function() UI.AskLevel(game) end)
+	bot:SetPoint("TOPRIGHT", -16, by)
 
 	-- im großen Fenster spielen, gilt für alle Spiele
-	local bigb = UI.Frame(f, W - 32, 30, "Button")
-	bigb:SetPoint("TOP", 0, -477)
+	local bigb = UI.Frame(f, W - 32, row and 26 or 30, "Button")
+	bigb:SetPoint("TOP", 0, row and -481 or -477)
 	UI.Slice(bigb, 9, C.black, 0.3)
 	local bt = UI.Text(bigb, 12, "Im großen Fenster spielen", C.white, UI.TEXT, "LEFT") bt:SetPoint("LEFT", 12, 0)
-	local box = UI.Check(bigb, 22) box:SetPoint("RIGHT", -7, 0)
+	local box = UI.Check(bigb, row and 20 or 22) box:SetPoint("RIGHT", -7, 0)
 	local function showBig() box:Set(ns.db.opts.bigGames) end
 	bigb:SetScript("OnShow", showBig)
 	bigb:SetScript("OnClick", function() ns.db.opts.bigGames = not ns.db.opts.bigGames showBig() ns.Sound("tap") end)
@@ -159,9 +170,9 @@ local function buildIdle(page, game)
 		go:Enable2(not ns.accepting[game])
 		if ns.accepting[game] then go:Text("Verbinde ...")
 		elseif p then
-			hint:SetText(p.to and ("Einladung an " .. ns.Short(p.to) .. " ist raus.") or "Deine Gilde sieht jetzt die Herausforderung.")
+			hint:SetText(p.to and ("Einladung an " .. ns.Short(p.to) .. " ist raus.") or p.stake and "Gefragt sind alle, die um Gold spielen können." or "Deine Gilde sieht jetzt die Herausforderung.") UI.Fit(hint, W - 44, 11)
 		else
-			go:Text("Gegner suchen")
+			go:Text(title())
 			f.hint()
 		end
 	end
@@ -189,6 +200,8 @@ local function buildTable(page, game)
 	f.bn, f.bp = who("RIGHT", f.b)
 	f.mid = UI.Text(bar, 16, "VS", C.white, UI.DISPLAY)
 	f.mid:SetPoint("CENTER", 0, -10)
+	f.gold = UI.Text(bar, 10.5, "", C.gold)
+	f.gold:SetPoint("CENTER", 0, -20)
 
 	f.status = UI.Text(f, 13.5, "", C.white, UI.DISPLAY)
 	f.status:SetPoint("CENTER", f, "TOP", 0, -130)
@@ -261,6 +274,8 @@ local function buildTable(page, game)
 
 	function f:Players(m)
 		f.a:Set(ns.me, ns.myClass)
+		f.gold:SetText(m.stake and m.stake .. " Gold" or "")
+		f.mid:SetPoint("CENTER", 0, m.stake and -4 or -10)
 		f.b:Set(m.opp, m.oppClass, m.bot)
 		f.an:SetText(ns.Short(ns.me)) f.bn:SetText(m.oppName) UI.Fit(f.an, 68, 12) UI.Fit(f.bn, 68, 12)
 		f.ap:SetText(m.bot and "" or m.myRating) f.bp:SetText(m.bot and ns.LEVELS[m.level] or m.rated and m.oppRating or "Freund")
@@ -307,6 +322,9 @@ local function buildResult(page, game)
 	pts:SetPoint("CENTER", f, "TOP", 0, -334)
 	pts.t = UI.Text(pts, 17, "", C.gold, UI.DISPLAY)
 	pts.t:SetPoint("CENTER")
+	-- Goldspiel: was auf den Deckel kommt und wie es jetzt steht
+	local gold = UI.Text(f, 14, "", C.gold, UI.DISPLAY) gold:SetPoint("CENTER", f, "TOP", 0, -343)
+	local debt = UI.Text(f, 11.5, "", C.white) debt:SetPoint("CENTER", f, "TOP", 0, -360)
 	local again = UI.Button(f, W - 64, 50, "Revanche", "gold", "again", function() ns.Rematch(game) end)
 	again:SetPoint("TOP", 0, -374)
 	local close = UI.Button(f, W - 64, 44, "Fertig", "glass", nil, function()
@@ -323,8 +341,11 @@ local function buildResult(page, game)
 		local mode = ns.pending[game] and "wait" or ns.accepting[game] and "conn"
 			or (not m.bot and ns.FindInvite(game, m.opp)) and "ask" or "free"
 		again:Enable2(mode == "free" or mode == "ask")
-		again:Text(({ wait = "Warte ...", conn = "Verbinde ...", ask = "Annehmen!", free = m.bot and "Nochmal" or "Revanche" })[mode])
-		if mode == "ask" then sub:SetText(m.oppName .. " will Revanche!") end
+		again:Text(({ wait = "Warte ...", conn = "Verbinde ...", ask = "Annehmen!", free = m.bot and "Nochmal" or m.stake and "Revanche um " .. m.stake .. " Gold" or "Revanche" })[mode])
+		if mode == "ask" then
+			local i = ns.incoming[ns.FindInvite(game, m.opp)]
+			sub:SetText(m.oppName .. " will Revanche" .. (i and i.stake and " um " .. i.stake .. " Gold!" or "!"))
+		end
 	end
 	function f:Open(m)
 		local win, lose = m.result == 1, m.result == -1
@@ -334,6 +355,15 @@ local function buildResult(page, game)
 		title:SetTextColor(col[1], col[2], col[3])
 		sub:SetText(m.reason or (win and (m.bot and (m.level == "h" and "Gobbo auf Schwer geschlagen!" or "Geschafft! Trau dich an Schwer.") or "Stark gegen " .. m.oppName .. "!"))
 			or (lose and (m.oppName .. " war diesmal besser.")) or "Keiner gibt nach.")
+		local up = m.stake and 1 or 0
+		title:SetPoint("CENTER", f, "TOP", 0, -264 + up * 10)
+		sub:SetPoint("CENTER", f, "TOP", 0, -298 + up * 14)
+		pts:SetPoint("CENTER", f, "TOP", 0, -334 + up * 21)
+		local e = m.stake and ns.Deckel.Get(m.opp)
+		gold:SetText(m.stake and ((win or lose) and m.stake .. " Gold kommen auf den Deckel" or "Der Einsatz zählt nicht") or "")
+		UI.Fit(gold, W - 30, 14, UI.DISPLAY)
+		debt:SetText(m.stake and (e and e.b ~= 0 and UI.DebtText(m.opp, e.b, true) or "Zwischen euch ist nichts offen.") or "")
+		UI.Fit(debt, W - 30, 11.5)
 		pts:SetShown(m.delta ~= nil)
 		if m.delta then
 			local total = m.myRating + m.delta

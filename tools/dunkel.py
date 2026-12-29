@@ -151,6 +151,7 @@ ICON = {
     "group": (GREEN, dots((20, 25), (44, 25), r=5.5) + f'<circle cx="32" cy="21" r="7.500" {F}/><path {F} d="M18 47c0-9 5.500-15 14-15s14 6 14 15z"/><path {F} d="M9 44c0-7 3-11 8.500-11.500C15 36 14 40 14 44zM55 44c0-7-3-11-8.500-11.500C49 36 50 40 50 44z"/>'),
     "week": (ORANGE, f'<path {S} d="M28 20h20M28 32h20M28 44h20"/><path {S} d="M14 20l2.500 2.500 4.500-5M14 32l2.500 2.500 4.500-5"/><circle cx="17" cy="44" r="3" {F}/>'),
     "gold": (YELLOW, f'<circle cx="32" cy="32" r="17" {F}/><circle cx="32" cy="32" r="11.500" fill="none" stroke="#c98a00" stroke-width="3"/>'),
+    "deckel": (ORANGE, f'<circle cx="32" cy="32" r="20" {F}/><path fill="none" stroke="#c25e00" stroke-width="3.6" stroke-linecap="round" d="M23 24v16M29 24v16M35 24v16M41 24v16M19 36l26-9"/>'),
     "guild": (INDIGO, f'<path {F} d="M18 13h28v32l-14-8-14 8z"/>'),
     "flag": (RED, f'<path {S} d="M19 13v39"/><path {F} d="M21 15h26l-6 9 6 9H21z"/>'),
     "friends": (PINK, f'<path {F} d="M32 50C18 41 12 34 12 25.500 12 19 16.800 15 22 15c4.200 0 7.800 2.200 10 6 2.200-3.800 5.800-6 10-6 5.200 0 10 4 10 10.500C52 34 46 41 32 50z"/>'),

@@ -68,12 +68,12 @@ local function buildSettings()
 	local p = s.p
 	local o = ns.db.opts
 	local tabs = {}
-	for i = 1, 4 do
+	for i = 1, 5 do
 		tabs[i] = UI.Frame(p, W, 430)
 		tabs[i]:SetPoint("TOP", 0, -92)
 		tabs[i]:Hide()
 	end
-	local seg = UI.Segment(p, W - 28, 32, { "Look", "Töne", "Kontakt", "Mehr" }, function(i) for k, t in ipairs(tabs) do t:SetShown(k == i) end end)
+	local seg = UI.Segment(p, W - 28, 32, { "Look", "Töne", "Kontakt", "Gold", "Mehr" }, function(i) for k, t in ipairs(tabs) do t:SetShown(k == i) end end)
 	seg:SetPoint("TOP", 0, -52)
 	seg:Select(1, true)
 	tabs[1]:Show()
@@ -155,8 +155,20 @@ local function buildSettings()
 	info:SetWordWrap(true)
 	info:SetPoint("TOP", 0, -330)
 
-	-- Mehr
+	-- Gold
 	t = tabs[4]
+	switch(t, -2, "goldOn", "Goldspiele erlauben", "Aus: niemand kann dich um Gold fordern")
+	local caps = {}
+	for i, v in ipairs({ 10, 25, 50, 100, 250, 500, 1000, 5000 }) do caps[i] = { id = v, text = v .. " Gold" } end
+	drop(t, 2, "Höchsteinsatz", caps, function() return o.goldMax end, function(v) o.goldMax = v end):SetPoint("TOP", 0, -48)
+	local tab = UI.Button(t, W - 28, 38, "Deckel ansehen", "gold", nil, function() UI.GoKey("deckel") end, 13)
+	tab:SetPoint("TOP", 0, -96)
+	local gt = UI.Text(t, 11, "Einladungen über dem Höchsteinsatz werden von\nselbst abgelehnt.\n\nDas Addon zählt nur mit, wer wem wie viel schuldet.\nGold wechselt erst, wenn ihr handelt.\n\nAllein ausprobieren: /handy goldtest", UI.hex("e8d8b8"))
+	gt:SetWordWrap(true)
+	gt:SetPoint("TOP", 0, -148)
+
+	-- Mehr
+	t = tabs[5]
 	switch(t, -2, "minimap", "Knopf an der Minimap", nil, function(on) UI.mini:SetShown(on) end)
 	switch(t, -42, "bubble", "Schwebeknopf", "Frei verschiebbar auf dem Bildschirm", function(on) UI.Bubble(on) end)
 	switch(t, -88, "combatHide", "Im Kampf einklappen", "Aus: Handy bleibt im Kampf offen")
@@ -289,7 +301,8 @@ local function buildCard()
 		num:SetText("Nr. " .. ns.Number(who))
 		local z = ns.StatusOf(who)
 		st:SetText((z and ns.StatusInfo(z).name or "Offline") .. (ns.IsMember(who) and ", deine Gilde" or ", andere Gilde"))
-		tot:SetText(ns.IsMember(who) and ns.Total(who) .. " Punkte" or "")
+		local e = ns.Deckel.Get(who)
+		tot:SetText((ns.IsMember(who) and ns.Total(who) .. " Punkte" or "") .. (e and e.void > 0 and (ns.IsMember(who) and ", " or "") .. UI.VoidText(e.void) or "")) UI.Fit(tot, W - 112, 11.5)
 		fr:Text(ns.IsFriend(who) and "Freund entfernen" or f and f.state == "out" and "Anfrage läuft ..." or "Als Freund hinzufügen")
 		mute:Text(ns.Mine().mute[who] and "Ton an" or "Stumm")
 		block:Text(ns.Mine().block[who] and "Freigeben" or "Blockieren")

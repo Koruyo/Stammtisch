@@ -596,6 +596,7 @@ function UI.Segment(parent, w, h, items, onPick)
 			c.icon:SetPoint("CENTER")
 		else
 			c.label = UI.Text(c, 13, name)
+			UI.Fit(c.label, cw - 4, 13)
 			c.label:SetPoint("CENTER")
 		end
 		c:SetScript("OnClick", function()

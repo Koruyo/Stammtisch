@@ -144,7 +144,7 @@ return {
 	["ein echter Handel geht vor"] = function(T)
 		local w, a, P, b = one()
 		b.ns.Deckel.Game("Anna", "p1", "ttt", 50 * G)
-		a.ns.Deckel.Game("Bert", "p1", "ttt", -50 * G) a.ns.Deckel.Game(N, "x1", "ttt", -50 * G)
+		a.ns.Deckel.Game("Bert", "p1", "ttt", -50 * G) a.ns.Deckel.Game(N, "x1", "ttt", -50 * G) P.Say(50 * G) w:Run(2)
 		P.TradeOpen() P.TradeSet(0, 50 * G)
 		a.npc, a.give, a.get = { "Bert" }, 20 * G, 0
 		a:Event("TRADE_SHOW") T.eq(a.ns.Trade.now.who, "Bert")

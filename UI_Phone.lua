@@ -10,7 +10,7 @@ local phone, screen, bubble, toast
 -- Drei Ebenen, jede zum Wischen: vorne Chats, Apps, Bestenliste, dahinter die Apps und dahinter die einzelnen Spiele
 local decks = {
 	main = { keys = { "chat", "apps", "rank" }, icons = { "chat", "apps", "rank" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 0, show = 3 },
-	apps = { keys = { "hub", "group", "week" }, icons = { "hub", "group", "week" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 1, show = 3, back = "apps" },
+	apps = { keys = { "hub", "group", "week", "deckel" }, icons = { "hub", "group", "week", "deckel" }, pages = {}, dock = {}, pos = 1, cur = 1, depth = 1, show = 4, back = "apps" },
 	games = { keys = ns.GAMES, icons = {}, pages = {}, dock = {}, pos = 1, cur = 1, depth = 2, show = 5, back = "hub" },
 }
 for i, g in ipairs(ns.GAMES) do decks.games.icons[i] = g end
@@ -168,6 +168,7 @@ function UI.Badges()
 	decks.apps.dock[1].badge:SetShown(waiting > 0)
 	decks.apps.dock[2].badge:SetShown(asking + fresh > 0)
 	decks.apps.dock[3].badge:SetShown(due)
+	decks.apps.dock[4].badge:SetShown(select(2, UI.TabState()))
 	decks.apps.home.badge:SetShown(unread > 0)
 	decks.games.home.badge:SetShown(unread > 0)
 	local n = waiting + inv + unread + asking
@@ -284,7 +285,8 @@ local function nextToast()
 	local inv = toastInv
 	toast.avatar:Set(inv.from, inv.class)
 	toast.name:SetText(ns.Short(inv.from) .. (inv.open and " sucht Gegner" or " fordert dich!"))
-	toast.game:SetText(ns.GAME_NAME[inv.game] .. ", " .. ns.ModeName(inv.game, inv.mode))
+	toast.game:SetText(ns.GameTitle(inv.game, inv.stake) .. ", " .. ns.ModeName(inv.game, inv.mode))
+	UI.Fit(toast.game, 196, inv.stake and 13.5 or 12)
 	toast:Show()
 	ns.Sound("notify")
 	UI.Tween("toast", 0.35, 0, 1, function(v) toast:SetAlpha(math.min(1, v)) toast:SetPoint("TOP", UIParent, "TOP", 0, -90 + (1 - v) * 70) end, "back")
@@ -310,7 +312,9 @@ local function buildToast()
 	toast.game:SetWidth(200)
 	toast.yes = UI.Button(toast, 42, 42, nil, "green", "check", function()
 		local inv = toastInv
-		if inv and ns.Accept(inv.id) and not ns.db.opts.bigGames then ns.OpenPhone(inv.game) end
+		if not inv then return end
+		local function go() if ns.Accept(inv.id, true) and not ns.db.opts.bigGames then ns.OpenPhone(inv.game) end end
+		if inv.stake then UI.GoldFirst(go) else go() end
 	end)
 	toast.yes:SetPoint("RIGHT", -60, 0)
 	toast.no = UI.Button(toast, 42, 42, nil, "red", "close", function() if toastInv then ns.Decline(toastInv.id) end end)
@@ -565,6 +569,7 @@ function ns.CreateUI()
 
 	UI.BuildCase(phone, screen)
 	UI.BuildMore()
+	UI.BuildGold()
 	UI.BuildCall()
 	UI.BuildMinimap()
 	UI.BuildWindow()

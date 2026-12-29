@@ -365,7 +365,7 @@ local function buildTalk()
 	f.faces = faces
 
 	-- Spiel vorschlagen
-	local games = UI.Frame(f, W - 24, 256)
+	local games = UI.Frame(f, W - 24, 290)
 	games:SetPoint("TOP", 0, -86)
 	games:SetFrameLevel(log:GetFrameLevel() + 20)
 	games:EnableMouse(true)
@@ -373,10 +373,21 @@ local function buildTalk()
 	UI.Slice(games, 22, UI.hex("1b1d2a"), 0.98)
 	local gt = UI.Text(games, 13, "Worauf hast du Lust?", C.white, UI.DISPLAY)
 	gt:SetPoint("TOP", 0, -12)
+	games.row, games.b = UI.StakeRow(games, W - 40), {}
+	games.row:SetPoint("TOP", 0, -33)
+	-- was nicht um Gold geht, wird mit Einsatz blass
+	games.row.changed = function()
+		local on = games.row:Get() ~= nil
+		for g, b in pairs(games.b) do
+			local can = not on or ns.GOLD[g] or false
+			if can then b:Enable() else b:Disable() end
+			b:SetAlpha(can and 1 or 0.3)
+		end
+	end
 	for i, g in ipairs(ns.GAMES) do
-		local wide = false
 		local b = UI.Frame(games, 60, 64, "Button")
-		b:SetPoint("TOPLEFT", 8 + ((i - 1) % 4) * 63, -36 - math.floor((i - 1) / 4) * 71)
+		games.b[g] = b
+		b:SetPoint("TOPLEFT", 8 + ((i - 1) % 4) * 63, -70 - math.floor((i - 1) / 4) * 71)
 		local ic = UI.Icon(b, 44, g)
 		ic:SetPoint("TOP", 0, 0)
 		local t = UI.Text(b, 9.5, ns.GAME_NAME[g], C.white) t:SetPoint("BOTTOM", 0, 3)
@@ -385,15 +396,20 @@ local function buildTalk()
 		b:SetScript("OnLeave", function() ic:SetSize(44, 44) end)
 		b:SetScript("OnClick", function()
 			ns.Sound("tap")
-			games:Hide()
 			local id = ns.FindInvite(g, peer)
+			local stake
+			if not id then stake = games.row:Ask() if stake == false then return end end
+			games:Hide()
 			if id then if ns.Accept(id) then UI.GoKey(g) end return end
 			local to = peer ~= ns.ROOM and peer or nil
 			if to and not ns.StatusOf(to) then ns.Fire("NOTICE", ns.Short(to) .. " ist gerade offline.") return end
 			if ns.pending[g] then ns.CancelInvite(g) end
-			ns.Invite(g, to)
-			if ns.pending[g] then ns.Fire("NOTICE", ns.GAME_NAME[g] .. (to and ": Einladung ist raus." or ": Deine Gilde wurde gefragt.")) end
-			head()
+			local function go()
+				ns.Invite(g, to, nil, stake)
+				if ns.pending[g] then ns.Fire("NOTICE", ns.GameTitle(g, stake) .. (to and ": Einladung ist raus." or ": Deine Gilde wurde gefragt.")) end
+				head()
+			end
+			if stake then UI.GoldFirst(go) else go() end
 		end)
 	end
 	games:Hide()
