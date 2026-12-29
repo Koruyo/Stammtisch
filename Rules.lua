@@ -511,7 +511,7 @@ R.murmel = {
 				table.insert(m.balls, { x = p[1] * -s, y = p[2] * s, o = o, on = true })
 			end
 		end
-		m.obs = m.mode == "y" and wild(m.id, 40) or m.mode == "z" and wild(m.id, 2 * RAD + 3) or MAPS[m.mode] or {}
+		m.obs = m.mode == "y" and wild(m.rnd, 40) or m.mode == "z" and wild(m.rnd, 2 * RAD + 3) or MAPS[m.mode] or {}
 		m.score = { 4, 4 }
 	end,
 	check = function(m, who, mv)
@@ -636,7 +636,7 @@ end
 R.schub = {
 	init = function(m)
 		local s = 7
-		for i = 1, #m.id do s = (s * 131 + m.id:byte(i)) % 2147483646 end
+		for i = 1, #m.rnd do s = (s * 131 + m.rnd:byte(i)) % 2147483646 end
 		m.seed, m.tid, m.g, m.queue, m.score = s + 1, 0, {}, {}, { 0, 0 }
 		for i = 16, 25 do
 			repeat

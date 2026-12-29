@@ -194,7 +194,7 @@ local function diceMove(mv)
 end
 R.kniffel = {
 	init = function(m)
-		m.seed, m.card, m.score, m.upper = seedOf(m.id), { {}, {} }, { 0, 0 }, { 0, 0 }
+		m.seed, m.card, m.score, m.upper = seedOf(m.rnd), { {}, {} }, { 0, 0 }, { 0, 0 }
 		m.rounds = m.mode == "k" and 7 or 13
 	end,
 	check = function(m, who, mv)

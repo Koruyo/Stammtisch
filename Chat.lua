@@ -263,5 +263,5 @@ end)
 ns.On("OVER", function(m)
 	if m.bot then return end
 	local t = m.result == 1 and "Du gewinnst" or m.result == -1 and (m.oppName .. " gewinnt") or m.result == 0 and "Unentschieden" or "Ohne Wertung"
-	add(m.opp, { d = 0, x = ns.GAME_NAME[m.game] .. ": " .. t, g = m.game })
+	add(m.opp, { d = 0, x = ns.GameTitle(m.game, m.stake) .. ": " .. t, g = m.game })
 end)

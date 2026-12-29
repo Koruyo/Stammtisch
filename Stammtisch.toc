@@ -11,7 +11,9 @@
 
 Core.lua
 Physik.lua
+Fair.lua
 Net.lua
+Deckel.lua
 Chat.lua
 Friends.lua
 Call.lua

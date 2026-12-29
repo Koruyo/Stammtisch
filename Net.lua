@@ -159,7 +159,7 @@ local function reliable(prefix, to, logged, life, text, fail)
 	transmit(s, s.seq)
 	if not resend then resend = C_Timer.NewTicker(0.5, checkResend) end
 end
-local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, E = 20, N = 30 }
+local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 80, D = 80, A = 80, GI = 80, GO = 80, GA = 80, E = 20, N = 30 }
 function ns.Tell(to, cmd, ...) reliable(GAME, to, false, LIFE[cmd] or 1200, table.concat({ cmd, ... }, ":")) end
 function ns.SendText(to, ...) reliable(CHAT, to, true, 600, table.concat({ ... }, ":")) end
 function ns.SendCtl(to, cmd, ...)
@@ -440,6 +440,14 @@ function ns.Heard(name, uid)
 		local m = ns.roster[name]
 		seen(name, m and m.class, nil, "on", "", uid)
 	end
+end
+-- Kann der andere um Gold spielen? Ab 1.1.0, nil: Version noch unbekannt. Nummern ab 6 sind von vor dem Neustart.
+function ns.Supports(name)
+	local p = ns.players[name]
+	if not p or not p.version then return nil end
+	local a, b = p.version:match("^(%d+)%.(%d+)")
+	a, b = tonumber(a), tonumber(b)
+	return a ~= nil and a < 6 and (a > 1 or a == 1 and b >= 1)
 end
 local statusTimer
 function ns.BroadcastStatus()

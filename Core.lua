@@ -30,6 +30,7 @@ ns.defaults = {
 	scale = 0.9, mode = {}, level = "e", style = "on", bg = "style", dim = 0.45, fx = true, dragons = true, dragonFrame = true, bigGames = false, gameScale = 1.2,
 	vol = 2, snd = {}, calls = "all", strangers = true, pic = 0,
 	askQuiet = true, weekShare = "both", weekRemind = true, lfgShow = "both", lfgTo = "both",
+	goldOn = true, goldMax = 100, goldLast = 10, goldTold = false, -- Spielen um Gold
 }
 
 _G.BINDING_HEADER_STAMMTISCH = "Stammtisch"
@@ -141,6 +142,7 @@ function ns.Mine()
 		m = { friends = {}, chats = {}, duel = {}, block = {}, mute = {} }
 		all[ns.me] = m
 	end
+	m.tab = m.tab or {} -- Deckel, siehe Deckel.lua
 	return m
 end
 -- Bis Version 3 lagen Chats und Bilanz bei der Gilde
