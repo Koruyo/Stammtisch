@@ -165,7 +165,7 @@ local function buildIdle(page, game)
 		r:SetScript("OnShow", paint)
 		r:SetScript("OnClick", function()
 			ns.db.opts.srvRoll = not ns.db.opts.srvRoll paint() ns.Sound("tap")
-			if ns.db.opts.srvRoll then ns.Fire("NOTICE", "Jetzt würfelt der Server, jeder Wurf steht im Chat. Ihr müsst in einer Gruppe oder nah beieinander sein.") end
+			if ns.db.opts.srvRoll then ns.Fire("NOTICE", "Jetzt würfelt der Server, jeder Wurf steht im Chat. Ihr müsst in einer Gruppe sein, ohne Gold reicht nah beieinander.") end
 		end)
 		paint()
 	end
@@ -270,7 +270,7 @@ local function buildTable(page, game)
 		local m = ns.matches[game]
 		if not m then return end
 		if ns.CanLeave(m) then ns.LeaveIdle(game) return end
-		if m.bot or m.moves == 0 or GetTime() - sure < 4 then sure = 0 ns.Forfeit(game)
+		if m.bot or m.moves == 0 and not m.fell or GetTime() - sure < 4 then sure = 0 ns.Forfeit(game)
 		else sure = GetTime() ns.Fire("NOTICE", m.fate and "Das Ergebnis steht schon fest. Nochmal tippen zum Beenden." or "Aufgeben zählt als Niederlage. Nochmal tippen zum Bestätigen.") end
 	end)
 	f.flag:SetPoint("LEFT", f.nudge, "RIGHT", 7, 0)

@@ -145,6 +145,7 @@ local function deciding(name)
 	return m and m.opp == name and m.stake and m.state == "play" and m.phase == "reveal"
 end
 
+local tries = {} -- [Name] = wie oft schon ohne Antwort gefragt
 function D.Compare(name)
 	local e = D.Get(name)
 	if not e or ns.Mine().block[name] then return end
@@ -155,13 +156,20 @@ function D.Compare(name)
 	nr = nr + 1
 	local q = { nr = nr, b = e.b, t = GetTime() }
 	asked[name] = q
-	-- nach zwei Minuten verfällt die Frage. Hing sie so lange fest, noch einmal fragen, solange er da ist.
-	C_Timer.After(130, function() if asked[name] == q then asked[name] = nil if not e.ok and (ns.players[name] or GetTime() - ns.LastHeard(name) < 600) then D.Compare(name) end end end)
+	-- Nach zwei Minuten verfällt die Frage. Hing sie so lange fest, noch einmal fragen, solange er da ist, nach dem dritten Mal
+	-- nur noch jede halbe Stunde. Im Bosskampf kann nichts ankommen, das zählt nicht mit.
+	C_Timer.After((tries[name] or 0) < 2 and 130 or 1800, function()
+		if asked[name] ~= q then return end
+		asked[name] = nil
+		if not ns.CommLocked() then tries[name] = (tries[name] or 0) + 1 end
+		if not e.ok and (ns.players[name] or GetTime() - ns.LastHeard(name) < 600) then D.Compare(name) end
+	end)
 	ns.Remind(name) -- was er noch nicht gebucht hat, muss vor der Frage ankommen
 	ns.Tell(name, "TQ", nr, string.format("%.0f", e.b))
 end
 -- 15 Sekunden nach der letzten Änderung, damit beide fertig gebucht haben
 function D.Soon(name)
+	tries[name] = nil
 	local mark = {}
 	soon[name] = mark
 	C_Timer.After(15, function() if soon[name] == mark then soon[name] = nil D.Compare(name) end end)
@@ -190,14 +198,14 @@ function ns.OnDeckel(sender, cmd, n, stand)
 	elseif e then
 		local a = asked[sender]
 		if not a or a.nr ~= n then return end
-		asked[sender] = nil
+		asked[sender], tries[sender] = nil, nil
 		if a.b ~= e.b then return end -- inzwischen geändert, dann wird ohnehin neu gefragt
 		e.o, e.ok = 0 - v, true
 		settle(sender, e)
 	end
 end
 
-local function meet(name) if D.Open(name) then C_Timer.After(2 + math.random() * 2, function() D.Compare(name) end) end end
+local function meet(name) tries[name] = nil if D.Open(name) then C_Timer.After(2 + math.random() * 2, function() D.Compare(name) end) end end
 ns.On("CAMEONLINE", meet)
 ns.On("RELOGGED", function(name) asked[name] = nil meet(name) end)
 -- Nach dem Einloggen: alle, die weder in der Gilde noch Freunde sind. Die anderen melden sich von selbst.

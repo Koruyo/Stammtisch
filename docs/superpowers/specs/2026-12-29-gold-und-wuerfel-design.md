@@ -327,8 +327,13 @@ Vier Stufen, jede für sich im Spiel prüfbar, in dieser Reihenfolge **(Vorschla
 kommt vom Server und steht für alle im Chat.
 
 - Es zählt der erste passende Wurf in der Reihenfolge des Servers, auch ein selbst getippter. Nachwürfeln geht nicht.
-- Beide müssen in einer Gruppe oder nah beieinander sein. Sieht einer einen Wurf nicht, gibt es kein Ergebnis.
-- Vorab gebucht wird nichts. Um Gold verliert, wer nach dem ersten Wurf aufgibt, neu lädt oder eine Minute weg ist.
+- Um Gold müssen beide in derselben Gruppe sein, sonst reicht die Nähe. Sieht einer einen Wurf nicht, gibt es kein Ergebnis.
+- Start: Wer beginnt, setzt eine Marke, der andere bestätigt sie. Wurde davor schon gewürfelt, beginnt der Start neu, egal wie
+  hoch der Wurf war. So kann niemand vorwürfeln.
+- Der Chat entscheidet, nicht die Meldung des anderen. Gebucht wird, sobald der entscheidende Wurf im Chat steht.
+- Um Gold verliert, wer nach dem ersten Wurf aufgibt, neu lädt, die Gruppe verlässt, den anderen rauswirft, eine Minute offline ist
+  oder drei Minuten nicht würfelt. Wer im Bosskampf nur keine Nachrichten senden kann, gilt nicht als offline.
+- Grenze: Ein verändertes Addon kann die Gruppe verlassen, ohne aufzugeben. Dann gibt es kein Ergebnis und der Zähler steigt.
 - Nur eine Partie mit /roll auf einmal. Ein offener Ruf geht nur an die eigene Gruppe.
 
 **Fingerabdruck:** Alles, wovon Gold abhängt, nutzt SHA-256 (160 Bit). Der alte Fingerabdruck gilt nur noch ohne Gold

@@ -5,6 +5,7 @@ local ALL = { { "hoch", "1" }, { "hoch", "2" }, { "tod", "100" }, { "tod", "1000
 local function two(o, p)
 	local w = W.New()
 	local a, b = Client.New(w, "Anna", o or {}), Client.New(w, "Bert", p or {})
+	a.group, b.group = { "Bert" }, { "Anna" } -- um Gold geht es nur in einer Gruppe
 	w:Run(30)
 	a.ns.db.opts.srvRoll = true
 	return w, a, b
@@ -78,20 +79,20 @@ return {
 		c.env.RandomRoll(1, 1000) c.env.RandomRoll(1, 1000) c.env.RandomRoll(1, 1000) w:Run(3)
 		T.eq(ma.moves, 1) T.eq(mb.moves, 1) T.eq(ma.plan.steps[1].v, w.rolls[3].v) T.eq(mb.plan.steps[1].v, w.rolls[3].v)
 	end,
-	["wer eine andere Zahl meldet, fliegt auf"] = function(T)
+	["wer eine andere Zahl meldet, ändert nichts: es gilt der Chat"] = function(T)
 		local w, a, b = two()
 		local ma, mb = go(T, w, a, b, "tod", "1000", 10)
 		local c, d, mc, md = a, b, ma, mb
 		if ma.turn ~= 1 then c, d, mc, md = b, a, mb, ma end
 		c.env.RandomRoll(1, 1000)
 		local v = w.rolls[#w.rolls].v
-		mc.turn = 2 -- das eigene Addon hält still, die Meldung ist gefälscht
+		mc.state = "weg" -- das eigene Addon hält still, die Meldung ist gefälscht
 		c.ns.Tell(d.name, "M", mc.id, 1, "w", tostring(v % 1000 + 1)) w:Run(3)
-		T.eq(md.state, "over") T.eq(md.result, nil) T.eq(stand(d, c.name), 0) T.eq(void(d, c.name), 0, "ohne gültigen Wurf zählt es nicht")
+		T.eq(md.moves, 1) T.eq(md.plan.steps[1].v, v)
 	end,
 	["zu weit weg: ohne Ergebnis, mit Erklärung auf beiden Seiten"] = function(T)
 		local w, a, b = two()
-		local ma, mb = go(T, w, a, b, "tod", "1000", 10)
+		local ma, mb = go(T, w, a, b, "tod", "1000")
 		w.far = true
 		both(a, b, "tod") w:Run(12)
 		T.eq(ma.state, "over") T.eq(mb.state, "over") T.eq(ma.result, nil) T.eq(mb.result, nil)
@@ -122,7 +123,7 @@ return {
 	end,
 	["Ausloggen: nach einer Minute gewonnen, kurze Aussetzer schaden nicht"] = function(T)
 		local w, a, b = two()
-		local ma = midway(T, w, a, b, 1)
+		local ma repeat ma = midway(T, w, a, b, 1) if ma.turn ~= 2 then finish(T, w, a, b, "tod") w:Run(5) a.ns.CloseMatch("tod") b.ns.CloseMatch("tod") end until ma.turn == 2
 		local x = stand(a, "Bert")
 		a.ns.Offline("Bert") w:Run(5) T.eq(ma.state, "play")
 		b.ns.Nudge("tod") a.ns.Nudge("tod") w:Run(70) T.eq(ma.state, "play", "er war wieder da")
@@ -147,6 +148,7 @@ return {
 	end,
 	["nur wer den Wurf sehen kann, darf mitspielen"] = function(T)
 		local w, a, b = two()
+		b.group = nil
 		a.group = { "Cora" }
 		a.ns.Invite("tod", "Bert", "100") T.eq(a.ns.pending.tod, nil) T.ok(heard(a, "in derselben Gruppe"))
 		a.group = { "Bert" }
@@ -159,6 +161,7 @@ return {
 	end,
 	["offener Ruf geht nur an die eigene Gruppe"] = function(T)
 		local w, a, b = two()
+		a.group, b.group = nil, nil
 		local c = Client.New(w, "Cora", {}) w:Run(30)
 		a.ns.Invite("tod", nil, "100") T.eq(a.ns.pending.tod, nil) T.ok(heard(a, "Gruppe"))
 		a.group = { "Bert" }

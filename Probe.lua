@@ -93,9 +93,9 @@ local function tick()
 	end
 end
 -- Glücksspiele bucht auch er sofort
-ns.On("START", function(m) if P.on and m.opp == P.NAME and m.fate then his = his - m.fate * m.stake * GOLD end end)
+ns.On("START", function(m) if P.on and m.opp == P.NAME and m.fate then m.hisDone = true his = his - m.fate * m.stake * GOLD end end)
 ns.On("OVER", function(m)
-	if P.on and m.opp == P.NAME and m.stake and not m.fate and (m.result == 1 or m.result == -1) then his = his - m.result * m.stake * GOLD end
+	if P.on and m.opp == P.NAME and m.stake and not m.hisDone and (m.result == 1 or m.result == -1) then his = his - m.result * m.stake * GOLD end
 end)
 
 -- Er fordert mich

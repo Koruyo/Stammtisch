@@ -48,7 +48,7 @@ local function book(n)
 		if n.deal.hidden then ns.Fire("NOTICE", "WoW zeigt die Beträge gerade nicht. Dieser Handel wurde nicht gezählt.")
 		else
 			local v = ns.Deckel.Pay(n.who, due < 0 and n.deal.give or n.deal.get, due < 0)
-			if v > 0 then booked[n.who] = { v = v, t = ns.Now(), get = due > 0 } end
+			if v > 0 then booked[n.who] = { v = v, from = n.t, t = ns.Now(), get = due > 0 } end
 		end
 	end
 	ns.Fire("TRADE")
@@ -61,7 +61,7 @@ function on.TRADE_SHOW()
 	T.now = nil
 	if old and old.done then book(old) end -- der nächste Handel kam schneller als das Buchen
 	if who and not ns.IsMe(who) then
-		local n = { who = who, counts = true, iPay = ns.Deckel.Due(who) < 0 }
+		local n = { who = who, t = ns.Now(), counts = true, iPay = ns.Deckel.Due(who) < 0 }
 		local a = ahead[who]
 		if a and not n.iPay and GetTime() - a.t <= AHEAD then n.counts = a.on end
 		ahead[who] = nil
@@ -137,7 +137,9 @@ function T.OnCount(sender, v, stamp)
 	if v ~= "0" and v ~= "1" then return end
 	local b, at = booked[sender], tonumber(stamp)
 	if b and at and at < b.t then
-		if v == "0" and b.get then booked[sender] = nil ns.Deckel.Unpay(sender, b.v) end
+		if at < b.from - 5 or not b.get then return end -- gehört zu einem früheren Handel (beide öffnen nicht auf die Sekunde gleich)
+		if v == "0" and not b.back then b.back = true ns.Deckel.Unpay(sender, b.v)
+		elseif v == "1" and b.back then b.back = nil ns.Deckel.Pay(sender, b.v) end
 		return
 	end
 	local n = T.now

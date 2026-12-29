@@ -44,5 +44,9 @@ end
 local function together(name) return (UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) or false end
 R.Together = together
 -- In einer Gruppe sieht nur die Gruppe den Wurf, sonst sehen ihn alle in der Nähe
-function R.CanSee(name) return ns.IsTest(name) or together(name) or not IsInGroup() end
+-- Um Gold reicht die Nähe nicht, sonst liefe weg, wer verliert
+function R.CanSee(name, gold) return ns.IsTest(name) or together(name) or not gold and not IsInGroup() end
+R.FARGOLD = "Um Gold geht /roll nur, wenn ihr in derselben Gruppe seid."
+-- in meiner Gruppe und am Server angemeldet, auch wenn sein Addon gerade nicht antwortet
+function R.Online(name) return together(name) and UnitIsConnected ~= nil and UnitIsConnected(name) and true or false end
 R.FAR = "Mit /roll müsst ihr in derselben Gruppe sein, oder beide ohne Gruppe und nah beieinander."

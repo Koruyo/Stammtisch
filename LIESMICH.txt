@@ -24,7 +24,8 @@ Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, losla
 Um Gold spielen: Vor dem Einladen "Um Gold spielen" anhaken und den Einsatz eintragen. Der andere sieht ihn und muss zustimmen.
 Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis schon beim Start fest, Aufgeben oder Ausloggen ändert nichts.
 Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und jeder sieht die Würfe im Chat.
-   Geht nur in einer Gruppe oder nah beieinander. Wer um Gold nach dem ersten Wurf aufgibt, neu lädt oder eine Minute weg ist, verliert.
+   Um Gold nur in derselben Gruppe, sonst reicht nah beieinander. Es gilt, was im Chat steht.
+   Wer um Gold nach dem ersten Wurf aufgibt, neu lädt, die Gruppe verlässt, eine Minute offline ist oder drei Minuten nicht würfelt, verliert.
 Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.
 Handeln: Unter dem Handelsfenster steht, wer wem noch wie viel geben muss. Gezahltes Gold zieht das Addon vom Deckel ab.
 Das Addon bewegt kein Gold, es zählt nur mit. Ins Handelsfenster legt ihr es selbst.

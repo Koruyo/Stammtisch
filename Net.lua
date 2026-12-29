@@ -83,6 +83,11 @@ local function peer(name)
 	if not p then p = { noWhisper = -1 } peers[name] = p end
 	return p
 end
+local function hear(name) -- back: wann er sich zuletzt nach langer Stille wieder gemeldet hat
+	local p, now = peer(name), GetTime()
+	if p.heard and now - p.heard > 50 then p.back = now end
+	p.heard = now
+end
 local function key(name) -- kurze Adresse aus dem Namen, falls wir die Kennung noch nicht kennen
 	local h = 5381
 	for i = 1, #name do h = (h * 33 + name:byte(i)) % 4294967296 end
@@ -195,6 +200,8 @@ function ns.Ping(name)
 		if GetTime() - (p.heard or -999) > 14 and not ns.CommLocked() then ns.Offline(name) end
 	end)
 end
+-- War es bis eben fast eine Minute still, waren wir wohl getrennt
+function ns.WasGone(name) return GetTime() - (peer(name).back or -999) < 60 end
 function ns.LastHeard(name) return peer(name).heard or -999 end
 
 -- Der Server meldet "Kein Spieler mit dem Namen ...": sofort auf den Gildenkanal wechseln
@@ -250,7 +257,7 @@ local function onAck(prefix, chan, sender, text)
 		s.wait[seq] = nil
 		peer(sender).route = chan == "WHISPER" and "W" or "G"
 	end
-	peer(sender).heard = GetTime()
+	hear(sender)
 end
 
 ---------------------------------------------------------------- Datensätze
@@ -435,7 +442,7 @@ local function seen(name, class, version, status, text, uid, pic)
 end
 -- Irgendeine Nachricht kam an: Der Spieler ist da, auch wenn seine Visitenkarte fehlt
 function ns.Heard(name, uid)
-	peer(name).heard = GetTime()
+	hear(name)
 	local p = ns.players[name]
 	if p then
 		if p.uid and p.uid ~= uid then ns.Fire("RELOGGED", name) end

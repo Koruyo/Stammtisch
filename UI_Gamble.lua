@@ -33,7 +33,7 @@ local function current(game, m, n) return ns.matches[game] == m and m.state == "
 -- Bin ich dran und liegt alles? Dann die Partie
 local function turn(game)
 	local m = ns.matches[game]
-	return m and m.state == "play" and m.turn == 1 and not m.asked and GetTime() >= (m.wait or 0) and m or nil
+	return m and m.state == "play" and not m.sync and m.turn == 1 and not m.asked and GetTime() >= (m.wait or 0) and m or nil
 end
 
 -- Fläche zum Drücken: kurz klicken oder halten und loslassen. shake(an) zeigt, dass man etwas in der Hand hat

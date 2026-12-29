@@ -215,6 +215,15 @@ function Client:Load()
 	env.PlaySound, env.PlaySoundFile = function() end, function() end
 	env.IsInGroup, env.IsInRaid = function() return self.group ~= nil end, function() return false end
 	env.UnitInParty = function(n) for _, g in ipairs(self.group or {}) do if g == n then return true end end return false end
+	env.UnitIsConnected = function(n) return w.clients[n] ~= nil and not w.drop[n] end
+	env.C_PartyInfo = env.C_PartyInfo or {}
+	env.C_PartyInfo.LeaveParty = function() self.group = nil end
+	env.UninviteUnit = function() end
+	env.hooksecurefunc = function(t, k, fn)
+		if type(t) ~= "table" then t, k, fn = env, t, k end
+		local old = t[k]
+		t[k] = function(...) old(...) fn(...) end
+	end
 	env.RandomRoll = function(lo, hi) w:Roll(self, lo, hi) end
 	env.strsplit = function(sep, s) local t = {} for part in (s .. sep):gmatch("(.-)%" .. sep) do t[#t + 1] = part end return unpack(t) end
 	self.env = env

@@ -38,7 +38,7 @@ end
 
 local function finish(m, res, reason)
 	if m.state == "over" then return end
-	if m.fate then -- Glücksspiel um Gold: steht seit dem Start fest und ist gebucht, egal wie es endet
+	if m.fate then -- steht schon fest und ist gebucht, egal wie es endet: Glücksspiele, und Schere Stein Papier um Gold nach dem letzten Zug
 		if res ~= m.fate then reason = "Das Ergebnis stand schon fest." end
 		res = m.fate
 	end
@@ -51,7 +51,7 @@ local function finish(m, res, reason)
 	if m.stake and not m.fate then
 		-- ohne Ergebnis schuldet keiner etwas, es wird nur gezählt
 		if res == 1 or res == -1 then ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
-		elseif not res and m.moves > 0 then ns.Deckel.Void(m.opp) end
+		elseif not res and (m.moves > 0 or m.fell) then ns.Deckel.Void(m.opp) end
 	end
 	-- Bestenliste: nur Partien innerhalb derselben Gilde
 	if m.rated and res and m.guild == ns.guildKey then
@@ -164,6 +164,7 @@ end
 ---------------------------------------------------------------- Partie starten
 -- gold: { stake = Einsatz, key = gemeinsamer Zufall, host = ich habe eingeladen }, stake und key nur um Gold
 local function myFate(plan, host) return (plan.win == "h") == (host or false) and 1 or -1 end
+local agree -- Startabsprache mit /roll, steht weiter unten
 local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, level, gold)
 	local m = {
 		id = id, rnd = gold and gold.key or id, stake = gold and gold.stake, host = gold and gold.host, game = game, mode = mode, state = "play", opp = opp, bot = (opp == "BOT"), level = opp == "BOT" and (level or "h") or nil,
@@ -177,8 +178,8 @@ local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, le
 		m.plan = ns.Gamble.Plan(game, mode, m.rnd, m.srv)
 		iBegin = (m.plan.first == "h") == m.host
 		if m.srv then
-			m.at = gold.at or #ns.Roll.log -- ab hier zählen die Würfe im Chat
-			if not m.bot then m.wait = GetTime() + 1.5 end -- bis der andere auch so weit ist
+			m.at = #ns.Roll.log -- ab hier zählen die Würfe im Chat
+			m.sync = not m.bot and not ns.IsTest(opp) or nil -- erst müssen sich beide über den Anfang einig sein
 		elseif m.stake then
 			m.fate = myFate(m.plan, m.host)
 			ns.Deckel.Game(opp, id, game, m.fate * m.stake * 10000, class)
@@ -199,7 +200,8 @@ local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, le
 	if not m.bot and game ~= "ssp" and not ns.GAMBLE[game] then ns.RollOff(m) end
 	ns.Fire("START", m)
 	ns.Fire("MATCH", game)
-	if m.plan and not m.bot and m.turn == 1 then ns.Fire("YOURTURN", m) end
+	if m.plan and not m.bot and m.turn == 1 and not m.sync then ns.Fire("YOURTURN", m) end
+	if m.sync then agree(m, gold.at) end
 	if m.bot then ns.BotThink(m) end
 	return m
 end
@@ -266,7 +268,7 @@ function ns.Invite(game, to, mode, stake, srv)
 	end
 	if srv then
 		if rolling(game) then ns.Fire("NOTICE", ONE) return end
-		if to and not ns.Roll.CanSee(to) then ns.Fire("NOTICE", ns.Roll.FAR) return end
+		if to and not ns.Roll.CanSee(to, stake) then ns.Fire("NOTICE", stake and ns.Roll.FARGOLD or ns.Roll.FAR) return end
 		if not to and not IsInGroup() then ns.Fire("NOTICE", "Mit /roll kannst du nur deine Gruppe fragen, oder jemanden direkt fordern, der neben dir steht.") return end
 	end
 	if stake or ns.GAMBLE[game] then
@@ -404,7 +406,7 @@ function ns.Accept(id, seen)
 	if i.stake and not ns.IsTest(i.from) and not ns.CanPay(i.stake) then ns.Fire("NOTICE", "So viel Gold hast du nicht dabei.") return end
 	if i.srv then
 		if rolling(i.game) then ns.Fire("NOTICE", ONE) return end
-		if not ns.Roll.CanSee(i.from) then ns.Fire("NOTICE", ns.Roll.FAR) return end
+		if not ns.Roll.CanSee(i.from, i.stake) then ns.Fire("NOTICE", i.stake and ns.Roll.FARGOLD or ns.Roll.FAR) return end
 		stopRolls(i.game)
 	end
 	if ns.pending[i.game] then ns.CancelInvite(i.game) end
@@ -515,10 +517,64 @@ local function play(m, who, mv)
 end
 
 ---------------- mit /roll
--- Der erste Wurf im Chat zählt. Meinen spiele ich aus, sobald er da ist, seinen erst, wenn auch er ihn gemeldet hat.
+-- Was der Server gewürfelt hat, gilt: Der erste passende Wurf im Chat zählt, ob ihn jemand meldet oder nicht.
+-- Um Gold verliert deshalb auch, wer nach dem ersten Wurf verschwindet.
+local function deserted(m) return m.srv and m.stake and m.fell or false end
 local function void(m, why, text) ns.Tell(m.opp, "G", m.id, why) finish(m, nil, text) end
+-- Alle Würfe im Voraus lesen. Steht damit der Sieger fest, wird sofort gebucht, auch wenn der Würfel auf dem Tisch noch rollt.
+local function foresee(m)
+	if not m.srv or m.bot or m.sync or m.fate or m.state ~= "play" then return end
+	local s = m.ahead or { at = m.at, plan = { first = m.plan.first, steps = {} } }
+	m.ahead = s
+	while not s.plan.win do
+		local who, max, n = ns.Gamble.Next(s.plan, m.game, m.mode)
+		local v, at = ns.Roll.Take(s.at, (who == "h") == m.host and ns.me or m.opp, max, n)
+		if v or at > 0 then m.fell = true end
+		if not v then break end
+		s.at = at
+		ns.Gamble.Add(s.plan, m.game, m.mode, v[1], v[2])
+	end
+	if not m.fell then return end
+	keep(m)
+	if s.plan.win then
+		m.fate = myFate(s.plan, m.host)
+		if m.stake then ns.Deckel.Game(m.opp, m.id, m.game, m.fate * m.stake * 10000, m.oppClass) end
+		ns.Mine().live[m.id] = nil
+	end
+end
+
+-- Wo im Chat geht es los? Wer beginnt, setzt die Marke (1), der andere sieht nach, ob davor schon gewürfelt wurde. Wenn ja, beginnt es
+-- noch einmal (0), egal wie hoch der Wurf war, sonst ist die Partie offen (2). So kann niemand vorwürfeln und dann erst starten.
+local function open(m)
+	m.sync, m.lastAction = nil, GetTime()
+	pump(m)
+	if m.state ~= "play" then return end
+	if m.turn == 1 then ns.Fire("YOURTURN", m) end
+	ns.Fire("MATCH", m.game)
+end
+local function look(m)
+	local _, max = ns.Gamble.Next(m.plan, m.game, m.mode)
+	local early = ns.Roll.Take(m.at, m.opp, max, 1)
+	m.at = #ns.Roll.log
+	ns.Tell(m.opp, "R", m.id, early and 0 or 2)
+	if not early then open(m) end
+end
+-- from: ab wann der Gast nachsehen muss, das ist seine Zusage. Den ersten Anfang setzt der Start selbst.
+agree = function(m, from)
+	if m.turn == 1 then if not m.host then ns.Tell(m.opp, "R", m.id, 1) end
+	elseif not m.host then m.at = from or m.at look(m) end
+end
+later.mark = function(m, k)
+	if not m.sync or m.state ~= "play" then return end
+	if k == "1" and m.turn == 2 then look(m)
+	elseif k == "0" and m.turn == 1 then m.at = #ns.Roll.log ns.Tell(m.opp, "R", m.id, 1)
+	elseif k == "2" and m.turn == 1 then open(m) end
+end
+
+local GRACE = 3 -- so lange darf seine Meldung (mit der Wurfrichtung) nach dem Wurf kommen
 pump = function(m)
-	if not m.srv or m.state ~= "play" then return end
+	if not m.srv or m.state ~= "play" or m.sync then return end
+	foresee(m)
 	local _, max, n = ns.Gamble.Next(m.plan, m.game, m.mode)
 	if m.turn == 1 then
 		local v, at = ns.Roll.Take(m.at, ns.me, max, n)
@@ -531,15 +587,21 @@ pump = function(m)
 		local mv = m.asked and m.asked.mv or "w"
 		m.at, m.got, m.asked = at, v, nil
 		play(m, 1, mv)
-	elseif m.claim then
-		local c = m.claim
+	elseif not m.bot then
+		local c = m.claim and m.claim[m.moves + 1]
 		local v, at = ns.Roll.Take(m.at, m.opp, max, n)
 		if v then
-			m.claim = nil
-			if table.concat(v, ".") ~= c.sum then void(m, "roll", "Unstimmiger Wurf, ohne Wertung.") return end
-			m.at, m.got = at, v
-			play(m, 2, c.mv)
-		elseif GetTime() >= c.till then void(m, "far", "Du hast den Wurf von " .. m.oppName .. " nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.") end
+			if not c then
+				if not m.grace then m.grace = GetTime() + GRACE C_Timer.After(GRACE + 0.05, function() pump(m) end) end
+				if GetTime() < m.grace then return end
+			end
+			m.grace, m.at, m.got = nil, at, v
+			play(m, 2, c and c.mv or "w")
+		elseif c and GetTime() >= c.till then
+			-- in einer Gruppe sieht man jeden Wurf: Dann gab es keinen, und er ist weiter dran
+			if m.stake and ns.Roll.Together(m.opp) then m.claim[m.moves + 1] = nil return end
+			void(m, "far", "Du hast den Wurf von " .. m.oppName .. " nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.")
+		end
 	end
 end
 ns.On("ROLLSEEN", function() for _, g in ipairs(ns.PLAY) do local m = ns.matches[g] if m and m.srv then pump(m) end end end)
@@ -548,7 +610,7 @@ local function ask(m, mv)
 	if m.asked then return end
 	local _, max, n = ns.Gamble.Next(m.plan, m.game, m.mode)
 	local v, have = ns.Roll.Take(m.at, ns.me, max, n)
-	if v then return end
+	if v then pump(m) return end
 	local a = { mv = mv }
 	m.asked = a
 	for _ = have + 1, n do pcall(RandomRoll, 1, max) end
@@ -564,7 +626,7 @@ end
 
 function ns.Play(game, mv)
 	local m = ns.matches[game]
-	if not m or m.state ~= "play" or m.turn ~= 1 or GetTime() < (m.wait or 0) then return end
+	if not m or m.state ~= "play" or m.sync or m.turn ~= 1 or GetTime() < (m.wait or 0) then return end
 	if not ns.Rules[game].check(m, 1, mv) then return end
 	if m.srv then return ask(m, mv) end
 	play(m, 1, mv)
@@ -604,7 +666,11 @@ local function resolve(m)
 	keep(m)
 	-- entschieden ist entschieden: gebucht wird gleich, nicht erst nach dem Zeigen der Hände
 	local won = m.score[1] >= m.target and 1 or m.score[2] >= m.target and -1
-	if won and m.stake then ns.Deckel.Game(m.opp, m.id, m.game, won * m.stake * 10000, m.oppClass) ns.Mine().live[m.id] = nil end
+	if won and m.stake then
+		ns.Deckel.Game(m.opp, m.id, m.game, won * m.stake * 10000, m.oppClass)
+		m.fate = won
+		ns.Mine().live[m.id] = nil
+	end
 	ns.Fire("REVEAL", m)
 	ns.Fire("MATCH", m.game)
 	C_Timer.After(3.1, function()
@@ -684,18 +750,18 @@ end
 function ns.Forfeit(game)
 	local m = ns.matches[game]
 	if not m or m.state ~= "play" then return end
-	local rated = m.moves > 0
+	local rated = m.moves > 0 or m.fell
 	if not m.bot then ns.Tell(m.opp, "F", m.id, rated and 1 or 0) end
 	if rated then finish(m, -1, "Du hast aufgegeben.") else finish(m, nil, "Partie abgebrochen.") end
 end
 
 function ns.MyTurn(m)
-	if m.state ~= "play" or m.roll then return false end
+	if m.state ~= "play" or m.roll or m.sync then return false end
 	if m.game ~= "ssp" then return m.turn == 1 end
 	return m.phase == "pick" and not m.myPick
 end
 
--- Nach 3 Minuten ohne Reaktion darf man ohne Punktverlust gehen
+-- Nach 3 Minuten ohne Reaktion darf man ohne Punktverlust gehen. Um Gold mit /roll verliert dann, wer nicht mehr wirft.
 function ns.CanLeave(m)
 	return not m.bot and m.state == "play" and not ns.MyTurn(m) and GetTime() - m.lastAction > 180
 end
@@ -704,6 +770,11 @@ local left = {}
 function ns.LeaveIdle(game)
 	local m = ns.matches[game]
 	if m and ns.CanLeave(m) then
+		if deserted(m) then
+			ns.Tell(m.opp, "G", m.id, "idle")
+			finish(m, 1, m.oppName .. " hat nicht mehr gewürfelt und verliert.")
+			return
+		end
 		ns.Tell(m.opp, "G", m.id)
 		finish(m, nil, "Ohne Wertung beendet.")
 		if m.stake and not m.fate and not m.srv and m.game ~= "ssp" and not ns.IsTest(m.opp) then left[m.id] = m end
@@ -913,15 +984,18 @@ function on.M(sender, m, _, n, mv, sum)
 		if #m.early < 20 then table.insert(m.early, { n, mv, sum }) end
 		return
 	end
-	if m.game == "ssp" or m.state ~= "play" or m.turn ~= 2 or tonumber(n) ~= m.moves + 1 or not mv then return end
-	if not ns.Rules[m.game].check(m, 2, mv) then return end
-	if m.srv then -- der Chat kann einen Moment später kommen als die Nachricht
-		if m.claim then return end
-		m.claim = { mv = mv, sum = sum, till = GetTime() + 6 }
+	if m.game == "ssp" or m.state ~= "play" or not mv then return end
+	n = tonumber(n)
+	if m.srv then -- nur eine Ankündigung, es zählt der Chat. Der kann einen Moment später kommen, oder hier rollt noch der letzte Wurf.
+		if m.sync or not n or n <= m.moves or n > m.moves + 3 or not ns.Rules[m.game].check(m, 2, mv) then return end
+		m.claim = m.claim or {}
+		if m.claim[n] then return end
+		m.claim[n] = { mv = mv, till = GetTime() + 6 }
 		C_Timer.After(6.05, function() pump(m) end)
 		pump(m)
 		return
 	end
+	if m.turn ~= 2 or n ~= m.moves + 1 or not ns.Rules[m.game].check(m, 2, mv) then return end
 	play(m, 2, mv)
 	if m.sum and m.sum ~= sum and not ns.IsTest(sender) and m.state == "play" then
 		ns.Tell(m.opp, "G", m.id)
@@ -932,9 +1006,10 @@ end
 local function lateMove(sender, id, n, mv)
 	local m = left[id]
 	if not m or m.opp ~= sender or GetTime() - m.overAt > 1200 or tonumber(n) ~= m.moves + 1 or not mv or not ns.Rules[m.game].check(m, 2, mv) then return end
-	left[id] = nil
 	m.moves = m.moves + 1
-	local _, res = ns.Rules[m.game].apply(m, 2, mv)
+	local info, res = ns.Rules[m.game].apply(m, 2, mv)
+	if not res and info.again then return end -- er durfte weiterziehen, der entscheidende Zug kommt noch
+	left[id] = nil
 	if not res then return end
 	if m.moves > 1 then ns.Deckel.Void(sender, -1) end
 	if res == 0 then return end
@@ -969,7 +1044,7 @@ end
 
 function on.F(sender, m, _, rated)
 	if m.state ~= "play" then return end
-	if rated == "1" then finish(m, 1, m.oppName .. " hat aufgegeben.")
+	if rated == "1" or deserted(m) then finish(m, 1, m.oppName .. " hat aufgegeben.")
 	else finish(m, nil, m.oppName .. " hat abgebrochen.") end
 end
 later.moves = function(m)
@@ -990,14 +1065,35 @@ function on.W(_, m, _, n, aim)
 	r[2], r.aim = n, ns.Phys.ParseAim(aim) and aim or nil
 	if n == r.round and r.fell[2] < n then thrown(m, 2, r.aim) end
 end
--- Um Gold mit /roll verliert, wer mitten in der Partie verschwindet
-local function deserted(m) return m.srv and m.stake and m.moves > 0 end
+-- Gewonnen, weil der andere weg war. Er meldet sich, war also nur getrennt: zurücknehmen
+local goneWins = {}
+local function takeBack(sender, id)
+	local m = goneWins[id]
+	if not m or m.opp ~= sender then return end
+	goneWins[id] = nil
+	ns.Deckel.Game(sender, id .. "z", m.game, -m.stake * 10000, m.oppClass)
+	ns.Deckel.Void(sender)
+	m.result, m.reason = nil, "Ihr wart getrennt, ohne Wertung."
+	ns.Fire("NOTICE", ns.GameTitle(m.game, m.stake, true) .. " gegen " .. m.oppName .. ": Ihr wart nur getrennt, das zählt nicht.")
+	ns.Fire("MATCH", m.game)
+end
+-- Um Gold mit /roll: Wer nach dem ersten Wurf geht, verliert, egal welchen Grund er nennt. Glauben muss ich ihm nur, was ich selbst sehe.
+local function quits(sender, m, why)
+	if why == "far" and not ns.IsTest(sender) and not ns.Roll.Together(sender) then
+		finish(m, nil, m.oppName .. " hat deinen Wurf nicht gesehen. Bleibt in einer Gruppe.")
+	elseif why == "idle" and ns.MyTurn(m) and GetTime() - m.lastAction > 150 then finish(m, -1, "Du hast nicht mehr gewürfelt.")
+	elseif why == "away" and ns.MyTurn(m) and ns.WasGone(sender) then
+		ns.Tell(sender, "G", m.id, "away")
+		finish(m, nil, "Ihr wart getrennt, ohne Wertung.")
+	else finish(m, 1, m.oppName .. " ist weg und verliert.") end
+end
 function on.G(sender, m, _, why)
 	if m.state ~= "play" then return end
-	if why == "far" then finish(m, nil, m.oppName .. " hat deinen Wurf nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.")
-	elseif why == "gone" and deserted(m) then finish(m, 1, m.oppName .. " ist weg und verliert.")
+	if deserted(m) then quits(sender, m, why)
+	elseif why == "far" then finish(m, nil, m.oppName .. " hat deinen Wurf nicht gesehen. Bleibt in einer Gruppe oder nah beieinander.")
 	else finish(m, nil, "Verbindung verloren, ohne Wertung.") end
 end
+function on.R(_, m, _, k) later.mark(m, k) end
 function on.N(sender, m)
 	if ns.MyTurn(m) then ns.Fire("NUDGED", m) end
 end
@@ -1009,7 +1105,7 @@ end
 function ns.Joining(id)
 	for _, a in pairs(ns.accepting) do if a.id == id then return true end end
 end
-local INGAME = { M = true, C = true, V = true, F = true, G = true, N = true, E = true, W = true }
+local INGAME = { R = true, M = true, C = true, V = true, F = true, G = true, N = true, E = true, W = true }
 function ns.OnGameMessage(chan, sender, t)
 	local cmd, id = t[1], t[2]
 	if ns.OnCall and ns.CALLS[cmd] then if chan == "WHISPER" then ns.OnCall(sender, cmd, id, t[3], t[4]) end return end
@@ -1019,6 +1115,7 @@ function ns.OnGameMessage(chan, sender, t)
 	if INGAME[cmd] then
 		if chan ~= "WHISPER" then return end
 		local m = byId(id, sender)
+		if cmd == "G" and t[3] == "away" and goneWins[id] then takeBack(sender, id) return end
 		if m and m.state ~= "play" and cmd == "M" and left[id] then lateMove(sender, id, t[3], t[4])
 		elseif m then on[cmd](sender, m, id, t[3], t[4], t[5])
 		elseif cmd == "M" and left[id] then lateMove(sender, id, t[3], t[4])
@@ -1038,12 +1135,20 @@ local function lost(name, sure)
 		if m and m.opp == name and m.state == "play" and deserted(m) then
 			local since = GetTime()
 			local function out() if m.state == "play" then finish(m, 1, m.oppName .. " ist weg und verliert.") end end
+			-- bin ich dran, kann ich auch ohne ihn werfen
+			local function check()
+				if m.state ~= "play" or ns.LastHeard(name) > since or ns.Roll.Online(name) then m.away = nil return end
+				if m.turn == 1 then C_Timer.After(10, check) return end
+				goneWins[m.id] = m
+				ns.Tell(name, "G", m.id, "away")
+				out()
+			end
 			if ns.Mine().block[name] then ns.Forfeit(g)
 			elseif sure or ns.IsTest(name) then out()
-			elseif not m.away then
+			elseif not m.away and not ns.Roll.Online(name) then -- im Bosskampf kann er nicht antworten, ist aber da
 				m.away = true
 				ns.Fire("NOTICE", m.oppName .. " ist nicht erreichbar. Nach einer Minute ist die Partie für dich gewonnen.")
-				C_Timer.After(60, function() m.away = nil if ns.LastHeard(name) <= since then out() end end)
+				C_Timer.After(60, check)
 			end
 		elseif m and m.opp == name and m.state == "play" then finish(m, nil, m.oppName .. " ist offline, ohne Wertung.") end
 		if p and p.to == name then
@@ -1063,7 +1168,8 @@ ns.On("CAMEONLINE", ns.Remind)
 ns.On("LEFTGUILD", function(name)
 	for _, g in ipairs(ns.PLAY) do
 		local m = ns.matches[g]
-		if m and m.opp == name and m.state == "play" then finish(m, nil, "Ihr seid nicht mehr in derselben Gilde.") end
+		-- um Gold mit /roll geht es weiter, dafür reicht der Chat
+		if m and m.opp == name and m.state == "play" and not deserted(m) then finish(m, nil, "Ihr seid nicht mehr in derselben Gilde.") end
 	end
 	lost(name)
 end)
@@ -1073,3 +1179,16 @@ ns.On("GUILD", function()
 		if p and not p.to then ns.pending[g] = nil ns.Fire("MATCH", g) end
 	end
 end)
+-- Wer die Gruppe verlässt oder den anderen rauswirft, sieht die Würfe nicht mehr: um Gold ist das aufgeben. who nil: ich gehe
+local function split(who)
+	for _, g in ipairs(ns.PLAY) do
+		local m = ns.matches[g]
+		if m and m.state == "play" and deserted(m) and not ns.IsTest(m.opp) and (not who or type(who) == "string" and ns.Full(who) == m.opp) then ns.Forfeit(g) end
+	end
+end
+if hooksecurefunc then
+	local P = C_PartyInfo or {}
+	if P.LeaveParty then hooksecurefunc(P, "LeaveParty", function() split() end) elseif LeaveParty then hooksecurefunc("LeaveParty", function() split() end) end
+	if P.UninviteUnit then hooksecurefunc(P, "UninviteUnit", split) end
+	if UninviteUnit then hooksecurefunc("UninviteUnit", split) end
+end
