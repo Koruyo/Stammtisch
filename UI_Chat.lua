@@ -406,7 +406,7 @@ local function buildTalk()
 			if ns.pending[g] then ns.CancelInvite(g) end
 			local function go()
 				ns.Invite(g, to, nil, stake)
-				if ns.pending[g] then ns.Fire("NOTICE", ns.GameTitle(g, stake) .. (to and ": Einladung ist raus." or ": Deine Gilde wurde gefragt.")) end
+				if ns.pending[g] then ns.Fire("NOTICE", ns.GameTitle(g, stake, ns.pending[g].srv) .. (to and ": Einladung ist raus." or ns.pending[g].srv and ": Deine Gruppe wurde gefragt." or ": Deine Gilde wurde gefragt.")) end
 				head()
 			end
 			if stake then UI.GoldFirst(go) else go() end

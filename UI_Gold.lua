@@ -131,7 +131,7 @@ function UI.AskGold(inv)
 	ask.inv = inv
 	ask.av:Set(inv.from, inv.class)
 	ask.who:SetText(ns.Short(inv.from) .. (inv.open and " sucht einen Gegner" or " fordert dich")) UI.Fit(ask.who, W - 40, 14)
-	ask.what:SetText(ns.GameTitle(inv.game, inv.stake)) UI.Fit(ask.what, W - 30, 21, UI.DISPLAY)
+	ask.what:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv)) UI.Fit(ask.what, W - 30, 21, UI.DISPLAY)
 	ask.mode:SetText(ns.ModeName(inv.game, inv.mode))
 	ask.debt:SetText(e and e.b ~= 0 and UI.DebtText(inv.from, e.b) or "") UI.Fit(ask.debt, W - 40, 11.5)
 	ask.void:SetText(e and e.void > 0 and UI.VoidText(e.void) or "")

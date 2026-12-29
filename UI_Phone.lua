@@ -285,7 +285,7 @@ local function nextToast()
 	local inv = toastInv
 	toast.avatar:Set(inv.from, inv.class)
 	toast.name:SetText(ns.Short(inv.from) .. (inv.open and " sucht Gegner" or " fordert dich!"))
-	toast.game:SetText(ns.GameTitle(inv.game, inv.stake) .. ", " .. ns.ModeName(inv.game, inv.mode))
+	toast.game:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv) .. ", " .. ns.ModeName(inv.game, inv.mode))
 	UI.Fit(toast.game, 196, inv.stake and 13.5 or 12)
 	toast:Show()
 	ns.Sound("notify")

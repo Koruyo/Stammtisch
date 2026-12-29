@@ -1,5 +1,5 @@
 -- Stammtisch – UI_Gamble: Tische für Hoher Wurf, Todeswurf und Münzwurf
--- Was fällt, steht im Ablauf der Partie (Gamble.lua). Hier wird es nur gezeigt, und geworfen wird immer von Hand:
+-- Was fällt, steht im Ablauf der Partie (Gamble.lua) oder kommt mit /roll vom Server. Hier wird es nur gezeigt, und geworfen wird immer von Hand:
 -- mit einem Klick oder mit Halten und Loslassen, nie von selbst.
 local _, ns = ...
 local UI = ns.UI
@@ -33,7 +33,7 @@ local function current(game, m, n) return ns.matches[game] == m and m.state == "
 -- Bin ich dran und liegt alles? Dann die Partie
 local function turn(game)
 	local m = ns.matches[game]
-	return m and m.state == "play" and m.turn == 1 and GetTime() >= (m.wait or 0) and m or nil
+	return m and m.state == "play" and m.turn == 1 and not m.asked and GetTime() >= (m.wait or 0) and m or nil
 end
 
 -- Fläche zum Drücken: kurz klicken oder halten und loslassen. shake(an) zeigt, dass man etwas in der Hand hat
@@ -87,7 +87,12 @@ function UI.Boards.hoch(tab)
 			t:Bounds(84, -62, 0.72) -- darüber steht der Titel, darunter stehen die Summen
 			local all = mode == "2" and { 1, 2 } or { 1 }
 			t.can = function() return ready() and all or nil end
-			t.onThrow = function(aim) if turn("hoch") then ns.Play("hoch", "w" .. (aim or "")) end end
+			t.onThrow = function(aim)
+				local m = turn("hoch")
+				if not m then return end
+				ns.Play("hoch", "w" .. (aim or ""))
+				return m.asked and "wait" or nil
+			end
 			tables[mode] = t
 		end
 		T, spots, per = tables[mode], SPOTS[mode], #SPOTS[mode] / 2
@@ -107,7 +112,7 @@ function UI.Boards.hoch(tab)
 	end
 	local function settled(m, r)
 		local a, b = m.plan.steps[2 * r - 1], m.plan.steps[2 * r]
-		if r * 2 == #m.plan.steps then
+		if m.plan.win and r * 2 == #m.plan.steps then
 			local w = (m.plan.win == "h") == m.host and 1 or 2
 			for k = 1, per do T:Halo((w - 1) * per + k, true) end
 			cap:Say(wins(m), w == 1 and "gem" or "place")
@@ -149,6 +154,8 @@ function UI.Boards.hoch(tab)
 		end
 	end
 	function bd:Prompt() return "Du bist dran" end
+	-- der Server hat nicht geantwortet: Würfel zurück an ihren Platz
+	function bd:Refresh(m) if T and m and m.srv and not m.asked and not T.held then T.Back() end end
 	over:SetScript("OnUpdate", function(_, dt) cap:Step(dt, ready() ~= nil and not T.held) end)
 	return bd
 end

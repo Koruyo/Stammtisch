@@ -155,6 +155,39 @@ local TESTS = {
 			w:Run(5) a.ns.CloseMatch("hoch")
 		end
 	end,
+	["mit /roll: jeder Tisch wartet auf den Server und zeigt seine Zahl"] = function(T)
+		local w, a, UI = one()
+		a.ns.db.opts.srvRoll = true
+		for _, s in ipairs(ALL) do for _, hold in ipairs({ false, true }) do
+			local m, bd = start(w, a, UI, s, mine)
+			w:Run(1)
+			local from = #w.rolls
+			press(a, w, bd:Hand(), hold) release(a, bd:Hand())
+			T.eq(m.moves, 0, "noch keine Antwort") T.ok(not bd:Ready(), "kein zweiter Wurf")
+			press(a, w, bd:Hand()) release(a, bd:Hand())
+			w:Run(0.3) T.eq(m.moves, 1) T.eq(#w.rolls - from, s[1] == "hoch" and tonumber(s[2]) or 1)
+			T.eq(m.plan.steps[1].who, "h")
+			-- zu Ende spielen, die Anzeige kommt ohne Fehler mit
+			until_(w, function() if bd:Ready() then press(a, w, bd:Hand()) release(a, bd:Hand()) end return m.state == "over" end, 3000)
+			T.eq(m.state, "over") w:Run(8) a.ns.CloseMatch(s[1])
+		end end
+	end,
+	["mit /roll: kommt nichts zurück, liegen die Würfel wieder bereit"] = function(T)
+		local w, a, UI = one()
+		a.ns.db.opts.srvRoll = true
+		local m, bd = start(w, a, UI, { "hoch", "2" }, mine)
+		w:Run(1) w.mute = true
+		press(a, w, bd:Hand(), true) release(a, bd:Hand()) w:Run(6)
+		T.eq(m.moves, 0) T.ok(bd:Ready()) for i = 1, 2 do T.eq(bd:Hand().dice[i].mode, "hover") end
+	end,
+	["Schalter Mit /roll steht nur bei den Glücksspielen und wirkt"] = function(T)
+		local w, a, UI = one()
+		UI.GoKey("tod") w:Run(1)
+		T.ok(not a.ns.db.opts.srvRoll) click(T, a, "Mit /roll") T.eq(a.ns.db.opts.srvRoll, true)
+		T.ok(a.notices[#a.notices]:find("Gruppe", 1, true))
+		UI.GoKey("muenze") w:Run(1) click(T, a, "Mit /roll") T.eq(a.ns.db.opts.srvRoll, false)
+		UI.GoKey("ttt") w:Run(1) T.eq(see(a, "Mit /roll"), nil)
+	end,
 	["Todeswurf zeigt die Zahlen des Plans"] = function(T)
 		local w, a, UI = one()
 		for _, s in ipairs({ ALL[3], ALL[4] }) do

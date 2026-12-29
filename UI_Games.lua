@@ -146,15 +146,29 @@ local function buildIdle(page, game)
 	bot:SetPoint("TOPRIGHT", -16, by)
 
 	-- im großen Fenster spielen, gilt für alle Spiele
-	local bigb = UI.Frame(f, W - 32, row and 26 or 30, "Button")
-	bigb:SetPoint("TOP", 0, row and -481 or -477)
+	local bigb = UI.Frame(f, luck and bw or W - 32, row and 26 or 30, "Button")
+	if luck then bigb:SetPoint("TOPLEFT", 16, -481) else bigb:SetPoint("TOP", 0, row and -481 or -477) end
 	UI.Slice(bigb, 9, C.black, 0.3)
-	local bt = UI.Text(bigb, 12, "Im großen Fenster spielen", C.white, UI.TEXT, "LEFT") bt:SetPoint("LEFT", 12, 0)
+	local bt = UI.Text(bigb, 12, luck and "Großes Fenster" or "Im großen Fenster spielen", C.white, UI.TEXT, "LEFT") bt:SetPoint("LEFT", 12, 0)
 	local box = UI.Check(bigb, row and 20 or 22) box:SetPoint("RIGHT", -7, 0)
 	local function showBig() box:Set(ns.db.opts.bigGames) end
 	bigb:SetScript("OnShow", showBig)
 	bigb:SetScript("OnClick", function() ns.db.opts.bigGames = not ns.db.opts.bigGames showBig() ns.Sound("tap") end)
 	showBig()
+
+	if luck then -- der Server würfelt, gilt für alle Glücksspiele
+		local r = UI.Frame(f, bw, 26, "Button") r:SetPoint("TOPRIGHT", -16, -481)
+		UI.Slice(r, 9, C.black, 0.3)
+		UI.Text(r, 12, "Mit /roll", C.white, UI.TEXT, "LEFT"):SetPoint("LEFT", 12, 0)
+		local on = UI.Check(r, 20) on:SetPoint("RIGHT", -7, 0)
+		local function paint() on:Set(ns.db.opts.srvRoll) end
+		r:SetScript("OnShow", paint)
+		r:SetScript("OnClick", function()
+			ns.db.opts.srvRoll = not ns.db.opts.srvRoll paint() ns.Sound("tap")
+			if ns.db.opts.srvRoll then ns.Fire("NOTICE", "Jetzt würfelt der Server, jeder Wurf steht im Chat. Ihr müsst in einer Gruppe oder nah beieinander sein.") end
+		end)
+		paint()
+	end
 
 	-- Suche läuft: Text mit Restzeit
 	f:HookScript("OnUpdate", function()
@@ -184,7 +198,7 @@ local function buildIdle(page, game)
 		go:Enable2(not ns.accepting[game])
 		if ns.accepting[game] then go:Text("Verbinde ...")
 		elseif p then
-			hint:SetText(p.to and ("Einladung an " .. ns.Short(p.to) .. " ist raus.") or p.stake and "Gefragt sind alle, die um Gold spielen können." or "Deine Gilde sieht jetzt die Herausforderung.") UI.Fit(hint, W - 44, 11)
+			hint:SetText(p.to and ("Einladung an " .. ns.Short(p.to) .. " ist raus.") or p.srv and "Gefragt ist deine Gruppe." or p.stake and "Gefragt sind alle, die um Gold spielen können." or "Deine Gilde sieht jetzt die Herausforderung.") UI.Fit(hint, W - 44, 11)
 		else
 			go:Text(title())
 			f.hint()

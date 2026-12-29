@@ -212,14 +212,15 @@ function UI.DiceTable(parent, w, h, edge, count)
 		lift = function() local l = taken or t.can and t.can() taken = nil if l then lift(l) end end,
 		toss = function(aim)
 			t.held = false
-			if t.onThrow then t.onThrow(aim) end
-			back() -- was niemand geworfen hat
+			-- "wait": die Zahl kommt gleich vom Server, bis dahin bleiben die Würfel in der Hand
+			if (t.onThrow and t.onThrow(aim)) ~= "wait" then back() end -- was niemand geworfen hat
 		end,
 		drop = function()
 			t.held = false
 			back()
 			if t.onDrop then t.onDrop() end
 		end })
+	t.Back = back
 	-- Hand leeren, ohne dass etwas geworfen wird
 	local function letgo()
 		if not t.held and not grip.at then return end
