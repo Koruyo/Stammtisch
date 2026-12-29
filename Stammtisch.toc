@@ -26,6 +26,7 @@ Gamble.lua
 Roll.lua
 Match.lua
 Round.lua
+Round2.lua
 Trade.lua
 Probe.lua
 UI_Kit.lua

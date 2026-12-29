@@ -13,22 +13,25 @@ ns.GAME_NAME.ein = "Einundzwanzig"
 ns.MODES.ein = { { id = "1", name = "Ein Würfel" }, { id = "2", name = "Zwei Würfel" } }
 
 -- So lange darf man nichts tun, bevor die anderen einen rauswerfen dürfen
-function K.Idle(game) return game == "kniffel" and 180 or 90 end
+K.MORE = {} -- [Spiel] = { begin, entry, gone, idle }, siehe Round2.lua
+function K.Idle(game) return K.MORE[game] and K.MORE[game].idle or game == "kniffel" and 180 or 90 end
 -- live: spielt noch um den Sieg. gone: ist weggegangen. away: nicht mehr in der Gruppe (setzt das Netz weiter unten). out: warum nicht mehr dabei (gone, kick, one, bust, low). due: wer jetzt handeln muss
-function K.New(game, mode, n, id)
-	local s = setmetatable({ game = game, mode = mode, n = n, id = id, phase = "draw", live = {}, gone = {}, away = {}, out = {}, due = {}, val = {}, rolls = {}, held = {}, ev = {} }, K)
+-- opt: Grenze und Platz der Bank beim Roulette
+function K.New(game, mode, n, id, opt)
+	local s = setmetatable({ opt = opt or {}, game = game, mode = mode, n = n, id = id, phase = "draw", live = {}, gone = {}, away = {}, out = {}, due = {}, val = {}, rolls = {}, held = {}, ev = {} }, K)
 	for i = 1, n do s.live[i] = true end
 	return s
 end
 -- Ereignis für die Anzeige, dazu der Stand in diesem Moment
 local function push(s, k, i, t) t = t or {} t.k, t.i, t.snap = k, i, s:Snap() s.ev[#s.ev + 1] = t end
+K.Push = push
 local function count(t) local n, last = 0, nil for i, v in pairs(t) do if v then n, last = n + 1, i end end return n, last end
 function K:Per() return (self.game == "hoch" or self.game == "ein") and self.mode == "2" and 2 or 1 end
 function K:Max() return self.game == "tod" and self.cur or 6 end
 -- wie viele Würfe fehlen Platz i noch bis zum fertigen Wurf
 function K:Need(i) local per = self:Per() return per - #(self.rolls[i] or {}) % per end
--- der Nächste nach i, für den ok gilt
-function K:After(i, ok) for k = 1, self.n do local j = (i + k - 1) % self.n + 1 if self.live[j] and (not ok or ok(j)) then return j end end end
+-- der Nächste nach i, für den ok gilt. dir = -1: der davor
+function K:After(i, ok, dir) for k = 1, self.n do local j = (i + k * (dir or 1) - 1) % self.n + 1 if self.live[j] and (not ok or ok(j)) then return j end end end
 function K:Turn(i) self.turn, self.due = i, { [i] = true } end
 function K:Win(list) self.phase, self.win, self.due, self.turn = "over", list, {}, nil push(self, "win", list[1], { list = list }) end
 
@@ -82,6 +85,8 @@ end
 function K:Gone(i, why)
 	self.live[i], self.gone[i], self.out[i], self.due[i] = false, true, why, nil
 	push(self, why, i)
+	local X = K.MORE[self.game]
+	if X then X.gone(self, i) return end
 	local n, only = count(self.live)
 	if n == 1 then self:Win({ only }) return end
 	if self.phase ~= "play" then return end
@@ -114,7 +119,7 @@ end
 function K:Entry(i, v, max, t)
 	if self.phase == "over" or not i then return end
 	self.t = self.t or t
-	if max > LEAVE then
+	if max > LEAVE and max <= LEAVE + self.n then
 		local j = max - LEAVE
 		if j == i or self.gone[i] or not self.live[j] then return end
 		if not self.away[j] and (not self.due[j] or t - self.t < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
@@ -130,9 +135,11 @@ function K:Entry(i, v, max, t)
 		self.phase, self.t = "play", t
 		self.first = self.live[v] and v or self:After(v)
 		push(self, "draw", self.first)
-		BEGIN[self.game](self)
+		local X = K.MORE[self.game]
+		if X then X.begin(self) else BEGIN[self.game](self) end
 		return true
 	end
+	if K.MORE[self.game] then return K.MORE[self.game].entry(self, i, v, max, t) end
 	if not self.due[i] or self.game == "kniffel" then return end
 	if max == 1 and self.game == "ein" then
 		if #self.rolls[i] == 0 or self:Need(i) ~= self:Per() then return end
@@ -180,13 +187,16 @@ function K:Move(i, mv, t)
 	return true
 end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
-local FLAT = { "phase", "turn", "cur", "moves", "first" }
+local FLAT = { "phase", "turn", "cur", "moves", "first", "nr", "wait" }
 function K:Snap()
 	local o = {}
 	for _, k in ipairs(FLAT) do o[k] = self[k] end
-	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
+	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
+
+-- Ergebnis zum Weitersagen: Platz des Siegers, beim Roulette die Stände aller, etwa "n-3.1.2"
+function K:Result() if self.net then return "n" .. table.concat(self.net, ".") end return self.win and self.win[1] end
 
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
