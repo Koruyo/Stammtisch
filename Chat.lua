@@ -42,6 +42,7 @@ function ns.Chat(peer, create)
 		if not g.room then g.room = { log = {}, unread = 0 } end
 		return g.room
 	end
+	if ns.IsTest(peer) then return ns.Probe2.chat or create and { log = {}, unread = 0 } or nil end
 	local b = book()
 	if not b[peer] and create then b[peer] = { log = {}, unread = 0 } end
 	return b[peer]

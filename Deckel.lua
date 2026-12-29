@@ -32,7 +32,7 @@ end
 ---------------------------------------------------------------- Einträge
 -- [Name] = { b = mein Stand in Kupfer (positiv: der andere schuldet mir), o = zuletzt gehörter Stand des anderen aus
 -- meiner Sicht, ok = seit der letzten Änderung verglichen, void = Goldspiele ohne Ergebnis, c = Klasse, log = Verlauf }
-function D.Store() return ns.Mine().tab end
+function D.Store(name) if ns.IsTest(name) then return ns.Probe2.tab or {} end return ns.Mine().tab end
 function D.Get(name) return D.Store(name)[name] end
 local function entry(name)
 	local s = D.Store(name)
@@ -124,6 +124,10 @@ function D.List()
 		if math.abs(a.b) ~= math.abs(b.b) then return math.abs(a.b) > math.abs(b.b) end
 		return a.name < b.name
 	end)
+	-- der gespielte Gegner steht zum Ansehen darunter, zählt aber nicht zur Summe
+	local n = ns.Probe2 and ns.Probe2.NAME
+	local e = n and D.Get(n)
+	if e and (e.b ~= 0 or D.Differs(n)) then l[#l + 1] = { name = n, class = e.c, b = e.b, o = D.Differs(n), test = true } end
 	return l, get, owe
 end
 
@@ -172,8 +176,8 @@ function ns.OnDeckel(sender, cmd, n, stand)
 	if cmd == "TQ" then
 		if not e then if v == 0 then return end e = entry(sender) end
 		ns.Tell(sender, "TR", n, string.format("%.0f", e.b))
-		if e.ok and e.o == -v then return end -- kennen wir schon
-		e.o = -v
+		if e.ok and e.o == 0 - v then return end -- kennen wir schon
+		e.o = 0 - v
 		e.ok = e.b == e.o
 		if e.ok then ns.Fire("DECKEL", sender) else D.Compare(sender) end
 	elseif e then
@@ -181,7 +185,7 @@ function ns.OnDeckel(sender, cmd, n, stand)
 		if not a or a.nr ~= n then return end
 		asked[sender] = nil
 		if a.b ~= e.b then return end -- inzwischen geändert, dann wird ohnehin neu gefragt
-		e.o, e.ok = -v, true
+		e.o, e.ok = 0 - v, true
 		settle(sender, e)
 	end
 end

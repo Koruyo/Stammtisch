@@ -24,6 +24,7 @@ Rules.lua
 Rules2.lua
 Match.lua
 Trade.lua
+Probe.lua
 UI_Kit.lua
 UI_Drop.lua
 UI_Art.lua

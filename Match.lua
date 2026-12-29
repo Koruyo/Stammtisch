@@ -38,7 +38,7 @@ local function finish(m, res, reason)
 	m.state, m.result, m.reason = "over", res, reason
 	m.overAt = GetTime()
 	done[m.id] = true
-	if not m.bot and res then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
+	if not m.bot and res and not ns.IsTest(m.opp) then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
 	if m.stake then
 		-- ohne Ergebnis schuldet keiner etwas, es wird nur gezählt
 		if res == 1 or res == -1 then ns.Deckel.Game(m.opp, m.id, m.game, res * m.stake * 10000, m.oppClass)
@@ -200,7 +200,7 @@ local function checkStake(game, to, stake)
 	if not stake or not ns.GOLD[game] then return nil, "Das geht nicht um Gold." end
 	if not ns.db.opts.goldOn then return nil, "Goldspiele sind bei dir ausgeschaltet." end
 	if to and not ns.Supports(to) then return nil, ns.Short(to) .. " braucht dafür Stammtisch 1.1." end
-	if not ns.CanPay(stake) then return nil, "So viel Gold hast du nicht dabei." end
+	if not ns.IsTest(to) and not ns.CanPay(stake) then return nil, "So viel Gold hast du nicht dabei." end
 	return stake
 end
 -- to = nil: offene Herausforderung an alle, wer zuerst annimmt, spielt. stake: Einsatz in Goldstücken
@@ -243,7 +243,7 @@ function ns.Invite(game, to, mode, stake)
 	local p = { id = newId(), game = game, mode = mode, to = to, t = GetTime(), stake = stake }
 	local mark
 	if stake then
-		ns.db.opts.goldLast = stake
+		if not ns.IsTest(to) then ns.db.opts.goldLast = stake end
 		p.secret = ns.Fair.Secret()
 		mark = ns.Fair.Commit(p.id, p.secret)
 	end
@@ -306,7 +306,7 @@ function ns.Accept(id, seen)
 		ns.Fire("NOTICE", "Beende erst deine laufende Partie " .. ns.GAME_NAME[i.game] .. ".")
 		return
 	end
-	if i.stake and not ns.CanPay(i.stake) then ns.Fire("NOTICE", "So viel Gold hast du nicht dabei.") return end
+	if i.stake and not ns.IsTest(i.from) and not ns.CanPay(i.stake) then ns.Fire("NOTICE", "So viel Gold hast du nicht dabei.") return end
 	if ns.pending[i.game] then ns.CancelInvite(i.game) end
 	dropIncoming(id)
 	ns.Forgive(i.from)
@@ -703,7 +703,7 @@ function on.M(sender, m, _, n, mv, sum)
 	if m.game == "ssp" or m.state ~= "play" or m.turn ~= 2 or tonumber(n) ~= m.moves + 1 or not mv then return end
 	if not ns.Rules[m.game].check(m, 2, mv) then return end
 	play(m, 2, mv)
-	if m.sum and m.sum ~= sum and m.state == "play" then
+	if m.sum and m.sum ~= sum and not ns.IsTest(sender) and m.state == "play" then
 		ns.Tell(m.opp, "G", m.id)
 		finish(m, nil, "Nicht mehr synchron, ohne Wertung.")
 	end

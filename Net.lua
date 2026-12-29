@@ -97,7 +97,9 @@ end
 
 function ns.IsMember(name) return ns.guildKey ~= nil and (ns.heard[name] or ns.roster[name] ~= nil) or false end
 function ns.IsFriend(name) local f = ns.Mine().friends[name] return f ~= nil and f.state == "ok" end
-function ns.CanTalk(name) return (ns.IsMember(name) or ns.IsFriend(name)) and not ns.Mine().block[name] end
+-- der gespielte Gegner des Testmodus, siehe Probe.lua. Nachrichten an ihn gehen nie raus.
+function ns.IsTest(name) return ns.Probe2 ~= nil and name == ns.Probe2.NAME end
+function ns.CanTalk(name) return ns.IsTest(name) and ns.Probe2.on or not ns.IsTest(name) and (ns.IsMember(name) or ns.IsFriend(name)) and not ns.Mine().block[name] end
 local whispered = {} -- wen wir gerade angeflüstert haben, für den Filter der Systemmeldung
 
 local function transmit(s, seq)
@@ -151,6 +153,7 @@ local function checkResend()
 	if not any and resend then resend:Cancel() resend = nil end
 end
 local function reliable(prefix, to, logged, life, text, fail)
+	if ns.IsTest(to) then ns.Probe2.Receive(prefix, text) return end
 	local id = prefix .. to
 	local s = streams[id]
 	if not s then s = { prefix = prefix, to = to, seq = 0, wait = {} } streams[id] = s end
@@ -163,6 +166,7 @@ local LIFE = { RING = 25, RCAN = 25, RACC = 40, RDEC = 40, I = 80, O = 80, X = 8
 function ns.Tell(to, cmd, ...) reliable(GAME, to, false, LIFE[cmd] or 1200, table.concat({ cmd, ... }, ":")) end
 function ns.SendText(to, ...) reliable(CHAT, to, true, 600, table.concat({ ... }, ":")) end
 function ns.SendCtl(to, cmd, ...)
+	if ns.IsTest(to) then return end
 	if cmd == "Y" then -- "schreibt gerade" darf verloren gehen
 		if peer(to).noWhisper < GetTime() then enqueue(CHAT, { chan = "WHISPER", to = to, text = "Y" }) end
 		return

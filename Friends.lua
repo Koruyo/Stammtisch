@@ -33,6 +33,7 @@ function ns.AddFriend(number, name)
 		if not name then return "Diese Nummer kenne ich nicht aus deiner Gilde. Trag bitte auch den Charakternamen ein." end
 	end
 	if ns.IsMe(name) then return "Das bist du selbst." end
+	if ns.IsTest(name) then return "Das ist nur der Testgegner." end
 	local fr = ns.Mine().friends
 	local f = fr[name]
 	if f and f.state == "ok" then return ns.Short(name) .. " ist schon dein Freund." end
@@ -104,6 +105,7 @@ function ns.OnFriend(sender, text)
 end
 
 function ns.Toggle(kind, name) -- "mute" oder "block"
+	if ns.IsTest(name) then return end
 	local t = ns.Mine()[kind]
 	t[name] = not t[name] or nil
 	if kind == "block" and t[name] then ns.Fire("OFFLINE", name) end
