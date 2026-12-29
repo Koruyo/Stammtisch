@@ -248,7 +248,7 @@ function UI.Boards.kniffel(tab)
 	local capText = UI.Text(cap, 13, "", C.white, UI.DISPLAY) capText:SetPoint("CENTER")
 	local SPOTS = { { -88, -18 }, { 0, -4 }, { 88, -22 }, { -46, -78 }, { 48, -84 } } -- von hinten nach vorn
 	local run, order, wait = 0, {}, nil
-	local loose -- Nachwurf, der gerade in der Hand liegt
+	local loose -- Nachwurf, der noch geworfen werden muss
 	local function slot(i) return (i - 3) * 52, 123 - 0.5 * 0.5592 * SMALL, SMALL / BIG end
 	-- Würfel in die Luft. Liegen bleiben alle, die nicht in moving stehen.
 	local function float(who, moving, lift)
@@ -305,9 +305,13 @@ function UI.Boards.kniffel(tab)
 		if n == 0 then left = 1 landed() end
 	end
 	local ALL = { true, true, true, true, true }
-	T.can = function() return wait and mine() == wait and { 1, 2, 3, 4, 5 } or nil end
+	T.can = function()
+		if loose then return mine() == loose.m and loose.list or nil end
+		return wait and mine() == wait and { 1, 2, 3, 4, 5 } or nil
+	end
 	T.onThrow = function(aim)
 		if loose then
+			if mine() ~= loose.m then return end
 			local r = loose
 			loose = nil
 			throw(1, r.target, r.moving, nil, aim)
@@ -318,8 +322,7 @@ function UI.Boards.kniffel(tab)
 		wait = nil
 		if ns.matches.kniffel == m then throw(1, ns.Dice(m, m.moves + 1, holds), ALL, nil, aim) end
 	end
-	-- Der Nachwurf ist mit dem Aufheben verbraucht und fällt auch, wenn die Hand unterbrochen wird
-	T.onDrop = function() if loose then T.onThrow() end end
+	-- Die losen Würfel steigen auf und warten wie beim ersten Wurf. hand: gleich in die Hand
 	local function reroll(hand)
 		local m = mine()
 		if not m or busy or #holds >= 2 then return end
@@ -331,18 +334,13 @@ function UI.Boards.kniffel(tab)
 		if all then holds[#holds] = nil ns.Fire("NOTICE", "Alle Würfel sind festgehalten.") return end
 		local target = ns.Dice(m, m.moves + 1, holds)
 		float(1, moving, true)
-		if hand then
-			loose = { target = target, moving = moving }
-			local list = {}
-			for p, i in ipairs(order) do if moving[i] then list[#list + 1] = p end end
-			T:Grab(list)
-		else
-			local id = run
-			C_Timer.After(0.6, function() if id == run then throw(1, target, moving) end end)
-		end
+		loose = { m = m, target = target, moving = moving, list = {} }
+		for p, i in ipairs(order) do if moving[i] then loose.list[#loose.list + 1] = p end end
+		capText:SetText(UI.DICETIP) UI.Fit(capText, 256, 13, UI.DISPLAY) cap:Show()
+		if hand then T:Grab(loose.list) end
 		refresh()
 	end
-	-- Knopf kurz: werfen wie von selbst. Knopf halten: Würfel in die Hand
+	-- Knopf kurz: Würfel schweben. Knopf halten: Würfel gleich in die Hand
 	local since, grabbed
 	local again = UI.Button(bd, 190, 36, "Würfeln", "gold", nil, function() if grabbed then grabbed = nil return end reroll() end, 14)
 	again:HookScript("OnMouseDown", function(_, button) grabbed = nil since = button == "LeftButton" and again:IsEnabled() and GetTime() or nil end)

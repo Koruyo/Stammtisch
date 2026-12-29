@@ -142,9 +142,9 @@ Verhalten **(Vorschlag)**
   Wurfrichtung mit, und er sieht einen Wurf in dieselbe Richtung. Wo nicht (Kniffel zeigt die Würfe des
   Gegners erst nachträglich), sieht er einen Standardwurf. Die Flüge müssen auf beiden Seiten nicht
   bildgleich sein.
-- Nachwurf in Kniffel: Der Knopf „Nochmal würfeln" wirft bei kurzem Klick wie heute. Hält man ihn
-  gedrückt, steigen die nicht festgehaltenen Würfel auf, springen in die Hand und lassen sich schütteln;
-  Loslassen wirft. So kostet der Nachwurf keinen Klick mehr als heute.
+- Nachwurf in Kniffel (geändert nach dem ersten Ausprobieren): Der Knopf „Nochmal würfeln" wirft nicht
+  mehr selbst. Die nicht festgehaltenen Würfel steigen auf und warten wie beim ersten Wurf auf Klick oder
+  Halten. Hält man schon den Knopf gedrückt, kommen sie gleich in die Hand.
 - Die Einstellung „Effekte" (`opts.fx`) gilt weiter.
 
 ## 6. Teil B: Spielen um Gold

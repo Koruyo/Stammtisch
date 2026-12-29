@@ -10,6 +10,21 @@ local function paar(o, oa)
 	b.ns.Accept((next(b.ns.incoming))) w:Run(0.5)
 	return w, a, b
 end
+-- wie paar, aber für jedes Spiel, beide mit Oberfläche
+local function spiel(game, tie)
+	for _ = 1, 60 do
+		local w = W.New()
+		local a, b = Client.New(w, "Anna", { ui = true }), Client.New(w, "Bert", {})
+		w:Run(20) a.ns.OpenPhone(game) w:Run(1)
+		a.ns.Invite(game, "Bert") w:Run(2)
+		local id = next(b.ns.incoming)
+		assert(id, game .. ": keine Einladung")
+		b.ns.Accept(id) w:Run(0.5)
+		local m = a.ns.matches[game]
+		if game == "ssp" or #m.roll.dice == (tie and 2 or 1) then return w, a, b, m end
+	end
+	error("kein passender Wurf für " .. game)
+end
 local function lauscht(c, sig)
 	local l = {}
 	c.ns.On(sig, function(m, who, v, aim) l[#l + 1] = { who = who, v = v, aim = aim, t = c.world.now } end)
@@ -153,16 +168,26 @@ return {
 		for i, b in ipairs(r) do T.eq(b.v, want[i]) end
 		T.ok(k.label.text:find("%(1%)"), "ein Nachwurf übrig: " .. k.label.text)
 	end,
-	["Kniffel: Nachwurf kurz geklickt wie bisher"] = function(T)
-		local w, c, m, t = kniffel()
-		press(c, t) w:Run(0.05) release(c, t) w:Run(4)
-		local r, k = reihe(c), knopf(c)
-		press(c, k) w:Run(0.05) release(c, k) k:Fire("OnClick") w:Run(4)
-		local want = c.ns.Dice(m, m.moves + 1, { "00000" })
-		for i, b in ipairs(r) do T.eq(b.v, want[i]) end
-		T.ok(k.label.text:find("%(1%)"), k.label.text)
+	["Kniffel: Nachwurf geklickt, die losen Würfel warten"] = function(T)
+		for _, halten in ipairs({ false, true }) do
+			local w, c, m, t = kniffel()
+			press(c, t) w:Run(0.05) release(c, t) w:Run(4)
+			local r, k = reihe(c), knopf(c)
+			r[2]:Fire("OnClick")
+			local old = {} for i, b in ipairs(r) do old[i] = b.v end
+			press(c, k) w:Run(0.05) release(c, k) k:Fire("OnClick") w:Run(6)
+			T.ok(t:IsVisible(), "Tisch bleibt offen")
+			T.eq(count2(t, "hover"), 4) T.eq(count2(t, "park"), 1)
+			for i, b in ipairs(r) do T.eq(b.v, old[i], "noch nicht geworfen") end
+			press(c, t) w:Run(halten and 0.4 or 0.05)
+			T.eq(count2(t, "hand"), halten and 4 or 0)
+			release(c, t) w:Run(4)
+			local want = c.ns.Dice(m, m.moves + 1, { "01000" })
+			for i, b in ipairs(r) do T.eq(b.v, want[i]) end
+			T.eq(t:IsShown(), false) T.ok(k.label.text:find("%(1%)"), k.label.text)
+		end
 	end,
-	["Kniffel: Handy zu beim Nachwurf wirft ohne Richtung"] = function(T)
+	["Kniffel: Handy zu beim Nachwurf, die Würfel warten weiter"] = function(T)
 		local w, c, m, t = kniffel()
 		press(c, t) w:Run(0.05) release(c, t) w:Run(4)
 		local r, k = reihe(c), knopf(c)
@@ -170,6 +195,8 @@ return {
 		c.env.UIParent:Hide() T.eq(t.held, false)
 		c.down = false w:Run(5)
 		c.env.UIParent:Show() w:Run(1)
+		T.eq(count2(t, "hover"), 5)
+		press(c, t) w:Run(0.05) release(c, t) w:Run(4)
 		local want = c.ns.Dice(m, m.moves + 1, { "00000" })
 		for i, b in ipairs(r) do T.eq(b.v, want[i]) end
 		T.eq(t:IsShown(), false) T.ok(k.label.text:find("%(1%)"), k.label.text)
@@ -180,5 +207,56 @@ return {
 		c.ns.Forfeit("kniffel") w:Run(1)
 		c.down = false w:Run(4)
 		T.eq(t.held, false)
+	end,
+	["in jedem Spiel: Würfel schweben, lassen sich nehmen und fallen erst beim Loslassen"] = function(T)
+		local n = 0
+		for _, game in ipairs(Client.New(W.New(), "Anna", {}).ns.GAMES) do
+			local w, a, b, m = spiel(game)
+			local t = tisch(a, 2)
+			if game == "ssp" then T.eq(t, nil, "Schere Stein Papier hat keine Würfel")
+			else
+				n = n + 1
+				T.ok(t, game .. ": Tisch sichtbar")
+				local l = lauscht(a, "THROW")
+				w:Run(3)
+				T.eq(#l, 0, game .. ": fällt nicht von selbst") T.eq(t.dice[1].mode, "hover", game)
+				press(a, t) w:Run(0.4) T.eq(t.dice[1].mode, "hand", game) T.eq(#l, 0, game)
+				for i = 1, 5 do a.mx = i * 9 w:Run(0.05) end
+				release(a, t) w:Run(0.1)
+				T.eq(#l, 1, game) T.ok(l[1].aim, game) T.eq(t.dice[1].mode, "fly", game)
+				b.ns.Throw(b.ns.matches[game]) w:Run(8)
+				T.eq(m.roll, nil, game) T.eq(m.state, "play", game) T.eq(t:IsShown(), false, game)
+				T.ok(m.turn == 1 or m.turn == 2 or m.turn == nil, game)
+			end
+		end
+		T.eq(n, 10)
+	end,
+	["Gleichstand: in der zweiten Runde geht es genauso"] = function(T)
+		local w, a, b, m = spiel("schach", true)
+		local t, l = tisch(a, 2), lauscht(a, "THROW")
+		for round = 1, 2 do
+			for _ = 1, 100 do if m.roll.round == round and t.dice[1].mode == "hover" then break end w:Run(0.1) end
+			T.eq(t.dice[1].mode, "hover", "Runde " .. round)
+			press(a, t) w:Run(0.4) T.eq(t.dice[1].mode, "hand")
+			a.mx = a.mx + 40 w:Run(0.05) release(a, t) w:Run(0.2)
+			T.eq(l[#l].who, 1) T.ok(l[#l].aim)
+			-- Bert hat hier keine Oberfläche und ist deshalb später so weit
+			for _ = 1, 100 do if b.ns.Throw(b.ns.matches.schach, "20.10") then break end w:Run(0.1) end
+		end
+		w:Run(8) T.eq(#l, 4) T.eq(m.roll, nil) T.eq(t:IsShown(), false)
+	end,
+	["Kniffel: auch der zweite Nachwurf wartet"] = function(T)
+		local w, c, m, t = kniffel()
+		press(c, t) w:Run(0.05) release(c, t) w:Run(4)
+		local r, k = reihe(c), knopf(c)
+		for i = 1, 2 do
+			k:Fire("OnClick") w:Run(5)
+			T.ok(t:IsVisible()) T.eq(count2(t, "hover"), 5, "Nachwurf " .. i)
+			press(c, t) w:Run(0.4) T.eq(count2(t, "hand"), 5) release(c, t) w:Run(4)
+			T.eq(t:IsShown(), false)
+		end
+		local want = c.ns.Dice(m, m.moves + 1, { "00000", "00000" })
+		for i, b in ipairs(r) do T.eq(b.v, want[i]) end
+		T.eq(k.label.text, "Feld auswählen") T.eq(k.enabled, false)
 	end,
 }
