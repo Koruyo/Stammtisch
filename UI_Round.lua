@@ -301,17 +301,18 @@ local function deathTable(tab)
 	local gl = UI.Tex(bd, "glow", "BORDER") gl:SetSize(300, 240) gl:SetPoint("CENTER", 0, 14) gl:SetBlendMode("ADD")
 	UI.OnStyle(function(s) gl:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0.12 or 0.28) end)
 	local cap = UI.Captions(bd, "rundetod") cap.game = "runde" cap:Tip("Klick zum Würfeln, oder halten und loslassen")
-	bd.cap, bd.over = cap, bd
+	bd.cap, bd.over, bd.skull = cap, bd, UI.Skull(bd)
+	local top = 100
 	local range = UI.Text(bd, 15, "", C.white, UI.DISPLAY) range:SetPoint("CENTER", bd, "TOP", 0, -58)
 	bd.num = UI.Text(bd, BIG, "", C.white, UI.DISPLAY)
 	local who = UI.Text(bd, 13, "", C.white) who:SetPoint("CENTER", bd, "CENTER", 0, -50)
 	local base, held, run = BIG, false, 0
 	local function place(x, y) bd.num:SetPoint("CENTER", bd, "CENTER", x or 0, 6 + (y or 0)) end
 	local function scale(v) bd.num:SetFont(UI.DISPLAY, math.max(8, base * v), "") end
-	local function number(v) bd.num:SetText(v) base = BIG - math.max(0, #tostring(v) - 3) * 16 scale(1) end
+	local function number(v) bd.num:SetText(v) base = BIG - math.max(0, #tostring(v) - 3) * 16 scale(1) bd.skull:Fear(v, top) end
 	local function color(mine) local c = mine and C.gold or C.white bd.num:SetTextColor(c[1], c[2], c[3], 1) end
 	local grip = UI.Grab(bd, function() return V:Ready() end, function(on) held = on scale(on and 1.08 or 1) if not on then place() end end, function() if V:May() then ns.RoundThrow() end end)
-	function bd:Reset(r) run = run + 1 grip:Cancel() UI.Stop("rundewurf") UI.Stop("rundepop") cap:Say("") number(tonumber(r.mode)) color(false) place() who:SetText("Wer die 1 wirft, ist raus.") range:SetText("") end
+	function bd:Reset(r) run = run + 1 grip:Cancel() UI.Stop("rundewurf") UI.Stop("rundepop") cap:Say("") bd.skull:Quiet() top = tonumber(r.mode) number(top) color(false) place() who:SetText("Wer die 1 wirft, ist raus.") range:SetText("") end
 	function bd:Idle(r) if r.S.phase == "play" and not held then number(r.S.cur) range:SetText("1 bis " .. r.S.cur) color(r.S.turn == r.me) who:SetText(says(r, r.S.turn, "bist dran", "ist dran")) UI.Fit(who, 240, 13) if cap.title:GetText() ~= "" then cap:Say("") end end end
 	function bd:Roll(r, e, done)
 		local id, last, tick = run, nil, 0
@@ -325,7 +326,8 @@ local function deathTable(tab)
 		end, "out", function()
 			if id ~= run then return end
 			number(e.v)
-			UI.Tween("rundepop", 0.3, 1.35, 1, scale, "out")
+			UI.Tween("rundepop", 0.3, 1.35, 1, bd.skull:Dead() and function(k) bd.skull:Zoom(k) end or scale, "out")
+			bd.skull:Hit()
 			if e.v == 1 then if show() then UI.Shake() end elseif show() then ns.Sound("place") end
 			C_Timer.After(0.5, function() if id == run then done() end end)
 		end)
@@ -334,7 +336,7 @@ local function deathTable(tab)
 	function bd:Stop() run = run + 1 UI.Stop("rundewurf") UI.Stop("rundepop") end
 	function bd:Hand() return bd end
 	function bd:Held() return held end
-	bd.Wiggle = function() grip:Step() if held then place(math.random() * 5 - 2.5, math.random() * 5 - 2.5) end end
+	bd.Wiggle = function(dt) grip:Step() bd.skull:Step(dt or 0) if held then place(math.random() * 5 - 2.5, math.random() * 5 - 2.5) end end
 	return bd
 end
 

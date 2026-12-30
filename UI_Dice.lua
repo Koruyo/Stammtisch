@@ -78,7 +78,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 	local wood = top:CreateTexture(nil, "BACKGROUND", nil, 0)
 	wood:SetPoint("TOPLEFT", -8, 8) wood:SetPoint("BOTTOMRIGHT", 8, -8)
 	UI.OnStyle(function(s)
-		if s.flat then wood:SetColorTexture(1, 1, 1, 1) wood:SetTexCoord(0, 1, 0, 1) if s.light then wood:SetVertexColor(0.34, 0.42, 0.56) else wood:SetVertexColor(0.17, 0.18, 0.22) end return end
+		if s.flat then wood:SetTexture(ns.PATH .. "Textures\\gr_filz") wood:SetTexCoord(0, 1, 0, math.min(1, h / w)) wood:SetVertexColor(1, 1, 1) return end -- grüner Filz
 		if not GetFileIDFromPath or (GetFileIDFromPath(WOOD) or 0) ~= 0 then
 			wood:SetTexture(WOOD)
 			wood:SetTexCoord(0.004, 0.496, 0.004, 0.004 + 0.492 * math.min(1, h / w))
@@ -100,6 +100,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 	UI.OnStyle(function(s) light:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0.10 or 0.14) end)
 
 	t.dice, t.top = {}, top
+	t.bits = UI.Flying(top, top:GetFrameLevel() + 40) t.bits:SetPoint("CENTER")
 	t.drift = 1 -- wie weit Würfel beim Fallen zur Seite wandern
 	local px = edge
 	for i = 1, count do
@@ -408,6 +409,7 @@ function UI.DiceTable(parent, w, h, edge, count)
 	function t:Halo(i, on)
 		local d = t.dice[i]
 		d.halo:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.9) d.halo:SetShown(on)
+		if on and d.x then t.bits:Burst(d.x, d.y, 9, UI.FX.star) end
 	end
 	function t:Hide1(i) local d = t.dice[i] d.mode, d.done = "off", nil vis(d, false) end
 	function t:Clear()

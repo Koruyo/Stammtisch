@@ -52,14 +52,13 @@ end
 local RED, BLACK, BLUE, HORDE, GOLD = { 1, 0.30, 0.16 }, { 0.70, 0.42, 1 }, { 0.30, 0.62, 1 }, { 0.95, 0.25, 0.2 }, { 1, 0.75, 0.35 }
 -- Symbol im Spiel, Ringfarbe (ohne Farbe: eckig mit Rahmen), Zeichen, NSC-Bild statt Symbol
 local TOK = {
-	x = { "INV_BannerPVP_01" }, o = { "INV_BannerPVP_02" },
-	rock = { "INV_Stone_15" }, stone = { "INV_Stone_09", { 0.80, 0.72, 0.62 } }, paper = { "INV_Scroll_05" }, scissors = { "INV_Weapon_ShortBlade_05" },
+	x = { "!st_x" }, o = { "!st_o" },
+	rock = { "!st_fels" }, stone = { "!st_stein" }, paper = { "!st_papier" }, scissors = { "!st_dolch" },
 	disc1 = { "INV_Misc_Head_Dragon_Red", RED }, disc2 = { "INV_Misc_Head_Dragon_Blue", BLUE },
 	man1 = { "Ability_Mount_Drake_Red", RED }, man2 = { "Ability_Mount_Drake_Twilight", BLACK },
 	king1 = { "INV_Misc_Head_Dragon_01", RED, "K" }, king2 = { "!on_kopf", BLACK, "K" },
 	marble1 = { "INV_Misc_Orb_05", RED }, marble2 = { "INV_Misc_Orb_01", BLUE },
-	g1 = { "INV_Misc_Gem_Ruby_01" }, g2 = { "INV_Misc_Gem_Sapphire_01" }, g3 = { "INV_Misc_Gem_Emerald_01" },
-	g4 = { "INV_Misc_Gem_Diamond_01" }, g5 = { "INV_Misc_Gem_Topaz_01" }, g6 = { "INV_Misc_Gem_Amethyst_01" },
+	g1 = { "!st_g1" }, g2 = { "!st_g2" }, g3 = { "!st_g3" }, g4 = { "!st_g4" }, g5 = { "!st_g5" }, g6 = { "!st_g6" },
 	d3 = { "!d3" }, d5 = { "!d5" }, d6 = { "!d6" }, zufall = { "INV_Misc_Dice_01" }, boot = { "INV_Misc_Spyglass_03", own = "f_schiff" }, treffer = { "Spell_Fire_Fire" },
 	welpe = { "Ability_Mount_Drake_Red", GOLD, nil, 6290, disc = { 0.42, 0.20, 0.04 } }, welpe2 = { "Ability_Mount_Drake_Azure", BLUE, nil, 6293, disc = { 0.05, 0.18, 0.42 } },
 	tod = { "INV_Misc_Bone_HumanSkull_01", GOLD }, kopf = { "!muenze_k", GOLD }, zahl = { "!muenze_z", GOLD },
@@ -87,6 +86,8 @@ function UI.Piece(parent, size, id)
 	f.square = UI.Tex(f, nil, "ARTWORK") f.square:SetPoint("CENTER")
 	f.edge = UI.STex(f, "iconframe", "OVERLAY", 0) f.edge:SetAllPoints()
 	UI.Round(f, f.square, "nd_maske")
+	f.full = UI.Tex(f, nil, "ARTWORK", 1) f.full:SetAllPoints() f.full:Hide() -- eigene Bilder brauchen keinen Rahmen
+	f.dome = UI.Tex(f, "st_kuppel", "OVERLAY", 1) f.dome:SetAllPoints() -- runde Steine liegen unter Glas
 	f.sign = UI.Tex(f, "n_K", "OVERLAY", 2) f.sign:SetPoint("BOTTOMRIGHT", 1, -1)
 	if f.CreateMaskTexture then
 		f.mask = f:CreateMaskTexture()
@@ -110,11 +111,13 @@ function UI.Piece(parent, size, id)
 		local d = TOK[name]
 		local col = d[2]
 		f.rim:SetShown(col ~= nil) f.round:SetShown(col ~= nil)
-		f.square:SetShown(col == nil) f.edge:SetShown(col == nil)
+		local full = d[1]:find("^!st_") or d[1]:find("^!gr_") and name ~= "lava"
+		f.square:SetShown(not col and not full) f.edge:SetShown(not col and not full)
+		f.full:SetShown(full and true or false) f.dome:SetShown(col ~= nil)
 		f.sign:SetShown(d[3] ~= nil)
 		if d[3] then f.sign:SetTexture(TEX .. "n_" .. d[3]) end
 		if col then f.rim:SetVertexColor(col[1], col[2], col[3], 1) end
-		local t = col and f.round or f.square
+		local t = col and f.round or full and f.full or f.square
 		t:SetRotation(0)
 		f.photo:Hide() f.disc:Hide()
 		if d[3] and name:find("^c[wb]%u$") and not ns.db.opts.dragons then

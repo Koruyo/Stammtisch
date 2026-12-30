@@ -11,15 +11,17 @@ local function sea(parent, S, click)
 	local f = UI.Frame(parent, S * 8, S * 8)
 	UI.Slice(f, 11, C.white, 1, "BACKGROUND", -1, -6, -6, -6, -6, "panel2")
 	local cells = {}
+	local flames = UI.Frame(f, S * 8, S * 8) flames:SetPoint("CENTER") flames:SetFrameLevel(f:GetFrameLevel() + 3) -- Brände über allen Feldern
 	for i = 1, 64 do
 		local b = UI.Frame(f, S, S, click and "Button" or nil)
 		b:SetPoint("TOPLEFT", ((i - 1) % 8) * S, -math.floor((i - 1) / 8) * S)
 		b.water = UI.Tex(b, "wasser", "BACKGROUND", 1) b.water:SetAllPoints()
-		local u, v = ((i - 1) % 4) / 4, (math.floor((i - 1) / 8) % 4) / 4
-		b.water:SetTexCoord(u, u + 0.25, v, v + 0.25)
+		local u, v = ((i - 1) % 8) / 8, math.floor((i - 1) / 8) / 8
+		b.u, b.v = 0.05 + u * 0.9, 0.05 + v * 0.9
+		b.water:SetTexCoord(b.u, b.u + 0.1125, b.v, b.v + 0.1125)
 		b.ship = UI.Tex(b, "planke", "ARTWORK", 0) b.ship:SetPoint("TOPLEFT", 1, -1) b.ship:SetPoint("BOTTOMRIGHT", -1, 1) b.ship:Hide()
 		b.miss = UI.Tex(b, "ring", "ARTWORK", 2, 0.75, 0.9, 1, 0.75) b.miss:SetSize(S * 0.42, S * 0.42) b.miss:SetPoint("CENTER") b.miss:Hide()
-		b.fire = UI.Tex(b, nil, "ARTWORK", 3) b.fire:SetSize(S * 0.86, S * 0.86) b.fire:SetPoint("CENTER") ns.SetIconFile(b.fire, "Spell_Fire_Fire") b.fire:Hide()
+		b.fire = UI.Tex(flames, "gr_knall", "ARTWORK", 3) b.fire:SetSize(S * 1.25, S * 1.25) b.fire:SetPoint("CENTER", b, "CENTER", 0, S * 0.06) UI.Frame16(b.fire, 0.4) b.fire:Hide()
 		b.over = UI.Tex(b, nil, "OVERLAY", 0, C.white, 0.25) b.over:SetAllPoints() b.over:Hide()
 		if click then
 			b:SetScript("OnEnter", function() if f.hot and f.hot(i) then b.over:SetVertexColor(1, 1, 1, 0.25) b.over:Show() end end)
@@ -29,6 +31,21 @@ local function sea(parent, S, click)
 		cells[i] = b
 	end
 	f.cells = cells
+	-- Wellen und flackernde Brände
+	local time, acc = math.random() * 9, 0
+	f:SetScript("OnUpdate", function(_, dt)
+		time, acc = time + dt, acc + dt
+		if acc < 0.05 then return end
+		acc = 0
+		local x, y = 0.045 * math.sin(time * 0.7), 0.045 * math.cos(time * 0.55)
+		for i, b in ipairs(cells) do
+			b.water:SetTexCoord(b.u + x, b.u + x + 0.1125, b.v + y, b.v + y + 0.1125)
+			if b.fire:IsShown() then UI.Frame16(b.fire, (5 + math.floor(time * 9 + i * 1.7) % 4) / 16) end
+		end
+	end)
+	f.bits = UI.Flying(f, f:GetFrameLevel() + 8) f.bits:SetPoint("CENTER")
+	f.boom = UI.Boom(f, f:GetFrameLevel() + 7)
+	function f:At(i) return ((i - 1) % 8 - 3.5) * S, (3.5 - math.floor((i - 1) / 8)) * S end
 	-- durchgehende Linien auf einer eigenen Ebene über dem Wasser
 	local net = UI.Frame(f, S * 8, S * 8) net:SetPoint("CENTER") net:SetFrameLevel(f:GetFrameLevel() + 2)
 	for k = 1, 7 do
@@ -80,9 +97,6 @@ function UI.Boards.schiff(tab)
 	mix:SetPoint("LEFT", 2, 0)
 	local go = UI.Button(setup, 126, 42, "Bereit!", "gold", nil, function() drag = nil ready = true refresh() end, 15)
 	go:SetPoint("RIGHT", -2, 0)
-	local boom = UI.Tex(UI.Frame(big, 10, 10), "glow", "OVERLAY", 3, 1, 0.6, 0.2, 1)
-	boom:GetParent():SetPoint("CENTER") boom:GetParent():SetFrameLevel(big:GetFrameLevel() + 6)
-	boom:SetBlendMode("ADD") boom:Hide()
 
 	refresh = function()
 		local m = ns.matches.schiff
@@ -189,20 +203,19 @@ function UI.Boards.schiff(tab)
 	end
 	local acc = 0
 	bd:SetScript("OnUpdate", function(_, dt) if drag then follow() end acc = acc + dt if acc > 0.3 then acc = 0 if ready then local m = ns.matches.schiff if m and not m.fleet[1] then refresh() end end end end)
-	function bd:Reset() list, ready, drag = ns.RandomFleet(), false, nil boom:Hide() refresh() end
+	function bd:Reset() list, ready, drag = ns.RandomFleet(), false, nil big.boom:Stop() small.boom:Stop() refresh() end
 	function bd:Place(m, who, i)
 		refresh()
 		if i.placed then return end
 		local vis = UI.Visible("schiff")
 		if vis then ns.Sound(i.hit and "fall" or "clack") end
-		local target = who == 1 and big.cells[i.cell] or small.cells[i.cell]
+		local f = who == 1 and big or small
+		local x, y = f:At(i.cell)
 		if i.hit then
-			local z = who == 1 and 90 or 40
-			UI.Tween("schiffboom", 0.55, 0, 1, function(v)
-				boom:Show() boom:ClearAllPoints() boom:SetPoint("CENTER", target, "CENTER") boom:SetSize(z * (0.4 + v), z * (0.4 + v)) boom:SetAlpha(1 - v)
-			end, "out", function() boom:Hide() end)
-			if who == 2 and vis then UI.Shake() end
-		end
+			f.boom:Fire(x, y, (who == 1 and 120 or 60) * (i.sunk and 1.6 or 1))
+			f.bits:Burst(x, y, who == 1 and 16 or 6, UI.FX.splash) f.bits:Burst(x, y, i.sunk and 6 or 2, UI.FX.fume)
+			if vis then UI.Shake() end
+		else f.bits:Burst(x, y, who == 1 and 16 or 6, UI.FX.drop) end
 		if i.sunk and who == 1 then ns.Fire("NOTICE", "Schiff versenkt!") elseif i.sunk and vis then ns.Fire("NOTICE", m.oppName .. " hat dein Schiff versenkt.") end
 	end
 	function bd:Refresh() refresh() end
@@ -383,6 +396,7 @@ function UI.Boards.kniffel(tab, src)
 		end)
 		rows[c] = b
 	end
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 13) bits:SetPoint("CENTER")
 	-- Rückfrage vor dem Streichen
 	local box = UI.Frame(bd, 272, 292, "Button")
 	box:SetPoint("TOP")
@@ -455,6 +469,7 @@ function UI.Boards.kniffel(tab, src)
 			C_Timer.After(0.5, function() if id == run then throw(2, info.dice, ALL, m.oppName .. " würfelt") end end)
 			C_Timer.After(2.3, function() if src.get() == m then ns.Fire("NOTICE", m.oppName .. ": " .. ns.CATS[info.cat] .. ", " .. info.pts .. " Punkte" .. (info.bonus and " und 35 Bonus" or "")) end end)
 		elseif info.bonus then ns.Fire("NOTICE", "Bonus: 35 Punkte extra!") end
+		if info.pts >= 25 then bits:Burst(0, 40, info.pts >= 40 and 34 or 16, UI.FX.star) end
 		if info.pts >= 25 and UI.Visible(src.key) then ns.Sound("gem") elseif UI.Visible(src.key) then ns.Sound("place") end
 		refresh()
 	end
@@ -473,7 +488,19 @@ function UI.Boards.flug(tab)
 	local view = UI.Frame(bd, BW, BH)
 	view:SetPoint("CENTER")
 	view:SetClipsChildren(true)
-	local sky = UI.STex(view, "drache", "BACKGROUND", 0) sky:SetSize(300, 300) sky:SetPoint("CENTER", 0, 0) sky:SetAlpha(0.15)
+	-- Himmel und Berge ziehen vorbei, die Berge davor schneller: je zwei gleiche Bilder nebeneinander
+	local far, near = {}, {}
+	for i = 1, 2 do
+		far[i] = UI.Tex(view, "st_himmel", "BACKGROUND", 0) far[i]:SetSize(BH + 1, BH)
+		near[i] = UI.Tex(view, "st_berge", "BACKGROUND", 2) near[i]:SetSize(BH + 1, BH)
+	end
+	local function scroll(x)
+		for i = 1, 2 do
+			far[i]:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", (i - 1) * BH - x * 0.06 % BH, 0)
+			near[i]:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", (i - 1) * BH - x * 0.35 % BH, -46)
+		end
+	end
+	scroll(0)
 	local stars = {}
 	for i = 1, 26 do
 		local t = UI.Tex(view, "p_ember", "BACKGROUND", 1) t:SetBlendMode("ADD")
@@ -486,27 +513,30 @@ function UI.Boards.flug(tab)
 	for i = 1, 3 do
 		local p = { top = UI.Frame(view, COL, 300), bot = UI.Frame(view, COL, 300) }
 		for k, f in pairs(p) do
-			UI.Slice(f, 11, C.white, 1, "BACKGROUND", 0, 0, 0, 0, 0, "panel2")
-			local lit = UI.Tex(f, nil, "BORDER") lit:SetPoint("TOPLEFT", 4, -4) lit:SetPoint("BOTTOMRIGHT", -4, 4)
-			UI.OnStyle(function(s) lit:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], 0.22) end)
-			local g = UI.STex(f, "iconframe", "ARTWORK") g:SetSize(30, 30)
-			g:SetPoint(k == "top" and "BOTTOM" or "TOP", 0, k == "top" and 5 or -5)
-			local ic = UI.Tex(f, nil, "ARTWORK", -1) ic:SetSize(25, 25) ic:SetPoint("CENTER", g)
-			ns.SetIconFile(ic, "INV_Misc_Gem_Ruby_01")
+			-- das Bild ist oben etwas breiter als die Säule, der Schaft so breit wie COL
+			local t = UI.Tex(f, "st_saeule", "ARTWORK") t:SetSize(COL / 0.8, 300) t:SetPoint("CENTER")
+			t:SetTexCoord(0, 1, k == "top" and 0.71 or 0, k == "top" and 0 or 0.71)
 		end
 		pillars[i] = p
 	end
+	bd.pillars = pillars
 	local whelp = UI.Piece(view, R * 2 + 12, "welpe")
 	whelp:SetFrameLevel(view:GetFrameLevel() + 6)
+	bd.whelp = whelp
 	local over = UI.Frame(bd, BW, BH)
 	over:SetPoint("CENTER")
 	over:SetFrameLevel(view:GetFrameLevel() + 9)
+	over.ground = "dark" -- vor dem Nachthimmel, in jedem Style
 	local num = UI.Text(over, 34, "", C.white, UI.DISPLAY) num:SetPoint("TOP", 0, -14)
 	local msg = UI.Text(over, 19, "", C.gold, UI.DISPLAY) msg:SetPoint("CENTER", 0, 62)
 	local sub = UI.Text(over, 12, "", C.white) sub:SetWordWrap(true) sub:SetWidth(220) sub:SetPoint("CENTER", 0, -56)
 
+	local bits = UI.Flying(view, view:GetFrameLevel() + 5) bits:SetPoint("CENTER", view, "BOTTOMLEFT")
+	local boom = UI.Boom(view, view:GetFrameLevel() + 8) boom:SetPoint("CENTER", view, "BOTTOMLEFT")
+	local TRAIL = { tex = "p_ember", add = true, size = 11, speed = 14, life = 0.6, wide = 6, high = 8, col = { 1, 0.7, 0.35 } }
 	local run -- laufender Flug: y, v, x (Strecke), n (geschaffte Säulen), t
 	local time = 0
+	local way = 0 -- wie weit die Landschaft schon gezogen ist
 	local function mine() local m = ns.matches.flug return m and m.state == "play" and m.turn == 1 and GetTime() >= (m.wait or 0) and m or nil end
 	local function gapAt(m, i) return 62 + ns.FlightGap(m, math.floor(m.moves / 2) + 1, i) * (BH - 124) end
 	local function width(i) return math.max(72, GAP - i * 0.6) end
@@ -533,6 +563,7 @@ function UI.Boards.flug(tab)
 		run.dead = 0.6
 		ns.Sound("fall")
 		UI.Shake()
+		boom:Fire(WX, run.y, 150) bits:Burst(WX, run.y, 20, UI.FX.blast)
 		C_Timer.After(0.6, function()
 			run = nil
 			if ns.matches.flug == m and m.state == "play" then ns.Play("flug", tostring(n)) end
@@ -554,7 +585,7 @@ function UI.Boards.flug(tab)
 			if i == run.n + 1 and px < WX - COL / 2 then
 				run.n = i
 				num:SetText(run.n)
-				ns.Sound("gem")
+				ns.Sound("gem") bits:Burst(WX, run.y, 8, UI.FX.star)
 			end
 		end
 	end
@@ -568,6 +599,8 @@ function UI.Boards.flug(tab)
 			run.rest = run.rest + dt
 			while run and not run.dead and run.rest >= 1 / 120 do run.rest = run.rest - 1 / 120 step(m, 1 / 120) end
 		end
+		way = way + (run and not run.dead and 110 or run and 0 or 24) * dt scroll(way)
+		if run and not run.dead and math.random() < dt * 40 then bits:Burst(WX - 12, run.y, 1, TRAIL) end
 		for _, b in ipairs(stars) do
 			b.x = b.x - (run and not run.dead and b.v * 1.6 or b.v * 0.4) * dt
 			if b.x < -6 then b.x, b.y = BW + 6, math.random() * BH end
@@ -593,12 +626,12 @@ function UI.Boards.flug(tab)
 			num:SetText("0") msg:SetText("") sub:SetText("")
 			ns.Sound("swoosh")
 		elseif not run.dead then
-			run.v = 212
+			run.v = 212 bits:Burst(WX - 8, run.y - 6, 4, UI.FX.pop)
 			ns.Sound("tap")
 		end
 	end)
 	local function best() bd.who, bd.best = ns.BestFlight() end
-	function bd:Reset() run = nil num:SetText("") best() end
+	function bd:Reset() run = nil boom:Stop() num:SetText("") best() end
 	function bd:Place() num:SetText("") best() end
 	function bd:Prompt(m)
 		local l = m.lastRun

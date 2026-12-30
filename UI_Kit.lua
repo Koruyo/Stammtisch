@@ -679,6 +679,88 @@ function UI.Edit(parent, w, h, size, placeholder, maxBytes)
 	return e
 end
 
+-- Funken, Rauch, Münzen: fliegende Bilder aus einem Vorrat. Burst(x, y, Anzahl, o) wirft welche los, gemessen von der Mitte.
+-- o: tex, add (leuchtet), size, grow, speed, up, grav, life, spin, col, alpha
+function UI.Flying(parent, level)
+	local f = UI.Frame(parent, 10, 10) f:SetFrameLevel(level) f:EnableMouse(false)
+	local free, on = {}, {}
+	function f:Burst(x, y, n, o)
+		if not f:IsVisible() or not ns.db.opts.fx then return end
+		for _ = 1, n do
+			local l = free[o.tex] or {} free[o.tex] = l
+			local b = table.remove(l)
+			if not b then
+				if #on > 90 then return end
+				b = { t = UI.Tex(f, o.tex, "OVERLAY", 1) } if o.add then b.t:SetBlendMode("ADD") end
+			end
+			local a, v = math.random() * (2 * math.pi), (o.speed or 0) * (0.3 + 0.7 * math.random())
+			b.o, b.x, b.y, b.vx, b.vy = o, x + (math.random() - 0.5) * (o.wide or 0), y + (math.random() - 0.5) * (o.high or 0), math.cos(a) * v, math.sin(a) * v + (o.up or 0)
+			b.age, b.life, b.r, b.vr, b.s = 0, (o.life or 0.8) * (0.6 + 0.4 * math.random()), math.random() * (2 * math.pi), (math.random() - 0.5) * (o.spin or 0), (o.size or 10) * (0.6 + 0.6 * math.random())
+			local c = o.col b.t:SetVertexColor(c and c[1] or 1, c and c[2] or 1, c and c[3] or 1, 1)
+			b.t:Hide() on[#on + 1] = b
+		end
+	end
+	f:SetScript("OnUpdate", function(_, dt)
+		if #on == 0 then return end
+		dt = math.min(dt, 0.05)
+		for i = #on, 1, -1 do
+			local b = on[i] local o = b.o
+			b.age = b.age + dt
+			local p = b.age / b.life
+			if p >= 1 then b.t:Hide() table.remove(on, i) table.insert(free[o.tex], b)
+			else
+				b.vy = b.vy - (o.grav or 0) * dt
+				b.x, b.y, b.r = b.x + b.vx * dt, b.y + b.vy * dt, b.r + b.vr * dt
+				local s = b.s * (1 + (o.grow or -0.6) * p)
+				b.t:SetSize(s, s) b.t:SetRotation(b.r) b.t:SetAlpha((o.alpha or 1) * math.min(1, (1 - p) * 2, p * 12))
+				b.t:SetPoint("CENTER", f, "CENTER", b.x, b.y) b.t:Show()
+			end
+		end
+	end)
+	function f:Clear() for i = #on, 1, -1 do on[i].t:Hide() table.insert(free[on[i].o.tex], table.remove(on, i)) end end
+	return f
+end
+UI.FX = {
+	glint = { tex = "p_ember", add = true, size = 7, speed = 40, up = 20, grav = 120, life = 0.5 }, -- von der Lunte
+	blast = { tex = "gr_funke", add = true, size = 15, speed = 330, up = 40, grav = 300, life = 1, spin = 12 },
+	smoke = { tex = "gr_rauch", size = 60, grow = 1.4, speed = 90, up = 26, life = 1.5, spin = 1.5, col = { 0.35, 0.32, 0.34 }, alpha = 0.75 },
+	ember = { tex = "p_ember", add = true, size = 8, speed = 12, up = 34, life = 2.4, wide = 240, high = 200 },
+	splash = { tex = "p_ember", add = true, size = 13, speed = 90, up = 90, grav = 300, life = 0.8, wide = 30 },
+	fume = { tex = "gr_rauch", size = 34, grow = 1.2, speed = 14, up = 30, life = 1.1, spin = 1, col = { 0.4, 0.3, 0.28 }, alpha = 0.5, wide = 20 },
+	coin = { tex = "muenze_k", size = 20, grow = 0, speed = 150, up = 190, grav = 460, life = 1.6, spin = 14 },
+	star = { tex = "gr_funke", add = true, size = 14, speed = 170, up = 30, grav = 120, life = 0.9, spin = 8 },
+	drop = { tex = "round", size = 6, speed = 70, up = 95, grav = 330, life = 0.7, col = { 0.65, 0.9, 1 }, alpha = 0.9 }, -- Wasser
+	chip = { tex = "st_stein", size = 9, grow = -0.2, speed = 130, up = 60, grav = 380, life = 0.7, spin = 14 }, -- Splitter
+	dust = { tex = "gr_rauch", size = 22, grow = 1.3, speed = 34, up = 8, life = 0.7, spin = 2, col = { 0.8, 0.75, 0.7 }, alpha = 0.4 },
+	pop = { tex = "p_ember", add = true, size = 11, speed = 150, up = 10, grav = 130, life = 0.65 }, -- kleiner Funkenstoß
+}
+-- Explosion in 16 Bildern mit Blitz und Druckwelle. Fire(x, y, Größe)
+function UI.Boom(parent, level)
+	local f = UI.Frame(parent, 10, 10) f:SetPoint("CENTER") f:SetFrameLevel(level) f:EnableMouse(false)
+	local flash = UI.Tex(f, "glow", "OVERLAY", 0, 1, 0.8, 0.45, 1) flash:SetBlendMode("ADD")
+	local wave = UI.Tex(f, "gr_welle", "OVERLAY", 1) wave:SetBlendMode("ADD")
+	local fire = UI.Tex(f, "gr_knall", "OVERLAY", 2)
+	local l = { flash, wave, fire }
+	UI.booms = (UI.booms or 0) + 1
+	local key = "boom" .. UI.booms
+	function f:Stop() UI.Stop(key) for _, t in ipairs(l) do t:Hide() end end
+	function f:Fire(x, y, z)
+		for _, t in ipairs(l) do t:SetPoint("CENTER", f, "CENTER", x, y) t:Show() end
+		fire:SetSize(z, z) flash:SetSize(z * 2.2, z * 2.2)
+		UI.Tween(key, 0.8, 0, 1, function(p)
+			UI.Frame16(fire, p) wave:SetSize(z * (0.15 + 1.2 * p), z * (0.15 + 1.2 * p))
+			wave:SetAlpha(math.max(0, 1 - p * 1.5)) flash:SetAlpha(math.max(0, 1 - p * 3))
+		end, "linear", function() f:Stop() end)
+	end
+	f:Stop()
+	return f
+end
+-- Bild p (0 bis 1) der Explosion
+function UI.Frame16(t, p)
+	local k = math.max(0, math.min(15, math.floor(p * 16)))
+	local u, v = k % 4 / 4, math.floor(k / 4) / 4
+	t:SetTexCoord(u, u + 0.25, v, v + 0.25)
+end
 ---------------------------------------------------------------- Konfetti
 function UI.Confetti(parent, w, h)
 	local f = UI.Frame(parent, w, h)

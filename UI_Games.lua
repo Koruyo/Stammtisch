@@ -473,6 +473,10 @@ function UI.Boards.ttt(tab)
 			if not b.ghost then b.mark:SetAlpha(i == fade and 0.45 + 0.25 * math.sin(time * 6) or 1) end
 		end
 	end)
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 12) bits:SetPoint("CENTER", bd, "TOPLEFT")
+	local HUE = { x = { 1, 0.5, 0.15 }, o = { 0.4, 0.75, 1 } }
+	local SHOT = {} for k, c in pairs(HUE) do SHOT[k] = { tex = "gr_funke", add = true, size = 16, speed = 160, up = 10, grav = 60, life = 0.6, spin = 9, col = c } end
+	local function burst(i, n, mark) bits:Burst(((i - 1) % 3) * (S + G) + S / 2, -math.floor((i - 1) / 3) * (S + G) - S / 2, n, SHOT[mark] or UI.FX.star) end
 	function bd:Reset()
 		for i = 1, 9 do
 			local b = tiles[i]
@@ -496,6 +500,7 @@ function UI.Boards.ttt(tab)
 		b.mark:SetAlpha(1)
 		b.mark:Show()
 		UI.Tween("mark" .. cell, 0.32, 0.3, 1, function(v) markSize(b.mark, v) end, "back")
+		burst(cell, 12, who == 1 and m.myMark or m.oppMark)
 		if UI.Visible("ttt") then ns.Sound("place") end
 	end
 	function bd:Win(line)
@@ -505,6 +510,7 @@ function UI.Boards.ttt(tab)
 				b.win:Shown(true) 
 				markSize(b.mark, 1 + math.sin(math.min(1, v) * math.pi) * 0.25)
 			end, "linear", nil, 0.25 + k * 0.12)
+			C_Timer.After(0.25 + k * 0.12, function() burst(c, 16, b.mark.id) end)
 		end
 	end
 	return bd
@@ -561,6 +567,8 @@ local function buildArena(tab)
 	pill:Hide()
 	local function say(t) shout:SetText(t) pill:SetShown(t ~= "" and t ~= " ") end
 
+	local bits = UI.Flying(a, a:GetFrameLevel() + 11) bits:SetPoint("CENTER", a, "TOP", 0, -72)
+	local boom = UI.Boom(a, a:GetFrameLevel() + 10) boom:SetPoint("CENTER", a, "TOP", 0, -72)
 	local picks = {}
 	for i, k in ipairs({ "s", "r", "p" }) do
 		local b = UI.Frame(a, 80, 106, "Button")
@@ -632,6 +640,11 @@ local function buildArena(tab)
 			if v > 0 and shout:GetText() ~= " " then
 				UI.afterReveal(m)
 				shout:SetText(" ")
+				if res == 0 then bits:Burst(0, 0, 12, UI.FX.pop) else
+					local x = res == 1 and 66 or -66 -- der Verlierer bekommt es ab
+					boom:Fire(x, 0, 170) bits:Burst(x, 0, 16, UI.FX.blast) bits:Burst(x, 0, 8, UI.FX.chip)
+					if vis then UI.Shake() end
+				end
 				if vis then ns.Sound(res == 0 and "draw" or res == 1 and "turn" or "place") end
 			end
 			if res ~= 0 then

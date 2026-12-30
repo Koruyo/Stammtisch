@@ -119,6 +119,7 @@ function UI.Boards.hoch(tab)
 			local w = (m.plan.win == "h") == m.host and 1 or 2
 			for k = 1, per do T:Halo((w - 1) * per + k, true) end
 			cap:Say(wins(m), w == 1 and "gem" or "place")
+			if w == 1 then T.bits:Burst(0, -20, 22, UI.FX.coin) end
 			return
 		end
 		if ns.Gamble.Sum(a.v) ~= ns.Gamble.Sum(b.v) then return end
@@ -164,6 +165,31 @@ function UI.Boards.hoch(tab)
 end
 
 ---------------------------------------------------------------- Todeswurf
+-- Totenkopf hinter der Zahl: Je kleiner sie ist, desto deutlicher kommt er heraus. Bei der 1 steht er allein da und es knallt.
+function UI.Skull(bd)
+	local f = UI.Tex(bd, "st_schaedel", "BORDER", 1) f:SetPoint("CENTER", 0, 10)
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 6) bits:SetPoint("CENTER", 0, 8)
+	local boom = UI.Boom(bd, bd:GetFrameLevel() + 5) boom:SetPoint("CENTER", 0, 8)
+	local fear, time, dead = 0, 0, false
+	-- v: Zahl, top: womit es losging
+	function f:Fear(v, top)
+		dead = v == 1 fear = dead and 1 or math.max(0, 1 - math.log(v) / math.log(math.max(2, top or 100)))
+		bd.num:SetAlpha(dead and 0 or 1) f:Zoom(1)
+	end
+	function f:Zoom(k) k = k * (dead and 176 or 200) f:SetSize(k, k) end
+	function f:Hit()
+		if dead then boom:Fire(0, 0, 330) bits:Burst(0, 0, 30, UI.FX.blast) bits:Burst(0, 0, 8, UI.FX.smoke) else bits:Burst(0, 0, 10, UI.FX.pop) end
+	end
+	function f:Dead() return dead end
+	function f:Step(dt)
+		time = time + dt
+		f:SetAlpha(dead and 1 or 0.08 + 0.42 * fear + (0.03 + 0.08 * fear) * math.sin(time * (2 + 5 * fear)))
+		if math.random() < dt * (2 + 12 * fear) then bits:Burst(0, -40, 1, UI.FX.ember) end
+	end
+	function f:Quiet() boom:Stop() bits:Clear() end
+	f:Step(0)
+	return f
+end
 local BIG = 84
 function UI.Boards.tod(tab)
 	local bd = UI.Frame(tab, BW, BH, "Button")
@@ -171,6 +197,7 @@ function UI.Boards.tod(tab)
 	UI.Slice(bd, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
 	local gl = UI.Tex(bd, "glow", "BORDER") gl:SetSize(300, 240) gl:SetPoint("CENTER", 0, 14) gl:SetBlendMode("ADD")
 	UI.OnStyle(function(s) gl:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0.12 or 0.28) end)
+	bd.skull = UI.Skull(bd)
 	local cap = captions(bd, "todtitel") cap.game = "tod"
 	cap:Tip("Klick zum Würfeln, oder halten und loslassen")
 	bd.range = UI.Text(bd, 15, "", C.white, UI.DISPLAY) bd.range:SetPoint("CENTER", bd, "TOP", 0, -56)
@@ -193,6 +220,7 @@ function UI.Boards.tod(tab)
 		local s = steps[n]
 		local v = s and s.v or tonumber(m.mode)
 		number(v) scale(1) place()
+		bd.skull:Fear(v, tonumber(m.mode))
 		bd.range:SetText(v > 1 and "1 bis " .. v or "")
 		color(bd.num, s and side(m, s) or 2)
 		bd.who:SetText(not s and "Wer die 1 wirft, verliert." or side(m, s) == 1 and "Du" or m.oppName) UI.Fit(bd.who, 240, 13)
@@ -210,7 +238,7 @@ function UI.Boards.tod(tab)
 	function bd:Ready() return ready() ~= nil end
 	function bd:Reset(m)
 		grip:Cancel()
-		UI.Stop("todwurf") UI.Stop("todpop")
+		UI.Stop("todwurf") UI.Stop("todpop") bd.skull:Quiet()
 		cap:Say("")
 		draw(m, 0)
 	end
@@ -229,7 +257,8 @@ function UI.Boards.tod(tab)
 			if GetTime() - tick >= 0.07 then tick = GetTime() if UI.Visible("tod") then ns.Sound("count") end end
 		end, "out", function()
 			draw(m, n)
-			UI.Tween("todpop", 0.3, 1.35, 1, scale, "out")
+			UI.Tween("todpop", 0.3, 1.35, 1, bd.skull:Dead() and function(v) bd.skull:Zoom(v) end or scale, "out")
+			bd.skull:Hit()
 			if info.v > 1 then if UI.Visible("tod") then ns.Sound("place") end return end
 			cap:Say(wins(m), who == 1 and "lose" or "gem")
 			if UI.Visible("tod") then UI.Shake() end
@@ -239,6 +268,7 @@ function UI.Boards.tod(tab)
 	bd:SetScript("OnUpdate", function(_, dt)
 		grip:Step()
 		if held then place(math.random() * 5 - 2.5, math.random() * 5 - 2.5) end
+		bd.skull:Step(dt)
 		cap:Step(dt, ready() ~= nil and not held)
 	end)
 	return bd
@@ -270,6 +300,7 @@ function UI.Boards.muenze(tab)
 		plate[i] = p
 	end
 	local face, held, time = 1, false, 0
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 6) bits:SetPoint("CENTER", bd, "CENTER", 0, REST)
 	local function coin(y, open, f)
 		if f and f ~= face then face = f bd.coin:SetTexture(ns.PATH .. "Textures\\" .. FACE[f]) end
 		local k = 1 + y / 420 -- je höher, desto näher
@@ -318,6 +349,7 @@ function UI.Boards.muenze(tab)
 		end, "linear", function()
 			draw(m, n)
 			cap:Say(UI.COINSIDE[info.v] .. "!", "gem")
+			bits:Burst(0, -20, 14, UI.FX.star) bits:Burst(0, -40, 4, UI.FX.dust)
 			UI.Tween("muenzfall", 0.25, 0, 1, function(p) coin(math.sin(p * math.pi) * 7, 1) end, "linear")
 			UI.Tween("muenzglanz", 0.6, 0.8, 0, function(v) shine:SetAlpha(v) end, "out")
 		end)

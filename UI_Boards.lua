@@ -27,6 +27,7 @@ function UI.Boards.vier(tab)
 		wins[i] = UI.Tex(front, "ring", "OVERLAY", 0, C.white, 1)
 	end
 	local ghost = UI.Piece(bd, 30, "disc1")
+	local bits = UI.Flying(front, front:GetFrameLevel() + 5) bits:SetPoint("CENTER", body, "BOTTOMLEFT")
 	local S, n = 37, 7
 	local hover
 	local function mine() local m = ns.matches.vier return m and m.state == "play" and m.turn == 1 and m or nil end
@@ -76,7 +77,7 @@ function UI.Boards.vier(tab)
 		local h = (m.rows - info.row + 1) * S
 		local dur = 0.26 + 0.045 * (m.rows - info.row)
 		UI.Tween("vier" .. i, dur, h, 0, function(v) put(d, info.row, info.col, v) end, "bounce")
-		if UI.Visible("vier") then C_Timer.After(dur * 0.58, function() ns.Sound("clack") end) end
+		if UI.Visible("vier") then C_Timer.After(dur * 0.58, function() ns.Sound("clack") bits:Burst((info.col - 0.5) * S, (info.row - 0.9) * S, 5, UI.FX.dust) bits:Burst((info.col - 0.5) * S, (info.row - 0.9) * S, 8, UI.FX.pop) end) end
 		showGhost()
 	end
 	function bd:Win(line)
@@ -89,6 +90,7 @@ function UI.Boards.vier(tab)
 				w:ClearAllPoints()
 				w:SetPoint("CENTER", body, "BOTTOMLEFT", (c - 0.5) * S, (r - 0.5) * S)
 			end, "back", nil, 0.45 + k * 0.1)
+			C_Timer.After(0.45 + k * 0.1, function() bits:Burst((c - 0.5) * S, (r - 0.5) * S, 9, UI.FX.star) end)
 		end
 	end
 	function bd:Refresh() showGhost() end
@@ -106,6 +108,7 @@ function UI.Boards.dame(tab)
 	wood:SetAllPoints()
 	local squares, pieces, at = {}, {}, {}
 	local flip, path, options = false, nil, nil
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 12) bits:SetPoint("CENTER", bd, "TOPLEFT")
 	local function xy(i)
 		if flip then i = 65 - i end
 		return IN + ((i - 1) % 8 + 0.5) * SQ, -(IN + (math.floor((i - 1) / 8) + 0.5) * SQ)
@@ -230,16 +233,21 @@ function UI.Boards.dame(tab)
 			setXY(p, UI.lerp(x1, x2, f), UI.lerp(y1, y2, f) + math.sin(f * math.pi) * (info.taken and 9 or 3))
 		end, "linear", function()
 			p:SetFrameLevel(p.lv)
+			local x, y = xy(list[#list])
 			if info.king then
 				p.t:Set("king" .. p.side)
 				UI.Tween("man" .. p.n, 0.35, 0.2, 1, function(v) p.t:SetSize(SQ * 0.96 * v, SQ * 0.96 * v) end, "back")
-				ns.Sound("gem")
+				ns.Sound("gem") bits:Burst(x, y, 16, UI.FX.star)
 			elseif UI.Visible("dame") then ns.Sound("clack") end
 		end)
 		for i in pairs(info.taken or {}) do
 			local q = at[i]
 			at[i] = nil
-			if q then UI.Tween("die" .. q.n, 0.3, 1, 0, function(v) q:SetAlpha(v) end, "out", function() q:Hide() end, 0.16 * segs) end
+			if q then
+				local x, y = xy(i)
+				C_Timer.After(0.16 * segs, function() bits:Burst(x, y, 12, UI.FX.pop) bits:Burst(x, y, 7, UI.FX.chip) bits:Burst(x, y, 2, UI.FX.dust) end)
+				UI.Tween("die" .. q.n, 0.3, 1, 0, function(v) q:SetAlpha(v) end, "out", function() q:Hide() end, 0.16 * segs)
+			end
 		end
 		mark()
 	end
@@ -294,6 +302,7 @@ function UI.Boards.murmel(tab)
 		for i = used + 1, #stones do stones[i]:Hide() end
 	end
 	local balls, dots = {}, {}
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 11) bits:SetPoint("CENTER")
 	local over = UI.Frame(bd, 10, 10)
 	over:SetPoint("CENTER")
 	over:SetFrameLevel(bd:GetFrameLevel() + 12)
@@ -382,7 +391,8 @@ function UI.Boards.murmel(tab)
 					if not fall.done then
 						fall.done = true
 						b:SetFrameLevel(bd:GetFrameLevel() + 1)
-						if UI.Visible("murmel") then ns.Sound("fall") end
+						if UI.Visible("murmel") then ns.Sound("fall") UI.Shake() end
+						bits:Burst(fall.x * K * flip, fall.y * K * flip, 14, UI.FX.splash) bits:Burst(fall.x * K * flip, fall.y * K * flip, 3, UI.FX.fume)
 					end
 					setBall(b, fall.x + fall.vx * math.min(since, 0.4) * 0.5, fall.y + fall.vy * math.min(since, 0.4) * 0.5)
 					local s = math.max(1, P.rad * 2 * K * (0.3 + 0.7 * v))
@@ -394,6 +404,13 @@ function UI.Boards.murmel(tab)
 			local h = anim.hits[anim.h]
 			if h and anim.t >= h / 120 then
 				if UI.Visible("murmel") and anim.t - (anim.lastHit or -1) > 0.05 then ns.Sound("clack") anim.lastHit = anim.t end
+				-- Funken, wo sich gerade zwei am nächsten sind
+				local best, px, py
+				for i = 1, #balls do for j = i + 1, #balls do
+					local x1, y1, x2, y2 = fr[i * 2 - 1], fr[i * 2], fr[j * 2 - 1], fr[j * 2]
+					if x1 and x2 then local d = (x1 - x2) ^ 2 + (y1 - y2) ^ 2 if not best or d < best then best, px, py = d, (x1 + x2) / 2, (y1 + y2) / 2 end end
+				end end
+				if best and best < (P.rad * 2.6) ^ 2 then bits:Burst(px * K * flip, py * K * flip, 9, UI.FX.pop) end
 				anim.h = anim.h + 1
 			end
 			if anim.t > #anim.frames / 60 + 0.4 then anim = nil end
@@ -466,6 +483,9 @@ function UI.Boards.schub(tab)
 		local x0, y0 = o.x, o.y
 		UI.Tween(o.key, 0.2, 0, 1, function(v) put(o, UI.lerp(x0, x, v), UI.lerp(y0, y, v)) end, "out")
 	end
+	local bits = UI.Flying(grid, grid:GetFrameLevel() + 7) bits:SetPoint("CENTER", grid, "TOPLEFT")
+	local HUE = { { 1, 0.25, 0.3 }, { 0.35, 0.65, 1 }, { 0.3, 1, 0.5 }, { 0.85, 0.95, 1 }, { 1, 0.75, 0.2 }, { 0.8, 0.4, 1 } }
+	local SHARD = {} for i, c in ipairs(HUE) do SHARD[i] = { tex = "gr_funke", add = true, size = 15, speed = 150, up = 25, grav = 190, life = 0.8, spin = 10, col = c } end
 	local plus = UI.Text(UI.Frame(bd, 10, 10), 34, "", C.gold, UI.DISPLAY)
 	plus:GetParent():SetPoint("CENTER", grid, "CENTER")
 	plus:GetParent():SetFrameLevel(pit:GetFrameLevel() + 5)
@@ -546,11 +566,12 @@ function UI.Boards.schub(tab)
 			if s.hit then
 				for i in pairs(s.hit) do
 					local o = obj[s.g[i].id]
+					if vis then bits:Burst(((i - 1) % 5 + 0.5) * S, -(math.floor((i - 1) / 5) + 0.5) * S, 6, SHARD[s.g[i].s] or UI.FX.star) end
 					if o then UI.Tween(o.key .. "z", 0.25, 0, 1, function(v) local z = (S - 7) * (1 + 0.28 * math.sin(v * math.pi * 0.7)) o.t:SetSize(z, z) end) end
 				end
 				plus:SetText("+" .. s.pts .. (s.chain > 1 and "  x" .. s.chain or ""))
 				UI.Tween("plus", 0.9, 0, 1, function(v) plus:SetPoint("CENTER", 0, v * 46) plus:SetAlpha(math.max(0, math.min(1, (1 - v) * 3))) end, "out", function() plus:SetText("") end)
-				if vis then ns.Sound("gem") end
+				if vis then ns.Sound("gem") if s.chain > 1 then UI.Shake() end end
 			end
 			C_Timer.After(0.27, function() run(n + 1) end)
 		end
@@ -577,6 +598,7 @@ local function chessBoard(tab, GAME)
 	wood:SetAllPoints()
 	local squares, pool, at = {}, {}, {}
 	local flip, sel, moves, ask = false, nil, {}, nil
+	local bits = UI.Flying(bd, bd:GetFrameLevel() + 12) bits:SetPoint("CENTER", bd, "TOPLEFT")
 	local function file(v) return "c" .. (v <= 6 and "w" or "b") .. LETTER[(v - 1) % 6 + 1] end
 	local function xy(i)
 		if flip then i = 65 - i end
@@ -703,12 +725,14 @@ local function chessBoard(tab, GAME)
 		local q = info.taken and at[info.taken]
 		if q then
 			at[info.taken] = nil
+			local x, y = xy(info.taken)
+			C_Timer.After(0.2, function() bits:Burst(x, y, 14, UI.FX.pop) bits:Burst(x, y, 8, UI.FX.chip) bits:Burst(x, y, 2, UI.FX.fume) if UI.Visible(GAME) and (q.v - 1) % 6 >= 3 then UI.Shake() end end)
 			UI.Tween(GAME .. "die" .. q.n, 0.22, 1, 0, function(v) q:SetAlpha(v) end, "out", function() q:Hide() end, 0.14)
 		end
 		local p = at[info.from]
 		at[info.from], at[info.to] = nil, p
 		move(p, info.from, info.to, 6)
-		if info.piece then C_Timer.After(0.27, function() if at[info.to] == p then p.v = info.piece p.t:Set(file(info.piece)) end end) end
+		if info.piece then C_Timer.After(0.27, function() if at[info.to] == p then p.v = info.piece p.t:Set(file(info.piece)) local x, y = xy(info.to) bits:Burst(x, y, 16, UI.FX.star) end end) end
 		if info.rf then
 			local k = at[info.rf]
 			at[info.rf], at[info.rt] = nil, k

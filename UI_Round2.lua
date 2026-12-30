@@ -24,54 +24,7 @@ local function out(r, l)
 	for _, i in ipairs(l) do if i ~= r.me then t[#t + 1] = ns.Short(r.seats[i].name) end end
 	return table.concat(t, ", ", 1, #t - 1) .. " und " .. t[#t] .. (me and " seid raus!" or " sind raus!")
 end
--- Funken, Rauch, Münzen: fliegende Bilder aus einem Vorrat. Burst(x, y, Anzahl, o) wirft welche los, Step(dt) bewegt sie.
--- o: tex, add (leuchtet), size, grow, speed, up, grav, life, spin, col, alpha
-local function flying(parent, level)
-	local f = UI.Frame(parent, 10, 10) f:SetFrameLevel(level) f:EnableMouse(false)
-	local free, on = {}, {}
-	function f:Burst(x, y, n, o)
-		if not show() then return end
-		for _ = 1, n do
-			local l = free[o.tex] or {} free[o.tex] = l
-			local b = table.remove(l)
-			if not b then
-				if #on > 90 then return end
-				b = { t = UI.Tex(f, o.tex, "OVERLAY", 1) } if o.add then b.t:SetBlendMode("ADD") end
-			end
-			local a, v = math.random() * PI2, (o.speed or 0) * (0.3 + 0.7 * math.random())
-			b.o, b.x, b.y, b.vx, b.vy = o, x + (math.random() - 0.5) * (o.wide or 0), y + (math.random() - 0.5) * (o.high or 0), math.cos(a) * v, math.sin(a) * v + (o.up or 0)
-			b.age, b.life, b.r, b.vr, b.s = 0, (o.life or 0.8) * (0.6 + 0.4 * math.random()), math.random() * PI2, (math.random() - 0.5) * (o.spin or 0), (o.size or 10) * (0.6 + 0.6 * math.random())
-			local c = o.col b.t:SetVertexColor(c and c[1] or 1, c and c[2] or 1, c and c[3] or 1, 1)
-			b.t:Hide() on[#on + 1] = b
-		end
-	end
-	function f:Step(dt)
-		dt = math.min(dt, 0.05)
-		for i = #on, 1, -1 do
-			local b = on[i] local o = b.o
-			b.age = b.age + dt
-			local p = b.age / b.life
-			if p >= 1 then b.t:Hide() table.remove(on, i) table.insert(free[o.tex], b)
-			else
-				b.vy = b.vy - (o.grav or 0) * dt
-				b.x, b.y, b.r = b.x + b.vx * dt, b.y + b.vy * dt, b.r + b.vr * dt
-				local s = b.s * (1 + (o.grow or -0.6) * p)
-				b.t:SetSize(s, s) b.t:SetRotation(b.r) b.t:SetAlpha((o.alpha or 1) * math.min(1, (1 - p) * 2, p * 12))
-				b.t:SetPoint("CENTER", f, "CENTER", b.x, b.y) b.t:Show()
-			end
-		end
-	end
-	function f:Clear() for i = #on, 1, -1 do on[i].t:Hide() table.insert(free[on[i].o.tex], table.remove(on, i)) end end
-	return f
-end
-local GLINT = { tex = "p_ember", add = true, size = 7, speed = 40, up = 20, grav = 120, life = 0.5 } -- von der Lunte
-local BLAST = { tex = "gr_funke", add = true, size = 15, speed = 330, up = 40, grav = 300, life = 1, spin = 12 }
-local SMOKE = { tex = "gr_rauch", size = 60, grow = 1.4, speed = 90, up = 26, life = 1.5, spin = 1.5, col = { 0.35, 0.32, 0.34 }, alpha = 0.75 }
-local EMBER = { tex = "p_ember", add = true, size = 8, speed = 12, up = 34, life = 2.4, wide = 240, high = 200 }
-local SPLASH = { tex = "p_ember", add = true, size = 13, speed = 90, up = 90, grav = 300, life = 0.8, wide = 30 }
-local FUME = { tex = "gr_rauch", size = 34, grow = 1.2, speed = 14, up = 30, life = 1.1, spin = 1, col = { 0.4, 0.3, 0.28 }, alpha = 0.5, wide = 20 }
-local COIN = { tex = "muenze_k", size = 20, grow = 0, speed = 150, up = 190, grav = 460, life = 1.6, spin = 14 }
-local STAR = { tex = "gr_funke", add = true, size = 14, speed = 170, up = 30, grav = 120, life = 0.9, spin = 8 }
+local flying, FX = UI.Flying, UI.FX
 -- wer noch fehlt
 local function missing(r, what, skip)
 	local l = {} for i in pairs(r.S.due) do if i ~= skip then l[#l + 1] = i end end
@@ -203,7 +156,7 @@ function V.big.bombe(tab)
 					if id ~= run then return end
 					bomb:Hide() up = false
 					boom:SetPoint("CENTER", bd, "CENTER", x, y) blast:Show() flash:Show() wave:Show()
-					bits:Burst(x, y, 34, BLAST) bits:Burst(x, y, 12, SMOKE)
+					bits:Burst(x, y, 34, FX.blast) bits:Burst(x, y, 12, FX.smoke)
 					if show() then ns.Sound("fall") UI.Shake() end
 					UI.Tween("bombeknall", 0.9, 0, 1, function(p)
 						local k = math.min(15, math.floor(p * 16)) local u, v = k % 4 / 4, math.floor(k / 4) / 4
@@ -234,12 +187,11 @@ function V.big.bombe(tab)
 	function bd.Wiggle(dt)
 		time = time + (dt or 0)
 		grip:Step()
-		bits:Step(dt or 0)
 		local k = 30 + math.sin(time * 17) * 7 spark:SetSize(k, k) spark:SetRotation(time * 5)
 		local beat = 0.5 + 0.5 * math.sin(time * (3 + 11 * heat)) -- schlägt schneller, je heißer sie ist
 		glut:SetAlpha(math.min(1, 0.12 + 0.6 * heat + (0.12 + 0.3 * heat) * beat)) hot:SetAlpha(0.15 + 0.45 * heat + 0.25 * heat * beat)
 		if up and spot then
-			if math.random() < (dt or 0) * 28 then bits:Burst(spot[1] + fuseX * spot[3], spot[2] + fuseY * spot[3], 1, GLINT) end
+			if math.random() < (dt or 0) * 28 then bits:Burst(spot[1] + fuseX * spot[3], spot[2] + fuseY * spot[3], 1, FX.glint) end
 			local s = heat > 0.55 and not held and (heat - 0.5) * 3.2 or 0
 			body:SetPoint("TOPLEFT", (math.random() - 0.5) * s, (math.random() - 0.5) * s) body:SetPoint("BOTTOMRIGHT", (math.random() - 0.5) * s, (math.random() - 0.5) * s)
 		end
@@ -356,7 +308,7 @@ function V.big.lava(tab)
 			UI.Tween("lava1", 1, 0, 1, function(p) if id == run then for _, f in ipairs(e.sunk) do stone(f, math.sin(p * 50) * 3 * p, 1, 1) bd.tiles[f].crack:SetAlpha(p) end end end, "linear", function()
 				if id ~= run then return end
 				if show() then ns.Sound("fall") if #e.hit > 0 then UI.Shake() end end
-				for _, f in ipairs(e.sunk) do local x, y = place(f) bits:Burst(x, y, 8, SPLASH) bits:Burst(x, y, 1, FUME) end
+				for _, f in ipairs(e.sunk) do local x, y = place(f) bits:Burst(x, y, 8, FX.splash) bits:Burst(x, y, 1, FX.fume) end
 				UI.Tween("lava2", 0.6, 1, 0, function(p)
 					if id ~= run then return end
 					for _, f in ipairs(e.sunk) do stone(f, 0, 0.55 + 0.45 * p, p) bd.tiles[f].crack:SetAlpha(1) end
@@ -383,7 +335,7 @@ function V.big.lava(tab)
 		lava:SetTexCoord(x, x + 0.58, y, y + 0.58)
 		x, y = 0.2 + 0.19 * math.sin(time * 0.13 + 0.25), 0.2 + 0.19 * math.cos(time * 0.1 + 0.2) -- läuft etwas voraus: Es sieht aus, als flösse sie
 		flow:SetTexCoord(x, x + 0.58, y, y + 0.58) flow:SetAlpha(0.35 + 0.3 * math.sin(time * 1.9)) heat:SetAlpha(0.14 + 0.1 * math.sin(time * 1.3))
-		bits:Step(dt or 0) if math.random() < (dt or 0) * 9 then bits:Burst(0, 0, 1, EMBER) end
+		if math.random() < (dt or 0) * 9 then bits:Burst(0, 0, 1, FX.ember) end
 	end
 	return bd
 end
@@ -547,8 +499,8 @@ function V.big.roulette(tab)
 				if r.me == b then for i, v in pairs(e.won) do if i ~= b then mine = mine - v end end end
 				local color = e.n == 0 and "Null" or e.n .. (RED[e.n] and " rot" or " schwarz")
 				cap:Say(mine > 0 and color .. ": du gewinnst " .. amount(r, mine) .. "!" or mine < 0 and color .. ": du verlierst " .. amount(r, mine) or color .. "!", mine > 0 and "gem" or mine < 0 and "draw" or "place")
-				bits:Burst(ball[2] * math.sin(ball[1]) - W / 2 + 73, 186 - 63 + ball[2] * math.cos(ball[1]), 8, STAR)
-				if mine > 0 then party = 2.2 bits:Burst(62, 144, 10, STAR) bits:Burst(62, 140, mine >= 10 and 34 or 14, COIN) end
+				bits:Burst(ball[2] * math.sin(ball[1]) - W / 2 + 73, 186 - 63 + ball[2] * math.cos(ball[1]), 8, FX.star)
+				if mine > 0 then party = 2.2 bits:Burst(62, 144, 10, FX.star) bits:Burst(62, 140, mine >= 10 and 34 or 14, FX.coin) end
 				if mine > 0 and w and w >= 35 then UI.Blaze() UI.Shake() end
 				C_Timer.After(1.7, function() if id == run then done() end end)
 			end)
@@ -567,7 +519,7 @@ function V.big.roulette(tab)
 			local x, y = mouse(bowl)
 			dot:SetPoint("CENTER", bowl, "CENTER", x + math.random() * 3 - 1.5, y + math.random() * 3 - 1.5) dot:SetSize(15, 15)
 		elseif ball then dot:SetSize(10, 10) roll(ball[1], ball[2]) end
-		bits:Step(dt or 0) party = math.max(0, party - (dt or 0))
+		party = math.max(0, party - (dt or 0))
 		for i, t in ipairs(lamps) do
 			local a = party > 0 and (math.floor(time * 7) % 2 == i % 2 and 1 or 0.25) or spins and math.max(0.12, 1 - (time * 16 - i) % 16 / 6) or 0.4 + 0.22 * math.sin(time * 1.7 + i * PI2 / 4)
 			t:SetAlpha(a)
