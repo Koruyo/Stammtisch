@@ -143,12 +143,6 @@ function X.legal(s, i, code)
 	local a, b = math.floor(code / 10), code % 10
 	return not (a == HOLD and (b == HOLD or s.grip[i]))
 end
-local function finish(s, l)
-	local best, list = -1, {}
-	for _, i in ipairs(l) do if s.score[i] > best then best, list = s.score[i], { i } elseif s.score[i] == best then list[#list + 1] = i end end
-	table.sort(list)
-	s:Win(list)
-end
 function X.resolve(s, t)
 	local e = { nr = s.nr, plan = {}, steps = {}, drown = {}, sunk = {}, start = {} }
 	local before -- wer vor dem letzten Fallen noch da war
@@ -185,7 +179,7 @@ function X.resolve(s, t)
 	local l = living(s)
 	if #l > 1 then plan(s, t) else s.due, s.crack = {}, {} end
 	s:Push("turn", nil, e)
-	if #l <= 1 then finish(s, #l == 1 and l or before) return end
+	if #l <= 1 then K.Top(s, #l == 1 and l or before) return end
 end
 
 -- Stand am Anfang des Zugs, zum Vergleichen

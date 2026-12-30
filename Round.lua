@@ -206,11 +206,11 @@ function K:Move(i, mv, t)
 	return true
 end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
-local FLAT = { "size", "wide", "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage" }
+local FLAT = { "size", "wide", "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage", "warn" }
 function K:Snap()
 	local o = {}
 	for _, k in ipairs(FLAT) do o[k] = self[k] end
-	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer", "pos", "crack", "score", "grip" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
+	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer", "pos", "crack", "score", "grip", "head", "hop", "dice" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
 
@@ -233,13 +233,13 @@ end
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
 -- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
-local MAX, READY = { arena = 20, kniffel = 4, bombe = 20, roulette = 20, rennen = 20, black = 7 }, 3000
+local MAX, READY = { arena = 20, spur = 20, kniffel = 4, bombe = 20, roulette = 20, rennen = 20, black = 7 }, 3000
 local MIN = { bombe = 3 }
-ns.ROUNDS = { "arena", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
+ns.ROUNDS = { "arena", "spur", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
 local PLAYS = {} for _, g in ipairs(ns.ROUNDS) do PLAYS[g] = true end
 -- Große Runden reden über den Gruppenkanal: eine Nachricht an alle, der Gastgeber wiederholt die Liste. Jeden einzeln anzuschreiben staut sich.
-local BIG = { arena = true, bombe = true, roulette = true, rennen = true, black = true }
-local NEED = { arena = 4, bombe = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
+local BIG = { arena = true, spur = true, bombe = true, roulette = true, rennen = true, black = true }
+local NEED = { arena = 4, spur = 5, bombe = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 local settle, settled -- Ergebnis buchen, steht weiter unten
 
@@ -1246,9 +1246,10 @@ end)
 local PLAYER = { "Gobbo", "Gobbi", "Gobbine", "Gobbel", "Gobbert", "Gobbela", "Gobbold", "Gobbika", "Gobbinchen", "Gobbart", "Gobbolin", "Gobbette", "Gobbrian", "Gobbine II", "Gobbax", "Gobbeline", "Gobbur", "Gobbilla", "Gobbster" }
 local CLASS = { "MAGE", "ROGUE", "WARLOCK", "HUNTER", "DRUID", "PALADIN", "SHAMAN", "WARRIOR" } -- nur für die Farbe ihrer Ringe
 local WISH = {} -- [Platz] = Lieblingsfeld beim Roulette
+local BRAIN = { arena = "ArenaPlan", spur = "SpurPlan" }
 local function think(r, i)
 	local S, now = r.S, GetTime()
-	if r.game == "arena" then S:Plan(i, K.ArenaPlan(S, i, r.hard), now, math.random(1000)) return end
+	if BRAIN[r.game] then S:Plan(i, K[BRAIN[r.game]](S, i, r.hard), now, math.random(1000)) return end
 	if r.game == "bombe" then
 		local l = {} for j = 1, S.n do if j ~= i and S.live[j] then l[#l + 1] = j end end
 		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
@@ -1285,7 +1286,7 @@ local function think(r, i)
 	for _ = 1, S:Need(i) do S:Entry(i, math.random(max), max, GetTime()) end
 end
 -- r.wait: so lange zeigt der Tisch noch den letzten Wurf, bis dahin warten sie
--- o: { n = wie viele, hard = denken sie voraus }, nur Lava-Arena
+-- o: { n = wie viele, hard = denken sie voraus }, nur in den Spielen mit geheimen Plänen
 function ns.RoundBotsMax() return ns.Probe2.on and #ns.Probe2.NAMES or #PLAYER end
 function ns.RoundBots(game, mode, stake, o)
 	if not valid(game, mode) then return end

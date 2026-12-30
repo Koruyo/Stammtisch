@@ -58,6 +58,13 @@ function K:Legal(i, code)
 	if type(code) ~= "number" or code % 1 ~= 0 or code < 0 or code >= X.codes then return false end
 	return not X.legal or X.legal(self, i, code)
 end
+-- Unter denen in l gewinnt, wer die meisten Punkte hat, bei gleich vielen teilen sie
+function K.Top(s, l)
+	local best, list = -1, {}
+	for _, i in ipairs(l) do if s.score[i] > best then best, list = s.score[i], { i } elseif s.score[i] == best then list[#list + 1] = i end end
+	table.sort(list)
+	s:Win(list)
+end
 function K.Tired(s, i, asleep) s.idle[i] = asleep and s.idle[i] + 1 or 0 end
 
 -- Beim Üben liegt alles offen: Plan direkt eintragen
