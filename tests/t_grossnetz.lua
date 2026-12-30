@@ -199,6 +199,34 @@ return {
 		c[2].ns.RoundBet(38) w:Run(1) c[1].ns.RoundSpin() c[3].ns.RoundBet(39) w:Run(1)
 		T.eq(c[1].ns.round.S.nr, 2) T.eq(next(c[1].ns.round.S.bets), nil)
 	end,
+	["Üben gegen sieben Gobbos, nichts geht raus"] = function(T)
+		for _, g in ipairs({ { "bombe", "5" }, { "bombe", "10" }, { "lava", "g" }, { "lava", "w" }, { "roulette", "3" } }) do
+			local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(10)
+			local rolls = #w.rolls
+			local function sent() local n = 0 for _, m in ipairs(w.sent) do if m.prefix == "GPHN4" then n = n + 1 end end return n end
+			T.ok(a.ns.RoundBots(g[1], g[2])) w:Run(1) T.eq(#a.ns.round.seats, 8)
+			if g[1] == "roulette" then T.eq(a.ns.round.S.opt.bank, 2) T.eq(a.ns.RoundCanSpin(), false) end
+			play(T, w, { a }) T.eq(a.ns.round.state, "over") T.eq(#w.rolls, rolls) T.eq(sent(), 0)
+		end
+	end,
+	["Im Testmodus wird auch gegen die Gobbos gebucht"] = function(T)
+		for _, g in ipairs({ { "bombe", "5" }, { "roulette", "10" } }) do
+			local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(5) a.ns.Probe2.Start()
+			a.ns.RoundBots(g[1], g[2], 1000) w:Run(1) local r = a.ns.round T.eq(r.stake, 1000) play(T, w, { a }) w:Run(2)
+			local sum = 0 for i = 2, 8 do T.ok(a.ns.IsTest(r.seats[i].name), r.seats[i].name) sum = sum + stand(a, r.seats[i].name) end
+			if g[1] == "bombe" then T.eq(sum, r.S.win[1] == 1 and 70 or -10) else T.eq(sum, r.S.net[1] * 10) T.eq(sum, stand(a, r.seats[2].name)) end
+			a.ns.Probe2.Stop()
+		end
+	end,
+	["Zeichen im Chat, die keine Würfe sind, blendet das Addon während der Runde aus"] = function(T)
+		local w, c = group(4)
+		start(T, w, c, "lava", "g")
+		local hide = c[1].ns.RoundHides
+		local function line(who, v, max) return ("%s würfelt. Ergebnis: %d (1-%d)"):format(who, v, max) end
+		T.ok(hide(line("Bert", 1, 105))) T.ok(hide(line("Bert", 1, 2000))) T.ok(hide(line("Bert", 1, 4711)))
+		T.ok(not hide(line("Bert", 7, 50000)), "die Lava ist ein echter Wurf") T.ok(not hide(line("Bert", 7, 100))) T.ok(not hide(line("Zora", 1, 105)), "spielt nicht mit") T.ok(not hide("Hallo"))
+		play(T, w, c) for _, x in ipairs(c) do x.ns.RoundClose() end T.ok(not hide(line("Bert", 1, 105)))
+	end,
 	["Ergebnisse, die nicht sein können, glaubt keiner"] = function(T)
 		local w, c = group(4)
 		start(T, w, c, "roulette", "3", 10, 400)

@@ -306,7 +306,7 @@ ns.Event("ADDON_LOADED", function(name)
 		end
 	end
 	for _, g in ipairs(ns.PLAY) do db.opts.mode[g] = db.opts.mode[g] or ns.MODES[g][1].id end
-	db.opts.mode.ein = db.opts.mode.ein or ns.MODES.ein[1].id -- gibt es nur als Runde
+	for _, g in ipairs(ns.ROUNDS) do db.opts.mode[g] = db.opts.mode[g] or ns.MODES[g][1].id end -- manche gibt es nur als Runde
 	if db.opts.dnd ~= nil then -- aus Version 1
 		if db.opts.dnd then db.opts.status = "dnd" end
 		db.opts.dnd = nil

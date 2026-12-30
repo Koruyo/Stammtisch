@@ -939,6 +939,18 @@ function grp.QS(from, id, rev, try, p, n, list)
 end
 function ns.OnGroup(from, t) if grp[t[1]] and t[2] then grp[t[1]](from, unpack(t, 2, 8)) end end
 
+---------------------------------------------------------------- Chatfenster
+-- Ziel, Feld, Einsatz, „bereit", „ich gehe", „raus mit Platz n" sind keine Würfe. Zu zwanzigst wäre der Chat sonst voll davon.
+function ns.RoundHides(text)
+	local r = ns.round
+	if not r or r.bots or not BIG[r.game] then return false end
+	local who, _, lo, max = ns.Roll.Parse(text)
+	if not who or lo ~= 1 or not seatOf(r, ns.Full(who)) then return false end
+	return max > K.AT and max <= K.AT + 2 * K.PASS or max >= LEAVE and max <= READY + 6000
+end
+local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+if addFilter then pcall(addFilter, "CHAT_MSG_SYSTEM", function(_, _, text) return ns.RoundHides(text) end) end
+
 ---------------------------------------------------------------- Weg, neu geladen, Gruppe verlassen
 local function gone(name)
 	local r = ns.round
@@ -1031,9 +1043,28 @@ ns.Event("PLAYER_LOGIN", function()
 end)
 
 ---------------------------------------------------------------- Üben gegen gespielte Mitspieler
-local PLAYER = { { name = "Gobbo" }, { name = "Gobbi" }, { name = "Gobbine" } }
+local PLAYER = { "Gobbo", "Gobbi", "Gobbine", "Gobbel", "Gobbert", "Gobbela", "Gobbold" }
+local WISH = {} -- [Platz] = Lieblingsfeld beim Roulette
 local function think(r, i)
-	local S = r.S
+	local S, now = r.S, GetTime()
+	if r.game == "bombe" then
+		local l = {} for j = 1, S.n do if j ~= i and S.live[j] then l[#l + 1] = j end end
+		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
+		if S.turn == i then S:Entry(i, math.random(S.cur), S.cur, now) end
+		return
+	end
+	if r.game == "lava" then
+		local l = {} for f = 1, K.FIELDS do if S.floor[f] then l[#l + 1] = f end end
+		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
+		return
+	end
+	if r.game == "roulette" then
+		if i == K.Bank(S) then S:Entry(i, math.random(37), 37, now) return end
+		WISH[i] = WISH[i] and math.random(3) > 1 and WISH[i] or math.random(3) == 1 and math.random(37) or 37 + math.random(12)
+		if not S:Fits(i, WISH[i]) then WISH[i] = K.PASS end
+		S:Entry(i, 1, S:Spot(WISH[i]), now)
+		return
+	end
 	if r.game == "kniffel" then
 		local m = { seed = S.seed, moves = S.moves, card = { {}, S.card[i] }, upper = { 0, S.upper[i] }, level = "h", mode = r.mode }
 		S:Move(i, tostring(ns.Rules.kniffel.bot(m)), GetTime())
@@ -1053,17 +1084,24 @@ function ns.RoundBots(game, mode, stake)
 	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
 	stake = ns.Probe2.on and game ~= "kniffel" and ns.ParseStake(stake) or nil
 	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, bots = true, state = "start", me = 1, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
-	for i = 1, 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i].name, class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
+	-- beim Roulette ist einer von ihnen die Bank
+	if game == "roulette" then r.bank, r.cap = 2, stake and stake * 100 or nil end
+	for i = 1, BIG[game] and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
 	ns.round = r
 	local tick
-	local due = {}
-	C_Timer.After(0.6, function() if ns.round == r then begin(r, math.random(4), GetTime()) fire() end end)
+	local due, lava = {}, nil
+	C_Timer.After(0.6, function() if ns.round == r then begin(r, math.random(#r.seats), GetTime()) fire() end end)
 	tick = C_Timer.NewTicker(0.2, function()
 		if ns.round ~= r or r.state == "over" then tick:Cancel() return end
 		if r.state ~= "play" or GetTime() < (r.wait or 0) then return end
-		for i = 2, 4 do
+		if r.S.wait == "lava" then -- alle stehen, kurz zittern
+			lava = lava or GetTime() + 1
+			if GetTime() >= lava then lava = nil r.S:Entry(1, math.random(K.LAVA), K.LAVA, GetTime()) over(r) fire() end
+			return
+		end
+		for i = 2, #r.seats do
 			if not r.S.due[i] then due[i] = nil
-			elseif not due[i] then due[i] = GetTime() + 0.5 + math.random() * 0.8
+			elseif not due[i] then due[i] = GetTime() + 0.5 + math.random() * (BIG[game] and game ~= "bombe" and 3 or 0.8)
 			elseif GetTime() >= due[i] then due[i] = nil think(r, i) over(r) fire() break end
 		end
 	end)

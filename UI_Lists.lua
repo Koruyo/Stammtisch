@@ -227,7 +227,7 @@ local function buildHub()
 	top:SetScript("OnClick", function() ns.Sound("tap") UI.GoKey("runde") end)
 	local function round()
 		local r = ns.round
-		ts:SetText(not r and "Für 2 bis 5 Leute" or r.state == "over" and "Ergebnis ansehen" or ns.RoundMine() and "Du bist dran" or r.state == "play" and "Läuft" or "Wartet auf Mitspieler")
+		ts:SetText(not r and "Für 2 bis 20 Leute" or r.state == "over" and "Ergebnis ansehen" or ns.RoundMine() and "Du bist dran" or r.state == "play" and "Läuft" or "Wartet auf Mitspieler")
 	end
 	ns.On("ROUND", round) round()
 	local tiles = {}

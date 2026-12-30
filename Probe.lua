@@ -3,7 +3,7 @@
 local _, ns = ...
 local GOLD = 10000
 local P = { NAME = "Testgobbo", on = false, mood = "play" } -- mood: "play" spielt mit, "no" lehnt ab, "gone" verschwindet
-P.NAMES = { P.NAME, "Testgobbi", "Testgobbine" } -- die beiden anderen spielen nur in Runden mit
+P.NAMES = { P.NAME, "Testgobbi", "Testgobbine", "Testgobbel", "Testgobbert", "Testgobbela", "Testgobbold" } -- die anderen spielen nur in Runden mit
 P.ALL = {} for _, n in ipairs(P.NAMES) do P.ALL[n] = true end
 ns.Probe2 = P -- ns.Probe ist die Anwesenheitsfrage in Net.lua
 
@@ -160,7 +160,7 @@ function P.Start()
 	if P.on then return end
 	P.on, P.mood, session, his = true, "play", {}, 0
 	P.tab, P.chat = {}, { log = {}, unread = 0 }
-	ns.players[P.NAME] = { class = "WARRIOR", version = "1.1.0", uid = "test", status = "on", text = "Nur zum Testen", pic = 0, test = true }
+	ns.players[P.NAME] = { class = "WARRIOR", version = "1.2.0", uid = "test", status = "on", text = "Nur zum Testen", pic = 0, test = true }
 	ticker = C_Timer.NewTicker(0.25, tick)
 	ns.Fire("PLAYERS")
 	ns.Fire("DECKEL", P.NAME)
