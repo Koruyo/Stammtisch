@@ -15,6 +15,8 @@ ns.MODES.ein = { { id = "1", name = "Ein Würfel" }, { id = "2", name = "Zwei W�
 -- So lange darf man nichts tun, bevor die anderen einen rauswerfen dürfen
 K.MORE = {} -- [Spiel] = { begin, entry, gone, idle }, siehe Round2.lua
 function K.Idle(game) return K.MORE[game] and K.MORE[game].idle or game == "kniffel" and 180 or 90 end
+-- Spiele, bei denen sich mehrere Sieger den Gewinn teilen
+K.SHARED = { rennen = true, arena = true }
 -- live: spielt noch um den Sieg. gone: ist weggegangen. away: nicht mehr in der Gruppe (setzt das Netz weiter unten). out: warum nicht mehr dabei (gone, kick, one, bust, low). due: wer jetzt handeln muss
 -- opt: Grenze und Platz der Bank beim Roulette
 function K.New(game, mode, n, id, opt)
@@ -123,13 +125,16 @@ function ROLL.tod(s, i, v)
 end
 
 -- Eine Zeile aus dem Chat: Platz i hat v von 1 bis max. t ist die Uhrzeit dazu. Liefert true, wenn sie etwas bedeutet hat.
-local function entry(self, i, v, max, t)
+local function entry(self, i, v, max, t, late)
 	if self.phase == "over" or not i then return end
 	self.t = self.t or t
+	local X = K.MORE[self.game]
+	if X and X.hold and X.hold(self, i, v, max, t, late) then return true end
 	if max > LEAVE and max <= LEAVE + self.n then
 		local j = max - LEAVE
 		if j == i or self.gone[i] or not self.live[j] then return end
-		if not self.away[j] and (not self.due[j] or t - self.t + (self.soft or 0) < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
+		if X and X.kick then if not self.away[j] and not X.kick(self, j, t) then return end
+		elseif not self.away[j] and (not self.due[j] or t - self.t + (self.soft or 0) < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
 		self:Drop(j, "kick", t)
 		return true
 	end
@@ -143,7 +148,6 @@ local function entry(self, i, v, max, t)
 		self.phase, self.t = "play", t
 		self.first = self.live[v] and v or self:After(v)
 		push(self, "draw", self.first)
-		local X = K.MORE[self.game]
 		if X then X.begin(self) else BEGIN[self.game](self) end
 		return true
 	end
@@ -166,7 +170,7 @@ end
 -- late: kam erst nach einem Ladebildschirm von so vielen Sekunden an. So viel länger kann der Nächste schon dran sein, siehe Rauswurf.
 function K:Entry(i, v, max, t, late)
 	local was = self.t
-	local ok = entry(self, i, v, max, t)
+	local ok = entry(self, i, v, max, t, late)
 	if self.t ~= was then self.soft = late end
 	return ok
 end
@@ -202,11 +206,11 @@ function K:Move(i, mv, t)
 	return true
 end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
-local FLAT = { "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage" }
+local FLAT = { "size", "wide", "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage" }
 function K:Snap()
 	local o = {}
 	for _, k in ipairs(FLAT) do o[k] = self[k] end
-	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
+	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer", "pos", "crack", "score", "grip" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
 
@@ -222,7 +226,7 @@ end
 function ns.RoundNets(w) local t = {} for v in w:sub(2):gmatch("[^.]+") do t[#t + 1] = tonumber(v) end return t end
 function K:Result()
 	if self.net then return "n" .. table.concat(self.net, ".") end
-	if self.game == "rennen" then return self.win and "s" .. table.concat(self.win, ".") end
+	if K.SHARED[self.game] then return self.win and "s" .. table.concat(self.win, ".") end
 	return self.win and self.win[1]
 end
 
@@ -687,7 +691,7 @@ end
 -- Kann dieses gemeldete Ergebnis überhaupt sein? Liefert es, 0 heißt „läuft noch"
 local function result(e, w)
 	if w == "0" then return 0 end
-	if e.game == "rennen" then
+	if K.SHARED[e.game] then
 		if type(w) ~= "string" or not w:find("^s%d[%d.]*$") then return end
 		local l = ns.RoundNets(w)
 		for k, i in ipairs(l) do if i < 1 or i > #e.seats or k > 1 and i <= l[k - 1] then return end end
@@ -769,7 +773,7 @@ end
 local function tellLate(e, w)
 	if type(w) == "string" and w:sub(1, 1) == "s" then
 		local l, win = ns.RoundNets(w), among(w, e.me)
-		note("Nachgetragen: Gobbo-Rennen mit der Gruppe, " .. (win and (#l > 1 and "du hast mit anderen gewonnen." or "du hast gewonnen.") or #l > 1 and #l .. " haben gewonnen." or ns.Short(e.seats[l[1]]) .. " hat gewonnen."))
+		note("Nachgetragen: " .. ns.GAME_NAME[e.game] .. " mit der Gruppe, " .. (win and (#l > 1 and "du hast mit anderen gewonnen." or "du hast gewonnen.") or #l > 1 and #l .. " haben gewonnen." or ns.Short(e.seats[l[1]]) .. " hat gewonnen."))
 		return
 	end
 	if type(w) == "string" then
