@@ -56,6 +56,14 @@ Skizze: ![Lava-Arena](2026-12-30-lava-arena.png)
 - Wer raus ist, sieht weiter zu.
 - Dunkel, Hell und Original wie bisher, das Handy drumherum bleibt.
 
+## Gesichter der Charaktere
+Wunsch des Besitzers am 30.12.2026: „kann man die wow charakter bilder als avatar in den spielen verwenden?", „und den ring darum in der klassenfarbe oder so".
+- In allen Spielen zeigen die runden Köpfe das Porträt des WoW-Charakters (`SetPortraitTexture`), darum ein kräftiger Ring in der Klassenfarbe.
+- Das geht für einen selbst und für Leute in der eigenen Gruppe. Ist kein Porträt da (nicht in der Gruppe, offline, zu weit weg), bleibt es wie heute:
+  gewähltes Profilbild oder Anfangsbuchstabe, mit demselben Ring. Kommt jemand in Sichtweite, wechselt das Bild von selbst zum Porträt.
+- Auf dem Feld der Arena bleiben die Gobbos, weil sie laufen, schubsen und fallen können. Ihr Bodenring hat die Klassenfarbe.
+- Im Spiel zu prüfen: ob WoW Forever das Porträt eines weit entfernten Mitspielers behält oder ein Platzhalterbild liefert.
+
 ## Allein ausprobieren
 „Üben" mit einer wählbaren Zahl Gobbos, leicht (planlos) oder schwer (denkt zwei Schritte voraus). Um Gold allein im Testmodus wie bisher.
 
