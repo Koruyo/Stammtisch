@@ -27,11 +27,7 @@ function V.big.arena(tab)
 	local acts, tool, nr, grab = {}, nil, 0, nil -- mein Plan: { { "walk", 2 }, ... }
 	local hot = {} -- glühende Platten
 
-	for _, a in ipairs(heads) do
-		a.ok = UI.Frame(a, 13, 13) a.ok:SetPoint("BOTTOMRIGHT", 3, -3) a.ok:SetFrameLevel(a:GetFrameLevel() + 3) a.ok:EnableMouse(false) a.ok:Hide()
-		UI.Tex(a.ok, "round", "ARTWORK", 0, 0.18, 0.75, 0.32, 1):SetAllPoints()
-		local t = UI.Tex(a.ok, "i_check", "ARTWORK", 1) t:SetSize(9, 9) t:SetPoint("CENTER")
-	end
+	H.ticks(heads)
 	local pit = UI.Frame(bd, PIT, PIT) pit:SetPoint("TOP", 0, -62) pit.ground = "dark" pit:EnableMouse(true)
 	local lava = UI.Tex(pit, "gr_lava", "BACKGROUND", 0) lava:SetPoint("TOPLEFT", 1, -1) lava:SetPoint("BOTTOMRIGHT", -1, 1)
 	local flow = UI.Tex(pit, "gr_lavaglut", "BACKGROUND", 1) flow:SetBlendMode("ADD") flow:SetAllPoints(lava)
@@ -129,9 +125,7 @@ function V.big.arena(tab)
 	bd.info = info.t
 
 	local over = UI.Frame(bd, PIT, 40) over:SetPoint("TOP", 0, 39) over:SetFrameLevel(L0 + 30)
-	local cap = UI.Captions(over, "rundearena") cap.game, cap.plain = "runde", true cap:Tip("")
-	local say = cap.Say
-	function cap:Say(text, sound) cap.at = text ~= "" and GetTime() or nil say(cap, text, sound) UI.Fit(cap.title, W - 24, 17, UI.DISPLAY) end
+	local cap = H.caption(over, "rundearena")
 	bd.cap, bd.over = cap, over
 
 	---------------- Planen
@@ -293,13 +287,7 @@ function V.big.arena(tab)
 		self:Plan() cap:Say("")
 	end
 	function bd:Strip(r, s)
-		self.seen = s self:Info(r)
-		for i, a in ipairs(heads) do
-			if r.seats[i] then
-				a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "over" and lit(s, i))
-				a.ok:SetShown(s.phase == "play" and s.live[i] and (s.stage ~= "plan" or not s.due[i]) and s.stage ~= nil or false)
-			end
-		end
+		self.seen = s self:Info(r) H.ticked(r, s, heads)
 	end
 	function bd:Idle(r)
 		local new = stale

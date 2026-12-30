@@ -66,7 +66,30 @@ local function lit(s, i)
 	for _, k in pairs(s.phase == "over" and s.win or {}) do if k == i then return true end end
 	return false
 end
-V.help = { out = out, lit = lit, nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
+-- Haken an den Köpfen: hat schon geplant
+local function ticks(heads)
+	for _, a in ipairs(heads) do
+		a.ok = UI.Frame(a, 13, 13) a.ok:SetPoint("BOTTOMRIGHT", 3, -3) a.ok:SetFrameLevel(a:GetFrameLevel() + 3) a.ok:EnableMouse(false) a.ok:Hide()
+		UI.Tex(a.ok, "round", "ARTWORK", 0, 0.18, 0.75, 0.32, 1):SetAllPoints()
+		local t = UI.Tex(a.ok, "i_check", "ARTWORK", 1) t:SetSize(9, 9) t:SetPoint("CENTER")
+	end
+end
+local function ticked(r, s, heads)
+	for i, a in ipairs(heads) do
+		if r.seats[i] then
+			a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "over" and lit(s, i))
+			a.ok:SetShown(s.phase == "play" and s.live[i] and s.stage ~= nil and (s.stage ~= "plan" or not s.due[i]) or false)
+		end
+	end
+end
+-- Zeile über dem Tisch. cap.at: seit wann ein Hinweis dort steht
+local function caption(over, id)
+	local cap = UI.Captions(over, id) cap.game, cap.plain = "runde", true cap:Tip("")
+	local say = cap.Say
+	function cap:Say(text, sound) cap.at = text ~= "" and GetTime() or nil say(cap, text, sound) UI.Fit(cap.title, W - 24, 17, UI.DISPLAY) end
+	return cap
+end
+V.help = { ticks = ticks, ticked = ticked, caption = caption, out = out, lit = lit, nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
 
 ---------------------------------------------------------------- Gobbo-Bombe: alle im Kreis, ich unten
 function V.big.bombe(tab)

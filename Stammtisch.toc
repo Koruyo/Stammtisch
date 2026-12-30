@@ -31,6 +31,7 @@ Round3.lua
 Geheim.lua
 Arena.lua
 Spur.lua
+Rallye.lua
 Trade.lua
 Probe.lua
 UI_Kit.lua
@@ -50,6 +51,7 @@ UI_Round.lua
 UI_Round2.lua
 UI_Round3.lua
 UI_Arena.lua
+UI_Spur.lua
 UI_Chat.lua
 UI_Window.lua
 UI_Test.lua

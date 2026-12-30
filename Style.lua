@@ -169,7 +169,7 @@ ns.ICONS = {
 	dragon = "INV_Misc_Head_Dragon_01", friends = "INV_ValentinesCard01", guild = "INV_Shirt_GuildTabard_01", bot = "INV_Gizmo_02", bell = "INV_Misc_Bell_01",
 	schiff = "INV_Misc_Spyglass_03", kniffel = "!d6", flug = "Ability_Mount_Drake_Azure", zufall = "INV_Misc_Dice_01",
 	hoch = "!d5", tod = "INV_Misc_Bone_HumanSkull_01", muenze = "INV_Misc_Coin_01|INV_Misc_Coin_02", -- Glücksspiele
-	bombe = "!gr_bombe", arena = "!gr_lava", roulette = "!gr_kessel", rennen = "!gr_rennen", black = "!gr_blatt", -- große Runden
+	bombe = "!gr_bombe", arena = "!gr_lava", spur = "!gr_spurbild", roulette = "!gr_kessel", rennen = "!gr_rennen", black = "!gr_blatt", -- große Runden
 	apps = "INV_Misc_Rune_01", group = "INV_Misc_GroupLooking|INV_Misc_Horn_01", week = "INV_Misc_Note_01", gold = "INV_Misc_Coin_02|INV_Misc_Coin_01", deckel = "INV_Drink_05|INV_Misc_Coin_01",
 	tank = "INV_Shield_06|INV_Shield_04", heal = "Spell_Holy_FlashHeal|Spell_Holy_HolyBolt|INV_Potion_54", dps = "INV_Sword_27",
 	flag = "INV_BannerPVP_01", flower = "INV_Misc_Flower_02",

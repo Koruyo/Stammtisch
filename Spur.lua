@@ -50,7 +50,7 @@ function X.begin(s)
 	local n = s.n
 	s.size = n <= 2 and 11 or n <= 4 and 13 or n <= 8 and 15 or n <= 12 and 17 or 19
 	s.wide = s.size + 2
-	s.fire, s.pos, s.head, s.score, s.hop = {}, {}, {}, {}, {}
+	s.fire, s.way, s.pos, s.head, s.score, s.hop = {}, {}, {}, {}, {}, {} -- way[Zelle]: Blick beim Hineinfliegen mal zehn plus Blick beim Verlassen, nur für die Anzeige
 	-- ein Ring zwei Felder vom Rand, ohne Ecken, Blick nach innen
 	local N, w, l = s.size, s.wide, {}
 	for x = 4, N - 3 do l[#l + 1] = { 3 * w + x + 1, 3 } end
@@ -64,10 +64,10 @@ function X.begin(s)
 	for k, i in ipairs(seat) do
 		local p = l[(off + math.floor((k - 1) * #l / n)) % #l + 1]
 		s.pos[i], s.head[i] = p[1], p[2]
-		s.fire[p[1]] = i
+		s.fire[p[1]], s.way[p[1]] = i, p[2] * 10
 	end
 	plan(s, s.t)
-	s:Push("spur", nil, { nr = 1, fire = K.Copy(s.fire) })
+	s:Push("spur", nil, { nr = 1, fire = K.Copy(s.fire), way = K.Copy(s.way) })
 end
 function K.Copy(t) local o = {} for a, b in pairs(t) do o[a] = b end return o end
 -- springen kann man nur einmal je Runde
@@ -91,7 +91,8 @@ function X.resolve(s, t)
 		before = living(s)
 		local to, dir, out, was = fly(s, s.pos, s.head, a, h)
 		local x = { to = to, head = dir, hop = h, by = out, was = was, fell = {} }
-		for i, c in pairs(to) do s.pos[i], s.fire[c] = c, i end
+		for i, c in pairs(s.pos) do if s.way[c] then s.way[c] = s.way[c] - s.way[c] % 10 + dir[i] end end
+		for i, c in pairs(to) do s.pos[i], s.fire[c], s.way[c] = c, i, dir[i] * 10 end
 		for i, d in pairs(dir) do s.head[i] = d end
 		for _, i in ipairs(before) do
 			if out[i] then
@@ -112,7 +113,7 @@ function X.resolve(s, t)
 	end
 	local l = living(s)
 	if #l > 1 then plan(s, t) else s.due, s.warn = {}, nil end
-	e.fire = K.Copy(s.fire)
+	e.fire, e.way = K.Copy(s.fire), K.Copy(s.way)
 	s:Push("turn", nil, e)
 	if #l <= 1 then K.Top(s, #l == 1 and l or before) end
 end
