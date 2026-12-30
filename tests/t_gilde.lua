@@ -17,6 +17,12 @@ t["Gilde: Zu zwanzigst in der Arena, der Gastgeber kommt mit"] = function(T)
 	math.randomseed(5) local w, c = J.guild(20) J.start(T, w, c, "arena", "n") local from = w.now
 	J.play(T, w, c) J.agree(T, c) T.ok((w.now - from) / c[1].ns.round.S.nr < 32, "Sekunden je Zug " .. (w.now - from) / c[1].ns.round.S.nr)
 end
+t["Gilde: Zu zwanzigst, einer lädt lange und einer schläft: Es meldet sie einer, nicht alle"] = function(T)
+	math.randomseed(11) local w, c = J.guild(20) w.loss = 0.05 J.start(T, w, c, "rallye", "n") w:Run(2) w.hold[c[16].name] = w.now + 40
+	local log = c[1].ns.round.log J.play(T, w, c, { [9] = "schläft" }, nil, 900) J.agree(T, c, nil)
+	local n = 0 for _, e in ipairs(log) do if e.max >= 2100 and e.max < 2200 then n = n + 1 end end
+	T.ok(n < 80, "Meldungen: " .. n)
+end
 t["Gilde: Wer den Gildenkanal nicht hört, bekommt alles geflüstert"] = function(T)
 	math.randomseed(6) local w, c = J.guild(4) J.lobby(w, c, "arena", "n") w.deaf = { Cora = true } c[1].ns.RoundStart() w:Run(25) T.eq(c[3].ns.round.state, "play") J.play(T, w, c) J.agree(T, c)
 end

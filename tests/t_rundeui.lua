@@ -78,7 +78,7 @@ end
 return {
 	["Karte in der Spieleliste führt zur Auswahl"] = function(T)
 		local w, a, UI = one()
-		UI.GoKey("hub") w:Run(1) click(T, a, "Runde mit der Gruppe") w:Run(1)
+		UI.GoKey("hub") w:Run(1) click(T, a, "Runde mit Gruppe oder Gilde") w:Run(1)
 		T.eq(UI.CurrentKey(), "runde") T.ok(UI.Visible("runde"))
 		for _, n in ipairs({ "Hoher Wurf", "Todeswurf", "Einundzwanzig", "Kniffel" }) do T.ok(see(a, n, true), n) end
 		T.eq(#a.ns.PLAY, 14, "die Liste der Spiele zu zweit bleibt")

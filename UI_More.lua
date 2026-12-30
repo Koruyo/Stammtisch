@@ -151,9 +151,10 @@ local function buildSettings()
 	switch(t, -2 - 4 * gap, "weekRemind", "An die Wochenquest erinnern", "Am Abend vor dem Reset, wenn sie offen ist", function() ns.Fire("WEEK") end)
 	switch(t, -2 - 4 * gap - 46, "strangers", "Anfragen von Fremden", "Freundschaftsanfragen von außerhalb der Gilde")
 	switch(t, -2 - 4 * gap - 92, "askQuiet", "Nach dem Ablehnen fragen", "Ob du eine Weile Ruhe haben möchtest")
-	local info = UI.Text(t, 11, "Wer dich fordert und eine Absage bekommt, ist\n5 Minuten gesperrt, beim zweiten Mal 30 Minuten.\nBei Anrufen gilt fast dasselbe.\n\nEinzelne Leute stummschalten oder blockieren:\nim Chat oben auf das Bild tippen.", UI.hex("e8d8b8"))
+	switch(t, -2 - 4 * gap - 138, "guildRounds", "Einladungen zu Gildenrunden", "Spiele mit der Gilde ohne Gruppe, nur zum Spaß")
+	local info = UI.Text(t, 11, "Wer eine Absage bekommt, ist 5 Minuten gesperrt,\nbeim zweiten Mal 30. Bei Anrufen ist es ähnlich.\nStumm schalten oder blockieren:\nim Chat oben auf das Bild tippen.", UI.hex("e8d8b8"))
 	info:SetWordWrap(true)
-	info:SetPoint("TOP", 0, -330)
+	info:SetPoint("TOP", 0, -376)
 
 	-- Gold
 	t = tabs[4]

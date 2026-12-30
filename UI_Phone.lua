@@ -287,8 +287,8 @@ local function nextToast()
 	toast.leaving = nil
 	local inv = toastInv
 	toast.avatar:Set(inv.from, inv.class)
-	toast.name:SetText(ns.Short(inv.from) .. (inv.round and " lädt euch ein!" or inv.open and " sucht Gegner" or " fordert dich!"))
-	toast.game:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv) .. ", " .. ns.ModeName(inv.game, inv.mode))
+	toast.name:SetText(ns.Short(inv.from) .. (inv.guild and " lädt die Gilde ein!" or inv.round and " lädt euch ein!" or inv.open and " sucht Gegner" or " fordert dich!"))
+	toast.game:SetText(ns.GameTitle(inv.game, inv.stake, inv.srv) .. ", " .. (inv.guild and "nur zum Spaß, kein /roll" or ns.ModeName(inv.game, inv.mode)))
 	UI.Fit(toast.game, 196, inv.stake and 13.5 or 12)
 	toast:Show()
 	ns.Sound("notify")

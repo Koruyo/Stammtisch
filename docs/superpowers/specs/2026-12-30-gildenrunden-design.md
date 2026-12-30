@@ -15,6 +15,10 @@ Wunsch: „bau es für die gilde auch ohne gruppe ein, nur zum spaß musst halt 
 - Fehlt jemandem eine Zeile, fragt er nach. Wünsche werden wiederholt, bis sie in der Liste stehen, abwechselnd geflüstert und über die Gilde.
 - Eigener Nachrichtenkanal, damit Partien und Chat nicht warten müssen.
 
+## Geheime Pläne (Arena, Drachenspur, Rallye, Lügenbecher)
+- In der Gilde reicht eine Siegelzeile statt zwei oder drei, und zum Überspringen eines Stummen eine Stimme. Die Uhr aus der Liste ist für alle dieselbe. Das macht meist der Gastgeber.
+- Abschnitte dürfen sechs Sekunden länger dauern, weil Zeilen über die Gilde länger brauchen.
+
 ## Weggehen
 - Wer neu lädt oder 90 Sekunden stumm ist, gilt als gegangen. Das trägt der Gastgeber in die Liste ein.
 - Geht der Gastgeber aus der Runde, würfelt sein Addon weiter, solange er online ist. **(E)** Lädt er neu oder ist er weg, endet die Runde ohne Sieger.

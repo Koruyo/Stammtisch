@@ -219,7 +219,7 @@ local function buildHub()
 	local tg = UI.Tex(tf, "glow", "BORDER", 0, C.gold, 0.3) tg:SetBlendMode("ADD") tg:SetSize(280, 70) tg:SetPoint("CENTER")
 	UI.OnStyle(function(s) tg:SetVertexColor(s.glow[1], s.glow[2], s.glow[3], s.flat and 0 or 0.3) end)
 	for k, id in ipairs({ "d6", "d5" }) do local p = UI.Piece(tf, 26, id) p:SetPoint("LEFT", 12 + (k - 1) * 28, 0) end
-	UI.Text(tf, 13.5, "Runde mit der Gruppe", C.title, nil, "LEFT"):SetPoint("LEFT", 74, 8)
+	UI.Text(tf, 13.5, "Runde mit Gruppe oder Gilde", C.title, nil, "LEFT"):SetPoint("LEFT", 74, 8)
 	local ts = UI.Text(tf, 10.5, "", C.white, nil, "LEFT") ts:SetPoint("LEFT", 74, -9)
 	top:SetScript("OnMouseDown", function() tf:SetPoint("TOP", 0, -3) end)
 	top:SetScript("OnMouseUp", function() tf:SetPoint("TOP", 0, 0) end)

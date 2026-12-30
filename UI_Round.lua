@@ -1,4 +1,4 @@
--- Stammtisch – UI_Round: Runden mit der Gruppe. Eine Seite mit vier Ansichten: Auswahl, Warteraum, Tisch, Ergebnis.
+-- Stammtisch – UI_Round: Runden mit der Gruppe oder der Gilde. Eine Seite mit vier Ansichten: Auswahl, Warteraum, Tisch, Ergebnis.
 -- Der Tisch zeigt die Ereignisse aus Round.lua nacheinander. Geworfen wird immer von Hand, nie von selbst.
 local _, ns = ...
 local UI = ns.UI
@@ -52,8 +52,15 @@ local function buildIdle(page)
 	cap.typed = function() own = true end
 	bank.money = cap V.bank = bank
 	local go, bots
+	-- mit der Gilde statt der Gruppe: kein Einsatz, dafür steht dort, wer würfelt
+	local function guild() return ns.db.opts.roundGuild and true or false end
+	local fun = UI.Frame(f, W - 32, 58) fun:SetPoint("TOP", 0, -266) fun:Hide() V.fun = fun
+	UI.Slice(fun, 9, C.black, 0.3)
+	UI.Text(fun, 13, "Nur zum Spaß, ohne Gold", C.gold):SetPoint("TOP", 0, -8)
+	local how = UI.Text(fun, 11.5, "Hier gibt es kein /roll. Das Addon von dem, der die Runde eröffnet, würfelt für alle.", C.white) how:SetPoint("TOP", 0, -25) how:SetWordWrap(true) how:SetWidth(W - 52)
 	local function label()
-		local s = sel ~= "kniffel" and row:Get() 		bank:SetShown(ns.RoundBank(sel) and s and true or false)
+		local s = row:IsShown() and row:Get()
+		bank:SetShown(ns.RoundBank(sel) and s and true or false)
 		if s and not own then cap:Put(math.min(s * 40, ns.STAKEMAX or s * 40), true) end
 		go:Text(s and "Runde um " .. ns.StakeText(s) .. " eröffnen" or "Runde eröffnen") end
 	local function pick(g)
@@ -65,7 +72,7 @@ local function buildIdle(page)
 		V.count:SetShown(sly(g)) V.count:For(g) bots:SetShown(not sly(g))
 		if sly(g) and #ns.MODES[g] == 1 then segs[g]:Select(ns.db.opts.arenaHard and 2 or 1, true) end
 		bots:Text(ns.RoundBig(g) and g ~= "black" and "Üben gegen sieben Gobbos" or "Üben gegen drei Gobbos")
-		row:SetShown(g ~= "kniffel")
+		row:SetShown(g ~= "kniffel" and not guild()) fun:SetShown(guild())
 		label()
 	end
 	for i, g in ipairs(ns.ROUNDS) do
@@ -93,17 +100,19 @@ local function buildIdle(page)
 		if row:IsShown() and row:Get() == false then return end
 		cap:Leave()
 		local max = bank:IsShown() and cap:Get() or nil
-		local function open() ns.RoundOpen(sel, ns.db.opts.mode[sel], stake, max) end
+		local function open() ns.RoundOpen(sel, ns.db.opts.mode[sel], stake, max, guild()) end
 		if stake then UI.GoldFirst(open) else open() end
 	end, 18)
-	go:SetPoint("TOP", 0, -332)
+	go:SetPoint("TOP", 0, -368)
+	local with = UI.Segment(f, W - 32, 32, { "Meine Gruppe", "Meine Gilde" }, function(k) ns.db.opts.roundGuild = k == 2 or nil f:Refresh() end)
+	with:SetPoint("TOP", 0, -330) V.with = with
 	row.changed = function() if sel then label() end end
 	local function practise()
-		ns.RoundBots(sel, ns.db.opts.mode[sel], ns.Probe2.on and sel ~= "kniffel" and row:Get() or nil, sly(sel) and { n = V.count.n, hard = ns.db.opts.arenaHard } or nil)
+		ns.RoundBots(sel, ns.db.opts.mode[sel], ns.Probe2.on and row:IsShown() and row:Get() or nil, sly(sel) and { n = V.count.n, hard = ns.db.opts.arenaHard } or nil)
 	end
-	bots = UI.Button(f, W - 32, 38, "Üben gegen drei Gobbos", "glass", "bot", practise, 14) bots:SetPoint("TOP", 0, -384)
+	bots = UI.Button(f, W - 32, 38, "Üben gegen drei Gobbos", "glass", "bot", practise, 14) bots:SetPoint("TOP", 0, -418)
 	-- wie viele Gobbos mitspielen, wo alle geheim planen
-	local count = UI.Frame(f, W - 32, 38) count:SetPoint("TOP", 0, -384) V.count = count
+	local count = UI.Frame(f, W - 32, 38) count:SetPoint("TOP", 0, -418) V.count = count
 	count.long = UI.Button(count, W - 32 - 92, 38, "Üben", "glass", "bot", practise, 14) count.long:SetPoint("LEFT")
 	count.brief = UI.Button(count, W - 32 - 160, 38, "Üben", "glass", "bot", practise, 14) count.brief:SetPoint("LEFT")
 	count.go = count.long
@@ -122,9 +131,17 @@ local function buildIdle(page)
 	local function more(d) count.n = count.n + d count.go:Text(count:Text()) ns.db.opts.arenaBots = count.n end
 	count.less = UI.Button(count, 40, 38, nil, "glass", "minus", function() more(-1) end) count.less:SetPoint("RIGHT", -46, 0)
 	count.more = UI.Button(count, 40, 38, nil, "glass", "plus", function() more(1) end) count.more:SetPoint("RIGHT")
-	local who = UI.Text(f, 11.5, "", SAND) who:SetPoint("TOP", 0, -432) who:SetWordWrap(true) who:SetWidth(W - 40)
+	local who = UI.Text(f, 11.5, "", SAND) who:SetPoint("TOP", 0, -461) who:SetWordWrap(true) who:SetWidth(W - 40)
 	function f:Refresh()
+		with:Select(guild() and 2 or 1, true)
 		if sel then pick(sel) end
+		if guild() then
+			local n, first = 0, nil
+			for _, p in ipairs(ns.OnlinePlayers()) do if p.member and not ns.IsMe(p.name) and not ns.IsTest(p.name) and ns.CanTalk(p.name) and ns.Supports(p.name, ns.ROUNDGUILD) then n, first = n + 1, first or p.name end end
+			who:SetText(not ns.guildKey and "Du bist in keiner Gilde." or n > 1 and n .. " aus deiner Gilde können mitspielen." or n == 1 and ns.Short(first) .. " aus deiner Gilde kann mitspielen."
+				or "Aus deiner Gilde ist gerade niemand mit Stammtisch 1." .. ns.ROUNDGUILD .. " online.")
+			return
+		end
 		local l, other, raid = {}, 0, IsInRaid and IsInRaid()
 		for i = 1, raid and 40 or 4 do
 			local n = ns.UnitFull((raid and "raid" or "party") .. i)
@@ -134,6 +151,7 @@ local function buildIdle(page)
 			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or sel == "becher" and "Ihr müsst in einer Gruppe sein. Nur du siehst deine Würfel, bis einer Lügner ruft." or sly(sel) and "Ihr müsst in einer Gruppe sein. Jeder plant für sich, dann passiert alles zugleich." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
 	end
 	f:SetScript("OnShow", function() own = false f:Refresh() end)
+	ns.On("PLAYERS", function() if guild() and f:IsVisible() then f:Refresh() end end)
 	pick(cards[ns.db.opts.roundGame or ""] and ns.db.opts.roundGame or "arena")
 	return f
 end
@@ -166,7 +184,7 @@ local function buildLobby(page)
 	local out = UI.Button(f, half, 38, "", "glass", nil, function() ns.RoundLeave() end, 13)
 	function f:Refresh(r)
 		head:SetText(title(r)) UI.Fit(head, W - 36, 20, UI.DISPLAY)
-		local extra = r.stake and (not ns.RoundBank(r.game) and ", jeder riskiert nur seinen Einsatz" or ", die Bank verliert höchstens " .. ns.StakeText(r.cap)) or ""
+		local extra = r.stake and (not ns.RoundBank(r.game) and ", jeder riskiert nur seinen Einsatz" or ", die Bank verliert höchstens " .. ns.StakeText(r.cap)) or r.guild and ", nur zum Spaß. Kein /roll, das Addon würfelt." or ""
 		mode:SetText(ns.ModeName(r.game, r.mode) .. extra) UI.Fit(mode, W - 36, 12)
 		local asked = {} for n in pairs(r.asked or {}) do local seated for _, s in ipairs(r.seats) do seated = seated or s.name == n end if not seated then asked[#asked + 1] = n end end
 		table.sort(asked)
@@ -667,8 +685,8 @@ local function buildResult(page)
 		if not r or r.state ~= "over" then return end
 		ns.RoundClose()
 		-- Hat schon einer aus der Runde wieder eingeladen, dort mitmachen
-		for id, i in pairs(ns.incoming) do if i.round and i.game == r.game and i.stake == r.stake then for _, s in ipairs(r.seats) do if s.name == i.from then ns.Accept(id) return end end end end
-		if r.bots then ns.RoundBots(r.game, r.mode, r.stake, r.opt) else ns.RoundOpen(r.game, r.mode, r.stake, r.cap) end
+		for id, i in pairs(ns.incoming) do if i.round and i.game == r.game and i.stake == r.stake and i.guild == r.guild then for _, s in ipairs(r.seats) do if s.name == i.from then ns.Accept(id) return end end end end
+		if r.bots then ns.RoundBots(r.game, r.mode, r.stake, r.opt) else ns.RoundOpen(r.game, r.mode, r.stake, r.cap, r.guild ~= nil) end
 	end, 17)
 	again:SetPoint("TOP", 0, -386)
 	UI.Button(f, W - 64, 40, "Fertig", "glass", nil, function() ns.RoundClose() end, 15):SetPoint("TOP", 0, -440)

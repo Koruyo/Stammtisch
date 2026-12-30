@@ -39,7 +39,7 @@ local function append(c, i, max, v)
 	poke(c)
 end
 local function busy() return ns.RoundQueue() > 0 end
--- Zeilen ab Stelle from als Nachricht, so viele hineinpassen. Liefert sie und die letzte Stelle.
+-- Zeilen ab Stelle from als Nachricht, so viele hineinpassen, dazu, wie viele schon verschickt sind. Liefert sie und die letzte Stelle.
 local function lines(c, from)
 	local t, size, last, at = {}, 0, from - 1, nil
 	for k = from, #c.log do
@@ -50,7 +50,7 @@ local function lines(c, from)
 		t[#t + 1], size, last, at = s, size + #s + 1, k, e.h
 	end
 	local first = c.log[from]
-	return { "KL", c.id, c.try, from, b36(((first and first.h or eighth(GetTime())) - c.zero) * 8), #c.log, table.concat(t, ",") }, last
+	return { "KL", c.id, c.try, from, b36(((first and first.h or eighth(GetTime())) - c.zero) * 8), math.max(c.sent, last), table.concat(t, ",") }, last
 end
 local function gone(c, i)
 	if c.off[i] or c.left[i] or not c.r.S then return end
@@ -73,7 +73,7 @@ local function serve(c, dt)
 	-- Nachfragen. Fragen viele auf einmal, bekommen es alle noch einmal, sonst nur der eine.
 	if next(c.asks) and now - c.asked > 0.7 then
 		local l, low = {}, #c.log
-		for i, a in pairs(c.asks) do if a.have < #c.log or a.quiet then l[#l + 1] = i low = math.min(low, a.have) end end
+		for i, a in pairs(c.asks) do if a.have < c.sent or a.quiet then l[#l + 1] = i low = math.min(low, a.have) end end
 		table.sort(l)
 		if #l > 2 and now - (c.again or -99) > 4 then c.sent, c.again = math.min(c.sent, low), now
 		else
@@ -191,7 +191,7 @@ local function heard(from, id, try)
 	local c = hosting[id]
 	local i = c and c.try == tonumber(try) and seat(c, from)
 	if not i or i == 1 then return end
-	c.still[i] = 0
+	c.still[i], c.done = 0, 0 -- solange einer nachfragt, ist nicht Schluss
 	return c, i
 end
 function on.KW(from, id, try, nr, list)

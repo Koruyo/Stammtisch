@@ -118,7 +118,7 @@ function K:PlanTime() return self.stage ~= "plan" and rules(self).span or rules(
 local BACK = 10
 function K:PlanLeft(t) return self.stage ~= "open" and math.max(span(self) - (t - self.t), math.min(span(self), BACK) - (t - self.seen)) or 0 end
 -- So lange darf ein Abschnitt dauern, dann machen die anderen für einen Stummen weiter
-local function limit(s) return s.stage ~= "open" and span(s) + GRACE or SHUT end
+local function limit(s) return (s.stage ~= "open" and span(s) + GRACE or SHUT) + (s.opt.one and 6 or 0) end -- über die Gilde brauchen Zeilen länger
 function K:SkipIn(t) return limit(self) - (t - math.max(self.seen, self.shut or 0)) end
 -- Darf Platz i den Platz j überspringen? Sich selbst immer. Sonst braucht es zwei verschiedene Stimmen, dann ist keine Uhr im Spiel.
 -- Ist außer den beiden keiner mehr dabei, entscheidet die Uhr, fünf Sekunden früher, weil sie nicht ganz gleich läuft.
@@ -129,6 +129,7 @@ local function allowed(s, i, j, t)
 	s.asks[j] = l l[i] = (l[i] or 0) + 1
 	for k = 1, s.n do if k ~= j and not s.gone[k] then all = all + 1 if l[k] then n = n + 1 end end end
 	if n >= 2 then return true end
+	if s.opt.one then return t - s.t >= limit(s) - 5 end -- Gilde: Alle lesen dieselbe Uhr aus der Liste, eine Stimme reicht
 	if all >= 2 then return l[i] >= 3 and t - (s.lag or 0) - s.seen >= limit(s) + 5 end
 	if t - s.t < limit(s) - 5 then return false end
 	s.least = math.max(s.least, s.t + limit(s) - 5) -- früher kann der nächste Abschnitt nicht begonnen haben
@@ -201,7 +202,7 @@ local function entry(s, i, v, max, t)
 		stir(s, v)
 		s.num[i], s.salt[i] = l, z
 		l[#l + 1], z[#z + 1] = q, v
-		if #l < (rules(s).seals or 3) then return true end
+		if #l < (s.opt.one and 1 or rules(s).seals or 3) then return true end -- Gilde: nur zum Spaß, dafür geht es schneller
 		s.seal[i], s.due[i] = true, nil
 		s:Push("ready", i)
 	elseif s.stage == "open" then

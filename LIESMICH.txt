@@ -1,4 +1,4 @@
-Stammtisch 1.5 für World of Warcraft: Forever (Interface 16001)
+Stammtisch 1.6 für World of Warcraft: Forever (Interface 16001)
 
 Installation
 1. Spiel beenden.
@@ -18,6 +18,14 @@ Befehle (/stammtisch geht auch)
 /handy reset   Position von Handy und Schwebeknopf zurücksetzen
 /handy wochentest   zeigt, was dein Client zur Wochenquest meldet
 /handy info    zeigt, mit wem die Verbindung steht. Bei Problemen diese Zeilen weitergeben.
+
+Neu in 1.6
+Runden mit der Gilde, ganz ohne Gruppe: Unter "Runde" gibt es jetzt "Meine Gruppe" und "Meine Gilde". Alle zwölf Spiele gehen auch in der Gilde.
+   Eingeladen wird, wer aus der Gilde gerade mit Stammtisch 1.6 online ist. Ihr könnt dabei überall auf der Welt sein.
+   Nur zum Spaß, nie um Gold. Es gibt dort kein /roll: Das Addon von dem, der die Runde eröffnet, würfelt für alle.
+   Lädt der Gastgeber neu oder loggt aus, ist die Runde für alle vorbei. Geht er nur aus der Runde, würfelt sein Addon für die anderen weiter.
+   Keine Einladungen aus der Gilde mehr? Einstellungen > Kontakt > "Einladungen zu Gildenrunden".
+Um Gold spielt ihr weiter mit der Gruppe und dem /roll des Servers.
 
 Neu in 1.5
 Drei neue Spiele für die Gruppe, bei denen Können zählt, zum Spaß oder um Gold. Alle brauchen dafür Version 1.5. Zu finden unter "Runde".
@@ -95,9 +103,9 @@ Glücksspiele: Hoher Wurf, Todeswurf und Münzwurf. Um Gold steht das Ergebnis s
 Mit /roll: Schalter bei den drei Glücksspielen. Dann würfelt der Server, und jeder sieht die Würfe im Chat.
    Um Gold nur in derselben Gruppe, sonst reicht nah beieinander. Es gilt, was im Chat steht.
    Wer um Gold nach dem ersten Wurf aufgibt, neu lädt, die Gruppe verlässt, eine Minute offline ist oder drei Minuten nicht würfelt, verliert.
-Runden mit der Gruppe: Hoher Wurf, Todeswurf und Einundzwanzig für bis zu fünf Leute, Kniffel für bis zu vier.
-   Einer eröffnet, die anderen in der Gruppe bekommen eine Einladung, dann startet er. Kniffel als Runde geht nicht um Gold.
-   Gewürfelt wird mit dem /roll des Servers. Einzelne Zeilen mit "1-1" oder sehr großen Zahlen im Chat gehören dazu, so verständigen sich die Addons.
+Runden mit der Gruppe oder der Gilde: Hoher Wurf, Todeswurf und Einundzwanzig für bis zu fünf Leute, Kniffel für bis zu vier.
+   Einer eröffnet, die anderen in der Gruppe (oder Gilde, siehe "Neu in 1.6") bekommen eine Einladung, dann startet er. Kniffel als Runde geht nicht um Gold.
+   In der Gruppe wird mit dem /roll des Servers gewürfelt. Einzelne Zeilen mit "1-1" oder sehr großen Zahlen im Chat gehören dazu, so verständigen sich die Addons.
    Um Gold riskiert jeder nur seinen Einsatz, die Verlierer schulden ihn dem Gewinner. Wer mittendrin geht, die Gruppe verlässt oder einen Mitspieler aus der Gruppe wirft, ist raus und zahlt.
    Wer 90 Sekunden nicht würfelt (Kniffel: drei Minuten), kann von den anderen rausgeworfen werden.
 Deckel: Merkt sich, wer wem wie viel schuldet, und gleicht das mit dem anderen ab.

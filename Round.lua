@@ -483,7 +483,7 @@ local function begin(r, v, t)
 	r.state, r.asked = "play", nil
 	used[r.id] = true
 	local cap = r.cap and r.stake and math.floor(r.cap / r.stake) or nil
-	r.S = K.New(r.game, r.mode, #r.seats, r.id, { cap = cap, bank = r.bank, open = r.bots })
+	r.S = K.New(r.game, r.mode, #r.seats, r.id, { cap = cap, bank = r.bank, open = r.bots, one = r.guild ~= nil })
 	if r.stake and not r.bots then
 		local l = {} for i, s in ipairs(r.seats) do l[i] = s.name end
 		ns.Mine().rounds[r.id] = { game = r.game, stake = r.stake, seats = l, me = r.me, t = ns.Now(), mode = r.mode, cap = cap }
@@ -1217,10 +1217,10 @@ tend = function(r)
 		else line(S:SkipSign(me)) end -- nach dem Neuladen weiß ich meinen Plan nicht mehr
 	end
 	if S.gone[me] then return end
-	-- der Reihe nach, damit es nicht alle zugleich tun
+	-- der Reihe nach, damit es nicht alle zugleich tun. In der Gilde macht es der Gastgeber, bei den anderen dauert es, bis die Zeile da ist
 	local rank = 0
 	for i = 1, me - 1 do if not S.gone[i] and not S.away[i] and not S.due[i] then rank = rank + 1 end end
-	if S:SkipIn(now) + rank * 0.5 < 0 and now - (r.skipAt or 0) > 5 then
+	if S:SkipIn(now) + rank * (r.guild and 4 or 0.5) < 0 and now - (r.skipAt or 0) > 5 then
 		r.skipAt = now
 		local who = {} for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end
 		for _, i in ipairs(who) do local max = S:SkipSign(i) if not (r.guild and ns.Kette.Waits(r, max)) then roll(r, max) end end
