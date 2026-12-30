@@ -239,7 +239,7 @@ function Client:Load()
 		if not line:find("^%s*#") and line:find("%.lua%s*$") and (o.ui or not line:find("^UI_")) then
 			local file = line:match("^%s*(.-)%s*$")
 			setfenv(assert(loadstring(source(file, o.tag), "@" .. (o.tag and o.tag .. "/" or "") .. file)), env)("Stammtisch", ns)
-			if file == "Core.lua" and not o.tag then ns.VERSION = o.version or "1.2.0" end
+			if file == "Core.lua" and not o.tag then ns.VERSION = o.version or "1.3.0" end
 		end
 	end
 	if not o.ui then ns.CreateUI = function() end end

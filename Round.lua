@@ -202,34 +202,40 @@ function K:Move(i, mv, t)
 	return true
 end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
-local FLAT = { "phase", "turn", "cur", "moves", "first", "nr", "wait" }
+local FLAT = { "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage" }
 function K:Snap()
 	local o = {}
 	for _, k in ipairs(FLAT) do o[k] = self[k] end
-	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
+	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
 
--- Ergebnis zum Weitersagen: Platz des Siegers, beim Roulette die Stände aller, etwa "n-3.1.2"
+-- Ergebnis zum Weitersagen: Platz des Siegers, beim Rennen alle Sieger ("s1.4"), mit Bank die Stände aller, etwa "n-3.1.2"
 function K:Finish(w)
 	if type(w) ~= "string" then self:Win({ w }) return end
+	if w:sub(1, 1) == "s" then self:Win(ns.RoundNets(w)) return end
 	self.net = ns.RoundNets(w)
 	local best, list = -1e9, {}
 	for i, v in ipairs(self.net) do self.val[i] = v if not self.gone[i] then if v > best then best, list = v, { i } elseif v == best then list[#list + 1] = i end end end
 	self:Win(list)
 end
 function ns.RoundNets(w) local t = {} for v in w:sub(2):gmatch("[^.]+") do t[#t + 1] = tonumber(v) end return t end
-function K:Result() if self.net then return "n" .. table.concat(self.net, ".") end return self.win and self.win[1] end
+function K:Result()
+	if self.net then return "n" .. table.concat(self.net, ".") end
+	if self.game == "rennen" then return self.win and "s" .. table.concat(self.win, ".") end
+	return self.win and self.win[1]
+end
 
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
 -- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
-local MAX, READY = { kniffel = 4, bombe = 20, lava = 20, roulette = 20 }, 3000
+local MAX, READY = { kniffel = 4, bombe = 20, lava = 20, roulette = 20, rennen = 20, black = 7 }, 3000
 local MIN = { bombe = 3, lava = 3 }
-ns.ROUNDS = { "bombe", "lava", "roulette", "hoch", "tod", "ein", "kniffel" }
+ns.ROUNDS = { "bombe", "lava", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
 local PLAYS = {} for _, g in ipairs(ns.ROUNDS) do PLAYS[g] = true end
 -- Große Runden reden über den Gruppenkanal: eine Nachricht an alle, der Gastgeber wiederholt die Liste. Jeden einzeln anzuschreiben staut sich.
-local BIG = { bombe = true, lava = true, roulette = true }
+local BIG = { bombe = true, lava = true, roulette = true, rennen = true, black = true }
+local NEED = { bombe = 2, lava = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 local settle -- Ergebnis buchen, steht weiter unten
 
@@ -239,8 +245,13 @@ local function full(game) return MAX[game] or 5 end
 ns.RoundMax = full
 function ns.RoundMin(game) return MIN[game] or 2 end
 function ns.RoundBig(game) return BIG[game] or false end
--- so viel kann ein Mitspieler höchstens verlieren, die Bank beim Roulette höchstens ihre Grenze
-function ns.RoundRisk(game, mode, stake) return stake and stake * (game == "roulette" and tonumber(mode) or 1) end
+function ns.RoundNeeds(game) return NEED[game] or 1 end
+-- Spiele mit Bank: so viele Einsätze muss sie mindestens decken, sonst nil
+function ns.RoundBank(game) return K.BANKMIN[game] end
+-- so viel kann ein Mitspieler höchstens verlieren, die Bank höchstens ihre Grenze. Beim Blackjack kann er jede Hand verdoppeln.
+function ns.RoundRisk(game, mode, stake) return stake and stake * (game == "roulette" and tonumber(mode) or game == "black" and 2 * tonumber(mode) or 1) end
+-- so viele Teile hat ein Einsatz in den Ständen: Blackjack zählt halbe
+function ns.RoundUnit(game) return K.MORE[game] and K.MORE[game].unit or 1 end
 local function seatOf(r, name) for i, s in ipairs(r.seats) do if s.name == name then return i end end end
 local function classOf(name) local p, m = ns.players[name], ns.roster[name] return p and p.class ~= "?" and p.class or m and m.class end
 local function others(r, fn) if not r.bots then for i, s in ipairs(r.seats) do if i ~= r.me then fn(s.name, i) end end end end
@@ -321,9 +332,10 @@ function ns.RoundOpen(game, mode, stake, cap)
 		stake = ns.ParseStake(stake)
 		if not stake or game == "kniffel" then note("Das geht nicht um Gold.") return end
 		if not ns.db.opts.goldOn then note("Goldspiele sind bei dir ausgeschaltet.") return end
-		if game == "roulette" then
+		local min = ns.RoundBank(game)
+		if min then
 			cap = ns.ParseStake(cap)
-			if not cap or cap < stake then note("Die Bank muss mindestens einen Einsatz auszahlen können.") return end
+			if not cap or cap < min * stake then note(min == 1 and "Die Bank muss mindestens einen Einsatz auszahlen können." or "Die Bank muss mindestens neun Einsätze auszahlen können.") return end
 		else cap = nil end
 		if not ns.CanPay(cap or stake) then note("So viel Gold hast du nicht dabei.") return end
 	else cap = nil end
@@ -339,7 +351,7 @@ end
 local function askAll(r)
 	local n = 0
 	for _, p in ipairs(ns.OnlinePlayers()) do
-		if ns.Supports(p.name, 2) and not ns.IsTest(p.name) and ns.CanTalk(p.name) and ns.Roll.Together(p.name) and not seatOf(r, p.name) then
+		if ns.Supports(p.name, NEED[r.game]) and not ns.IsTest(p.name) and ns.CanTalk(p.name) and ns.Roll.Together(p.name) and not seatOf(r, p.name) then
 			n = n + 1
 			local mark = {}
 			r.asked[p.name] = mark
@@ -347,7 +359,7 @@ local function askAll(r)
 			ns.Forgive(p.name)
 		end
 	end
-	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "Niemand in deiner Gruppe hat Stammtisch 1.2 und ist in deiner Gilde oder Freundesliste.") return end
+	if n == 0 then note(#r.seats > 1 and "Es ist niemand mehr da, den du fragen kannst." or "Niemand in deiner Gruppe hat Stammtisch 1." .. NEED[r.game] .. " und ist in deiner Gilde oder Freundesliste.") return end
 	r.call, r.nope = (r.call or 0) + 1, 0
 	local call = r.call
 	local function shout() if ns.round == r and r.call == call and r.state == "lobby" then ns.TellGroup("QI", r.id, r.game, r.mode, ns.StakeOut(r.stake), ns.StakeOut(r.cap), call) end end
@@ -479,14 +491,14 @@ local function pump()
 	over(r)
 	fire()
 end
--- Lava: Stehen alle, würfelt das Addon des ersten Platzes. Kommt nichts, nach drei Sekunden das des nächsten, dann wieder von vorn.
+-- Lava und Rennen: Haben alle gewählt, würfelt das Addon des ersten Platzes. Kommt nichts, nach drei Sekunden das des nächsten, dann wieder von vorn.
 local function erupt(r)
 	local nr, k, n = r.S.nr, 0, 0
-	if r.S.wait ~= "lava" or r.erupts == nr or not r.S.live[r.me] then return end
+	if not r.S.wait or r.erupts == nr or not r.S.live[r.me] then return end
 	r.erupts = nr
 	for i in ipairs(r.seats) do if r.S.live[i] and not r.S.away[i] then n = n + 1 if i < r.me then k = k + 1 end end end
 	local function try()
-		if ns.round ~= r or r.state ~= "play" or r.S.nr ~= nr or r.S.wait ~= "lava" then return end
+		if ns.round ~= r or r.state ~= "play" or r.S.nr ~= nr or not r.S.wait then return end
 		if not ns.CommLocked() and not r.left and IsInGroup() then pcall(RandomRoll, 1, K.LAVA) end -- allein sähe nur ich den Wurf
 		C_Timer.After(3 * math.max(n, 1), try)
 	end
@@ -523,6 +535,20 @@ function ns.RoundPick(f)
 	local r = ns.round
 	if ns.RoundMine() and r.game == "lava" and r.S.floor[f] and not locked(r) then return send(r, { K.AT + f }) end
 end
+-- Rennen: auf Gobbo g setzen
+function ns.RoundRunner(g)
+	local r = ns.round
+	if ns.RoundMine() and r.game == "rennen" and g >= 1 and g <= K.RUNNERS and not locked(r) then return send(r, { r.S:Runner(g) }) end
+end
+-- Blackjack: Die Bank gibt und zieht, die anderen nehmen eine Karte, halten oder verdoppeln
+local function table_(bank) local r = ns.round return ns.RoundMine() and r.game == "black" and (r.me == K.Bank(r.S)) == bank and r or nil end
+function ns.RoundCanDeal() return table_(true) ~= nil end
+function ns.RoundDeal() local r = table_(true) if r and not locked(r) then return send(r, { K.LAVA }) end end
+function ns.RoundCard() local r = table_(false) if r and not locked(r) then return send(r, { K.CARDS }) end end
+function ns.RoundCanStay() local r = table_(false) return r ~= nil and r.S.bet[r.me] == 1 end
+function ns.RoundStay() if ns.RoundCanStay() and not locked(ns.round) then return send(ns.round, { ns.round.S:Sign(1) }) end end
+function ns.RoundCanDouble() local r = table_(false) return r ~= nil and r.S:CanDouble(r.me) end
+function ns.RoundDouble() if ns.RoundCanDouble() and not locked(ns.round) then return send(ns.round, { ns.round.S:Sign(2), K.CARDS }) end end
 function ns.RoundBet(spot)
 	local r = ns.round
 	if not ns.RoundMine() or r.game ~= "roulette" or r.me == K.Bank(r.S) or spot < 1 or spot > K.PASS or locked(r) then return end
@@ -596,22 +622,29 @@ end
 function ns.RoundClose() if ns.round and ns.round.state == "over" then ns.round = nil fire() end end
 
 ---------------------------------------------------------------- Buchen
--- Jeder bucht nur, was zwischen ihm und dem Sieger liegt, beim Roulette zwischen ihm und der Bank.
+-- Jeder bucht nur, was zwischen ihm und dem Sieger liegt, bei Spielen mit Bank zwischen ihm und der Bank.
+-- Beim Rennen teilen sich mehrere Sieger jeden Einsatz, auf Kupfer abgerundet.
 -- e: { game, stake, seats, me, win, mode, cap }, win: Platz des Siegers oder die Stände, siehe K:Result
 local function pair(id, e, i, n)
 	local name = e.seats[i]
-	local v = n * e.stake * 100
+	local v = n >= 0 and math.floor(n * e.stake * 100 + 1e-6) or -math.floor(-n * e.stake * 100 + 1e-6)
 	ns.Deckel.Game(name, id, e.game, v, classOf(name))
 	if ns.Probe2.on and name == ns.Probe2.NAME then ns.Probe2.Owe(v) end
 end
 local function book(id, e, win)
 	if e.win then return end
 	e.win = win
+	if type(win) == "string" and win:sub(1, 1) == "s" then
+		local l, won = ns.RoundNets(win), {}
+		for _, i in ipairs(l) do won[i] = true end
+		for i in ipairs(e.seats) do if i ~= e.me and (won[i] or false) ~= (won[e.me] or false) then pair(id, e, i, (won[e.me] and 1 or -1) / #l) end end
+		return
+	end
 	if type(win) == "string" then
 		local net, bank = ns.RoundNets(win), e.bank or 1
 		for i in ipairs(e.seats) do
 			local v = i ~= e.me and (e.me == bank and -net[i] or i == bank and net[e.me]) or 0
-			if v ~= 0 then pair(id, e, i, v) end
+			if v ~= 0 then pair(id, e, i, v / ns.RoundUnit(e.game)) end
 		end
 		return
 	end
@@ -620,11 +653,18 @@ end
 -- Kann dieses gemeldete Ergebnis überhaupt sein? Liefert es, 0 heißt „läuft noch"
 local function result(e, w)
 	if w == "0" then return 0 end
-	if e.game ~= "roulette" then w = tonumber(w) return w and w >= 1 and w <= #e.seats and w % 1 == 0 and w or nil end
+	if e.game == "rennen" then
+		if type(w) ~= "string" or not w:find("^s%d[%d.]*$") then return end
+		local l = ns.RoundNets(w)
+		for k, i in ipairs(l) do if i < 1 or i > #e.seats or k > 1 and i <= l[k - 1] then return end end
+		return #l > 0 and w == "s" .. table.concat(l, ".") and w or nil
+	end
+	if not ns.RoundBank(e.game) then w = tonumber(w) return w and w >= 1 and w <= #e.seats and w % 1 == 0 and w or nil end
 	if type(w) ~= "string" or not w:find("^n[%d.-]+$") then return end
-	local net, sum, top = ns.RoundNets(w), 0, 35 * (tonumber(e.mode) or 0)
-	for i, v in ipairs(net) do sum = sum + v if v % 1 ~= 0 or i ~= (e.bank or 1) and (v > top or -v > (tonumber(e.mode) or 0)) then return end end
-	if #net ~= #e.seats or sum ~= 0 or e.cap and -net[e.bank or 1] > e.cap or w ~= "n" .. table.concat(net, ".") then return end
+	local n, black = tonumber(e.mode) or 0, e.game == "black" -- Blackjack: höchstens zwei Einsätze je Hand, gezählt in halben
+	local net, sum, top, low = ns.RoundNets(w), 0, (black and 4 or 35) * n, (black and 4 or 1) * n
+	for i, v in ipairs(net) do sum = sum + v if v % 1 ~= 0 or i ~= (e.bank or 1) and (v > top or -v > low) then return end end
+	if #net ~= #e.seats or sum ~= 0 or e.cap and -net[e.bank or 1] > e.cap * ns.RoundUnit(e.game) or w ~= "n" .. table.concat(net, ".") then return end
 	return w
 end
 local knows = {} -- [Kennung][Platz]: hat mir das Ergebnis schon selbst gemeldet
@@ -653,6 +693,7 @@ end
 
 -- Wer das Ende nicht gesehen hat, fragt die anderen. votes[Kennung][Platz] = Sieger, running: bis wann es bei einem anderen noch läuft
 local votes, running, since = {}, {}, {}
+local function among(w, i) if type(w) ~= "string" then return w == i end if w:sub(1, 1) == "s" then for _, k in ipairs(ns.RoundNets(w)) do if k == i then return true end end end return false end
 -- Fehlt zwischen name und mir noch das Ergebnis einer Runde? Dann wartet der Vergleich der Deckel, höchstens drei Minuten.
 function ns.RoundPending(name)
 	for id, e in pairs(ns.Mine().rounds) do
@@ -675,17 +716,17 @@ local function count(id, e, late)
 	for i, w in pairs(votes[id]) do
 		c[w] = (c[w] or 0) + 1
 		-- wer nur für sich spricht: der Sieger selbst, beim Roulette die Bank oder ein Mitspieler zu ihrem oder seinem Vorteil
-		if type(w) == "string" then
+		if type(w) == "string" and w:sub(1, 1) == "n" then
 			local net, bank = ns.RoundNets(w), e.bank or 1
 			if e.me == bank and net[i] > 0 or i == bank and net[e.me] < 0 then own[w] = true end
-		elseif i == w then own[w] = true end
+		elseif among(w, i) then own[w] = true end
 	end
 	for w, k in pairs(c) do if k > best then lead, best, tie = w, k, false elseif k == best then tie = true end end
 	if not lead or tie then return end
 	for _, w in pairs(votes[id]) do if w ~= lead then against = true end end
 	if (running[id] or 0) > GetTime() then against = true end
 	self = best == 1 and own[lead] and not (e.left and n == 1) -- wer zu zweit geht, weiß, wer gewonnen hat
-	if lead == e.me and e.left or self and e.cut then return end -- wer gegangen ist, gewinnt nicht. Wer entfernt wurde, glaubt keinem, der nur für sich spricht
+	if among(lead, e.me) and e.left or self and e.cut then return end -- wer gegangen ist, gewinnt nicht. Wer entfernt wurde, glaubt keinem, der nur für sich spricht
 	if best * 2 > n and not self then return lead end
 	return late and not against and lead or nil
 end
@@ -706,9 +747,14 @@ local function decide(id, late)
 	votes[id] = nil
 	if mine then r.S:Finish(w) over(r) fire() return end
 	book(id, e, w)
+	if type(w) == "string" and w:sub(1, 1) == "s" then
+		local l, win = ns.RoundNets(w), among(w, e.me)
+		note("Nachgetragen: Gobbo-Rennen mit der Gruppe, " .. (win and (#l > 1 and "du hast mit anderen gewonnen." or "du hast gewonnen.") or #l > 1 and #l .. " haben gewonnen." or ns.Short(e.seats[l[1]]) .. " hat gewonnen."))
+		return
+	end
 	if type(w) == "string" then
-		local v = ns.RoundNets(w)[e.me]
-		note("Nachgetragen: Roulette mit der Gruppe, du hast " .. (v == 0 and "nichts gewonnen und nichts verloren." or ns.StakeText(math.abs(v) * e.stake) .. (v > 0 and " gewonnen." or " verloren.")))
+		local v = ns.RoundNets(w)[e.me] / ns.RoundUnit(e.game)
+		note("Nachgetragen: " .. ns.GAME_NAME[e.game] .. " mit der Gruppe, du hast " .. (v == 0 and "nichts gewonnen und nichts verloren." or ns.StakeText(math.abs(v) * e.stake) .. (v > 0 and " gewonnen." or " verloren.")))
 		return
 	end
 	note("Nachgetragen: " .. ns.GAME_NAME[e.game] .. " mit der Gruppe, " .. (w == e.me and "du hast gewonnen." or ns.Short(e.seats[w]) .. " hat gewonnen."))
@@ -904,9 +950,9 @@ function grp.QI(from, id, game, mode, stake, cap, call)
 	if ns.round and ns.round.id == id then return end
 	local free = stake == nil or stake == ""
 	stake, cap = ns.StakeIn(stake), ns.StakeIn(cap)
-	if not free and not stake or stake and game == "roulette" and not (cap and cap >= stake) then return end
+	if not free and not stake or stake and ns.RoundBank(game) and not (cap and cap >= ns.RoundBank(game) * stake) then return end
 	seen[id] = call
-	invited(from, id, game, mode, stake, stake and game == "roulette" and cap or nil, function(why) ns.TellGroup("QN", id, why) end)
+	invited(from, id, game, mode, stake, stake and ns.RoundBank(game) and cap or nil, function(why) ns.TellGroup("QN", id, why) end)
 end
 grp.QN = on.QN
 grp.QL = on.QL
@@ -1030,6 +1076,10 @@ local function regroup()
 		C_Timer.After(1, function()
 			if ns.round ~= r or r.state ~= "play" or not alone(r) then return end
 			if r.left then walked(r) return end
+			if before == 2 and r.S.live[r.me] and BIG[r.game] then -- nach den Regeln: ein offener Einsatz zählt vielleicht noch
+				for _, i in ipairs(left_(r)) do if r.S.live[i] and r.S.phase == "play" then r.S:Gone(i, "gone") end end
+				over(r) fire() return
+			end
 			if before == 2 and r.S.live[r.me] then finishAs(r, r.me) fire() return end -- alle anderen sind weg, die Gruppe hat sich aufgelöst
 			local e = ns.Mine().rounds[r.id]
 			if e then e.cut = true if BIG[r.game] then chase(r.id, 8) end end
@@ -1097,6 +1147,15 @@ local function think(r, i)
 		S:Entry(i, 1, S:Spot(WISH[i]), now)
 		return
 	end
+	if r.game == "rennen" then S:Entry(i, 1, S:Runner(math.random(K.RUNNERS)), now) return end
+	if r.game == "black" then
+		if i == K.Bank(S) then S:Entry(i, math.random(K.LAVA), K.LAVA, now) return end
+		local p, d = K.Points(S.hand[i]), K.Points(S.dealer)
+		if (p == 11 or p == 10 and d < 10) and S:CanDouble(i) then S:Entry(i, 1, S:Sign(2), now) return end -- die Karte kommt beim nächsten Mal
+		if S.bet[i] == 1 and (p >= 17 or p >= 12 and d <= 6) then S:Entry(i, 1, S:Sign(1), now) return end
+		S:Entry(i, math.random(K.CARDS), K.CARDS, now)
+		return
+	end
 	if r.game == "kniffel" then
 		local m = { seed = S.seed, moves = S.moves, card = { {}, S.card[i] }, upper = { 0, S.upper[i] }, level = "h", mode = r.mode }
 		S:Move(i, tostring(ns.Rules.kniffel.bot(m)), GetTime())
@@ -1116,9 +1175,9 @@ function ns.RoundBots(game, mode, stake)
 	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
 	stake = ns.Probe2.on and game ~= "kniffel" and ns.ParseStake(stake) or nil
 	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, bots = true, state = "start", me = 1, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
-	-- beim Roulette ist einer von ihnen die Bank
-	if game == "roulette" then r.bank, r.cap = 2, stake and stake * 100 or nil end
-	for i = 1, BIG[game] and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
+	-- in Spielen mit Bank ist es einer von ihnen
+	if ns.RoundBank(game) then r.bank, r.cap = 2, stake and stake * 100 or nil end
+	for i = 1, BIG[game] and game ~= "black" and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
 	ns.round = r
 	local tick
 	local due, lava = {}, nil
@@ -1126,14 +1185,14 @@ function ns.RoundBots(game, mode, stake)
 	tick = C_Timer.NewTicker(0.2, function()
 		if ns.round ~= r or r.state == "over" then tick:Cancel() return end
 		if r.state ~= "play" or GetTime() < (r.wait or 0) then return end
-		if r.S.wait == "lava" then -- alle stehen, kurz zittern
+		if r.S.wait then -- alle stehen, kurz zittern
 			lava = lava or GetTime() + 1
 			if GetTime() >= lava then lava = nil r.S:Entry(1, math.random(K.LAVA), K.LAVA, GetTime()) over(r) fire() end
 			return
 		end
 		for i = 2, #r.seats do
 			if not r.S.due[i] then due[i] = nil
-			elseif not due[i] then due[i] = GetTime() + 0.5 + math.random() * (BIG[game] and game ~= "bombe" and 3 or 0.8)
+			elseif not due[i] then due[i] = GetTime() + 0.5 + math.random() * (BIG[game] and game ~= "bombe" and (game == "black" and 1.5 or 3) or 0.8)
 			elseif GetTime() >= due[i] then due[i] = nil think(r, i) over(r) fire() break end
 		end
 	end)

@@ -13,6 +13,7 @@ ns.MODES.roulette = { { id = "3", name = "3 Drehungen" }, { id = "5", name = "5 
 local M = K.MORE
 local function living(s) local l = {} for i = 1, s.n do if s.live[i] then l[#l + 1] = i end end return l end
 local function last(s) local l = living(s) if #l == 1 then s:Win(l) return true end end
+K.Living, K.Last = living, last
 
 ---------------------------------------------------------------- Gobbo-Bombe
 -- cur: Länge der Lunte. aim: wem der Werfer sie zuwirft
@@ -135,6 +136,7 @@ local function finish(s)
 	for _, i in ipairs(living(s)) do if s.net[i] > best then best, list = s.net[i], { i } elseif s.net[i] == best then list[#list + 1] = i end end
 	s:Win(list)
 end
+K.Nets, K.Close = nets, finish -- auch fürs Blackjack
 local function spinNext(s)
 	if s.nr >= tonumber(s.mode) then finish(s) return end
 	s.nr, s.bets, s.due, s.turn = s.nr + 1, {}, {}, nil

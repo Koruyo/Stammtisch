@@ -1,7 +1,7 @@
 -- Stammtisch – Core: Datenbank, Events, Hilfsfunktionen
 local ADDON, ns = ...
 
-ns.VERSION = "1.2.0"
+ns.VERSION = "1.3.0"
 ns.PATH = "Interface\\AddOns\\Stammtisch\\"
 ns.GAMES = { "ttt", "ssp", "vier", "dame", "murmel", "schub", "schach", "raub", "schiff", "kniffel", "flug" } -- neue Spiele nur hinten anhängen, die Reihenfolge steckt in der Bestenliste
 ns.PLAY = {} -- alles, was man spielen kann: dazu die Glücksspiele, die nicht für die Bestenliste zählen
