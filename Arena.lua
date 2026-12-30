@@ -12,10 +12,12 @@ ns.MODES.arena = { { id = "n", name = "Zwei Schritte" } }
 local HOLD, NONE = 9, 100 -- NONE: nichts geplant
 K.HOLD, K.NONE = HOLD, NONE
 local DX, DY = { 0, 1, 0, -1 }, { -1, 0, 1, 0 }
-local PLAN, SHOW, GRACE = 15, 6, 8 -- Sekunden: planen, dazu das Ansehen des letzten Zugs, dann noch warten, bis andere für einen Stummen weitermachen
+local PLAN, SHOW, GRACE, SHUT = 15, 6, 8, 14 -- Sekunden: planen, dazu das Ansehen des letzten Zugs. So lange nach Ablauf und nach dem Aufdecken der anderen warten sie auf einen Stummen
 K.PLANTIME = PLAN
 -- Zeichen im Chat. Jeder Zug hat andere Zahlen, damit eine verspätete Zeile nicht im nächsten zählt.
 local SEAL, SPAN, OPEN, SKIP = 100000, 200000, 9100, 2100
+K.SEALED = SEAL
+function K.ArenaSign(max) return max >= OPEN and max <= OPEN + 210 or max > SEAL and max <= SEAL + 4 * SPAN + 1 end
 local living = K.Living
 local function sign(x) return x > 0 and 1 or x < 0 and -1 or 0 end
 
@@ -101,6 +103,7 @@ local function crack(s)
 	table.sort(l, function(a, b) return by[a] > by[b] end)
 	s.crack = {}
 	for k = 1, math.min(#l, s.size - 2) do s.crack[l[k]] = true end
+	s.text = nil s:Stamp() -- im Lauf des Zugs ändert sich manches, verglichen wird der Anfang
 end
 local function plan(s, t)
 	s.nr, s.stage, s.t, s.num, s.plan, s.due = s.nr + 1, "plan", t, {}, {}, {}
@@ -194,13 +197,15 @@ end
 -- 1. plan: Jeder schickt den Fingerabdruck seines Plans an die Gruppe und setzt eine Zahl in den Chat, die daraus und aus dem Stand folgt.
 -- 2. open: Stehen alle, deckt jeder auf: Schlüssel an die Gruppe, Plan als Zeile in den Chat. 3. check: Sind alle Nachweise da, geht es los.
 -- Es zählt, was im Chat steht. Die Nachrichten belegen nur, dass keiner seinen Plan nachträglich geändert hat.
-local function state(s)
+function K:Stamp()
+	local s = self
+	if s.text then return end
 	local t = { s.id, s.nr, s.luck }
 	for i = 1, s.n do t[#t + 1] = s.pos[i] and s.pos[i] .. (s.grip[i] and "h" or "") .. s.score[i] or "-" end
 	for y = 1, s.size do for x = 1, s.size do local c = y * s.wide + x + 1 t[#t + 1] = s.floor[c] and (s.crack[c] and 2 or 1) or 0 end end
-	return table.concat(t, ".")
+	s.text, s.stamp = table.concat(t, "."), nil
 end
-function K:Num(mark) return tonumber(ns.Fair.Sha(mark .. state(self)):sub(1, 8), 16) % SPAN + 1 end
+function K:Num(mark) self.stamp = self.stamp or ns.Fair.Sha(self.text) return tonumber(ns.Fair.Sha(mark .. self.stamp):sub(1, 8), 16) % SPAN + 1 end
 function K:SealSign(num) return SEAL + self.nr % 4 * SPAN + num end
 function K:OpenSign(code) return OPEN + self.nr % 2 * 110 + code end
 function K:SkipSign(j) return SKIP + self.nr % 2 * 40 + (self.stage == "open" and 20 or 0) + j end
@@ -214,14 +219,14 @@ local function key(s, i) return s.keys[s.nr] and s.keys[s.nr][i] end
 function K:Missing()
 	local l = {}
 	if self.phase ~= "play" or self.stage ~= "open" and self.stage ~= "check" then return l end
-	for _, i in ipairs(living(self)) do if self.num[i] and (not mark(self, i) or self.stage == "check" and self.plan[i] ~= NONE and not key(self, i)) then l[#l + 1] = i end end
+	for _, i in ipairs(living(self)) do if self.num[i] and self.plan[i] ~= NONE and (not mark(self, i) or self.stage == "check" and not key(self, i)) then l[#l + 1] = i end end
 	return l
 end
 -- Sekunden, bis die eigene Zeit zum Planen um ist
 function K:PlanLeft(t) return self.stage == "plan" and PLAN + (self.nr == 1 and 3 or SHOW) - (t - self.t) or 0 end
--- so lange ist Platz i stumm, darüber hinaus dürfen die anderen für ihn weitermachen
-local function over(s, t) return t - s.t + (s.soft or 0) - (s.stage == "plan" and PLAN + (s.nr == 1 and 3 or SHOW) or 0) end
-function K:SkipIn(t) return GRACE - over(self, t) end
+-- Sekunden, bis die anderen für einen Stummen weitermachen. Die Uhren laufen nicht ganz gleich, darum gilt es schon fünf Sekunden früher
+function K:SkipIn(t) if self.stage == "plan" then return GRACE + self:PlanLeft(t) end return SHUT - (t - math.max(self.t, self.shut or 0)) end
+local function silent(s, t) return (s.stage == "plan" and GRACE + s:PlanLeft(t) or SHUT - (t - s.t)) - (s.soft or 0) <= 5 end
 
 -- Alles beisammen? Dann auflösen. me: mein Platz. Liefert true, wenn es weitergeht
 function K:Check(me, t)
@@ -238,7 +243,7 @@ function K:Check(me, t)
 	end
 	if off * 2 > n then self.broken = true return end -- Die meisten sehen einen anderen Stand als ich
 	for _, i in ipairs(list) do self.plan[i], self.bad[i] = NONE, (self.bad[i] or 0) + 1 end
-	self.marks[self.nr], self.keys[self.nr] = nil, nil
+	self.marks[self.nr - 1], self.keys[self.nr - 1] = nil, nil -- die letzten bleiben, falls sie einem anderen fehlen
 	resolve(self, self.t)
 	local l = self.later self.later = {}
 	for _, e in ipairs(l) do self:Entry(unpack(e, 1, 5)) end
@@ -252,8 +257,8 @@ function A.entry(s, i, v, max, t)
 	if s.opt.open then return end
 	if max > SKIP and max <= SKIP + 80 then
 		local j = max - s:SkipSign(0)
-		if j < 1 or j > s.n or not s.due[j] or not s.live[i] or over(s, t) < 1 then return end
-		s.plan[j], s.due[j] = NONE, nil
+		if j < 1 or j > s.n or not s.due[j] or not s.live[i] or i ~= j and not silent(s, t) then return end
+		s.plan[j], s.due[j], s.shut = NONE, nil, t
 		settled(s, t)
 		return true
 	end
@@ -283,6 +288,7 @@ function A.hold(s, i, v, max, t, late)
 	return true
 end
 -- Rauswurf: wer zwei Züge lang nichts geplant hat oder seinen Nachweis schuldig bleibt
+function K:Stuck(j, t) return stuck(self, j, t) end
 function A.kick(s, j, t) return (s.idle[j] or 0) >= 2 or stuck(s, j, t) end
 function A.gone(s, i)
 	s.pos[i], s.num[i], s.plan[i] = nil, nil, nil

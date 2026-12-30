@@ -233,13 +233,13 @@ end
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
 -- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
-local MAX, READY = { kniffel = 4, bombe = 20, lava = 20, roulette = 20, rennen = 20, black = 7 }, 3000
-local MIN = { bombe = 3, lava = 3 }
-ns.ROUNDS = { "bombe", "lava", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
+local MAX, READY = { arena = 20, kniffel = 4, bombe = 20, lava = 20, roulette = 20, rennen = 20, black = 7 }, 3000
+local MIN = { bombe = 3 }
+ns.ROUNDS = { "arena", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
 local PLAYS = {} for _, g in ipairs(ns.ROUNDS) do PLAYS[g] = true end
 -- Große Runden reden über den Gruppenkanal: eine Nachricht an alle, der Gastgeber wiederholt die Liste. Jeden einzeln anzuschreiben staut sich.
-local BIG = { bombe = true, lava = true, roulette = true, rennen = true, black = true }
-local NEED = { bombe = 2, lava = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
+local BIG = { arena = true, bombe = true, lava = true, roulette = true, rennen = true, black = true }
+local NEED = { arena = 4, bombe = 2, lava = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 local settle, settled -- Ergebnis buchen, steht weiter unten
 
@@ -452,7 +452,7 @@ local function begin(r, v, t)
 	r.state, r.asked = "play", nil
 	used[r.id] = true
 	local cap = r.cap and r.stake and math.floor(r.cap / r.stake) or nil
-	r.S = K.New(r.game, r.mode, #r.seats, r.id, { cap = cap, bank = r.bank })
+	r.S = K.New(r.game, r.mode, #r.seats, r.id, { cap = cap, bank = r.bank, open = r.bots })
 	if r.stake and not r.bots then
 		local l = {} for i, s in ipairs(r.seats) do l[i] = s.name end
 		ns.Mine().rounds[r.id] = { game = r.game, stake = r.stake, seats = l, me = r.me, t = ns.Now(), mode = r.mode, cap = cap }
@@ -600,6 +600,7 @@ function ns.RoundHold() if ns.RoundCanHold() and not locked(ns.round) then retur
 -- Wie lange noch, bis Platz i rausgeworfen werden darf? nil, wenn er gar nicht dran ist
 function ns.RoundIdle(i)
 	local r = ns.round
+	if r and r.game == "arena" then return r.state == "play" and not r.bots and i ~= r.me and r.S.live[i] and not r.S.gone[r.me] and r.S.idle[i] >= 2 and 0 or nil end -- sonst geht es ohne ihn weiter
 	if not r or r.state ~= "play" or r.bots or i == r.me or not r.S.due[i] or r.S.gone[r.me] then return end
 	return math.max(0, K.Idle(r.game) - (GetTime() - r.S.t))
 end
@@ -1067,6 +1068,123 @@ function grp.QS(from, id, rev, try, p, n, list)
 end
 function ns.OnGroup(from, t) if grp[t[1]] and t[2] then grp[t[1]](from, unpack(t, 2, 8)) end end
 
+---------------- Lava-Arena: verschlossene Pläne, siehe Arena.lua
+-- r.vow = { nr, code, key, mark }: mein Plan für diesen Zug. Mit dem ersten „Fertig" steht er fest.
+function ns.RoundCanPlan()
+	local r = ns.round
+	return r ~= nil and r.state == "play" and r.game == "arena" and r.S.phase == "play" and r.S.stage == "plan" and r.S.due[r.me] == true and not (r.vow and r.vow.nr == r.S.nr)
+end
+local tend
+function ns.RoundPlan(code)
+	local r = ns.round
+	if not ns.RoundCanPlan() or not r.S:Legal(r.me, code) then return end
+	if r.bots then r.S:Plan(r.me, code, GetTime(), math.random(1000)) over(r) fire() return true end
+	if locked(r) or r.S:PlanLeft(GetTime()) <= 0 then return end
+	local v = { nr = r.S.nr, code = code, key = ns.Fair.Secret() }
+	v.mark = K.ArenaMark(r.id, v.nr, r.me, code, v.key)
+	r.last, r.vow = r.vow, v
+	r.S:SetMark(v.nr, r.me, v.mark)
+	ns.TellGroup("QV", r.id, v.nr, v.mark)
+	tend(r)
+	fire()
+	return true
+end
+-- Mein Stand passt nicht zu dem der anderen: aufhören. Wie es ausging, sagen sie mir.
+local function astray(r)
+	local e = ns.Mine().rounds[r.id]
+	if e then e.cut = true chase(r.id, 8) end
+	floor = #ns.Roll.log
+	pcall(RandomRoll, 1, LEAVE)
+	drop("Eure Stände passen nicht mehr zusammen. Die Runde ist für dich beendet." .. (r.stake and " Das Ergebnis kommt von den anderen." or ""))
+end
+-- Was gerade zu tun ist: verschließen, aufdecken, Fehlendes nachfragen, für Stumme weitermachen
+tend = function(r)
+	local S, now, me = r.S, GetTime(), r.me
+	local moved
+	while S:Check(me, now) do moved = true end
+	if S.broken then astray(r) return end
+	if moved then over(r) fire() end
+	if r.state ~= "play" or r.left or not S.live[me] and not next(S.live) or ns.CommLocked() then return end
+	local v = r.vow and r.vow.nr == S.nr and r.vow
+	local lost = S:Missing()
+	-- eine Zeile in den Chat, nach fünf Sekunden noch einmal, falls sie nie ankam
+	local function line(max) if r.lined ~= max or now - r.linedAt > 5 then r.lined, r.linedAt = max, now pcall(RandomRoll, 1, max) end end
+	if S.due[me] then
+		if S.stage == "plan" then
+			if v then line(S:SealSign(S:Num(v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
+		elseif S.stage == "open" and v and #lost == 0 then -- erst wenn mir keiner seinen Plan noch passend machen kann
+			if not v.open then v.open = true S:SetKey(v.nr, me, v.key) ns.TellGroup("QK", r.id, v.nr, v.key) end
+			line(S:OpenSign(v.code))
+		end
+	end
+	if S.gone[me] then return end
+	if #lost > 0 then
+		if r.lack ~= S.nr then r.lack, r.lackAt, r.lacks = S.nr, now, 0 end
+		if now - r.lackAt > 2.5 then r.lackAt, r.lacks = now, r.lacks + 1 ns.TellGroup("QW", r.id, S.nr, r.lacks, table.concat(lost, ",")) end
+	end
+	-- der Reihe nach, damit es nicht alle zugleich tun
+	local rank = 0
+	for i = 1, me - 1 do if not S.gone[i] and not S.away[i] and not S.due[i] then rank = rank + 1 end end
+	if S.stage == "check" then
+		if #lost == 0 then return end
+		local ahead for _, e in ipairs(S.later) do if e[2] and e[3] >= K.SEALED then ahead = true end end
+		if ahead then if now - S.t > 45 then astray(r) end return end
+		if now - S.t > 20 + rank * 2 then for _, i in ipairs(lost) do if i ~= me then line(LEAVE + i) return end end end
+	elseif S:SkipIn(now) + rank * 1.5 < 0 then
+		local who = {}
+		if S.stage == "open" and #lost > 0 then who = lost else for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end end
+		if now - (r.skipAt or 0) > 5 then r.skipAt = now for _, i in ipairs(who) do pcall(RandomRoll, 1, S:SkipSign(i)) end end
+	end
+end
+ns.On("ROUNDSTART", function(r)
+	if r.game ~= "arena" or r.bots then return end
+	local t t = C_Timer.NewTicker(0.5, function() if ns.round ~= r or r.state ~= "play" then t:Cancel() return end tend(r) end)
+end)
+ns.On("ROLLSEEN", function() local r = ns.round if r and r.game == "arena" and not r.bots and r.state == "play" then tend(r) end end)
+local function inArena(from, id, nr) local r = ns.round nr = tonumber(nr) if r and r.id == id and r.game == "arena" and r.S and r.state == "play" and nr then return r, seatOf(r, from), nr end end
+function grp.QV(from, id, nr, mark)
+	local r, i, n = inArena(from, id, nr)
+	if i and i ~= r.me and ns.Fair.IsMark(mark) then r.S:SetMark(n, i, mark) tend(r) end
+end
+function grp.QK(from, id, nr, key)
+	local r, i, n = inArena(from, id, nr)
+	if i and i ~= r.me and ns.Fair.IsSecret(key) then r.S:SetKey(n, i, key) tend(r) end
+end
+-- Einem fehlt etwas: Sein Besitzer schickt es noch einmal. Hilft das nicht, geben andere weiter, was sie haben.
+function grp.QW(from, id, nr, try, list)
+	local r, i, n = inArena(from, id, nr)
+	if not i or i == r.me then return end
+	r.sent = r.sent or {}
+	local rank = 0 for j = 1, r.me - 1 do if j ~= i and not r.S.gone[j] then rank = rank + 1 end end
+	for _, j in ipairs(ns.Split(list or "", ",")) do
+		j = tonumber(j)
+		local v = r.vow and r.vow.nr == n and r.vow or r.last and r.last.nr == n and r.last
+		if j == r.me then
+			if v and GetTime() - (v.again or 0) > 1.5 then v.again = GetTime() ns.TellGroup("QV", id, n, v.mark) if v.open then ns.TellGroup("QK", id, n, v.key) end end
+		elseif j and tonumber(try) and tonumber(try) >= 2 then
+			C_Timer.After(rank * 0.6, function()
+				local m, k = r.S.marks[n] and r.S.marks[n][j], r.S.keys[n] and r.S.keys[n][j]
+				local tag = n .. "." .. j
+				if ns.round ~= r or not m or GetTime() - (r.sent[tag] or 0) < 3 then return end
+				r.sent[tag] = GetTime()
+				ns.TellGroup("QY", id, n, j, m, k or "")
+			end)
+		end
+	end
+end
+-- weitergegeben: nur annehmen, was nachweislich passt
+function grp.QY(from, id, nr, j, mark, key)
+	local r, i, n = inArena(from, id, nr)
+	j = tonumber(j)
+	if not i or not j or not ns.Fair.IsMark(mark) then return end
+	r.sent = r.sent or {} r.sent[n .. "." .. j] = GetTime()
+	local S = r.S
+	if j == r.me or n ~= S.nr or not S.num[j] then return end
+	if not (S.marks[n] and S.marks[n][j]) and S:Num(mark) == S.num[j] then S:SetMark(n, j, mark) end
+	if S.plan[j] and ns.Fair.IsSecret(key) and S.marks[n] and K.ArenaMark(id, n, j, S.plan[j], key) == S.marks[n][j] then S:SetKey(n, j, key) end
+	tend(r)
+end
+
 ---------------------------------------------------------------- Chatfenster
 -- Ziel, Feld, Einsatz, „bereit", „ich gehe", „raus mit Platz n" sind keine Würfe. Zu zwanzigst wäre der Chat sonst voll davon.
 function ns.RoundHides(text)
@@ -1074,7 +1192,7 @@ function ns.RoundHides(text)
 	if not r or r.bots or not BIG[r.game] then return false end
 	local who, _, lo, max = ns.Roll.Parse(text)
 	if not who or lo ~= 1 or not seatOf(r, ns.Full(who)) then return false end
-	return max > K.AT and max <= K.AT + 2 * K.PASS or max >= LEAVE and max <= READY + 6000
+	return max > K.AT and max <= K.AT + 2 * K.PASS or max >= LEAVE and max <= READY + 6000 or r.game == "arena" and K.ArenaSign(max)
 end
 local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 if addFilter then pcall(addFilter, "CHAT_MSG_SYSTEM", function(_, _, text) return ns.RoundHides(text) end) end
