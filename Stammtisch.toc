@@ -54,6 +54,7 @@ UI_Round3.lua
 UI_Arena.lua
 UI_Spur.lua
 UI_Rallye.lua
+UI_Becher.lua
 UI_Chat.lua
 UI_Window.lua
 UI_Test.lua

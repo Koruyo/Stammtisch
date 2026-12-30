@@ -14,6 +14,7 @@ local TEXT = {
 	arena = "Plant geheim und schubst euch in die Lava.",
 	spur = "Zieh deine Feuerspur und schneide ihnen den Weg ab.",
 	rallye = "Legt geheim Karten. Gleiches Tempo kracht zusammen.",
+	becher = "Bis 8 Leute. Schüttle, bluffe und ruf Lügner",
 	roulette = "Alle setzen, du bist die Bank und drehst.",
 	rennen = "Setz auf einen Gobbo. Der schnellste gewinnt.",
 	black = "Näher an 21 als du? Du bist die Bank und gibst.",
@@ -25,7 +26,7 @@ local TEXT = {
 UI.PROPS.ein = { "d5", "d6" }
 UI.PROPS.bombe, UI.PROPS.arena, UI.PROPS.roulette = { "bombe", "funke" }, { "platte", "lava" }, { "kessel", "chip" }
 UI.PROPS.rennen, UI.PROPS.black = { "rennen" }, { "blatt", "chip" }
-UI.PROPS.spur, UI.PROPS.rallye = { "drache" }, { "kart" }
+UI.PROPS.spur, UI.PROPS.rallye, UI.PROPS.becher = { "drache" }, { "kart" }, { "becher" }
 
 local function nameOf(r, i) return i == r.me and "Du" or ns.Short(r.seats[i].name) end
 -- „Du bist raus" oder „Cora ist raus"
@@ -103,10 +104,21 @@ local function buildIdle(page)
 	bots = UI.Button(f, W - 32, 38, "Üben gegen drei Gobbos", "glass", "bot", practise, 14) bots:SetPoint("TOP", 0, -384)
 	-- wie viele Gobbos mitspielen, wo alle geheim planen
 	local count = UI.Frame(f, W - 32, 38) count:SetPoint("TOP", 0, -384) V.count = count
-	count.go = UI.Button(count, W - 32 - 92, 38, "Üben", "glass", "bot", practise, 14) count.go:SetPoint("LEFT")
+	count.long = UI.Button(count, W - 32 - 92, 38, "Üben", "glass", "bot", practise, 14) count.long:SetPoint("LEFT")
+	count.brief = UI.Button(count, W - 32 - 160, 38, "Üben", "glass", "bot", practise, 14) count.brief:SetPoint("LEFT")
+	count.go = count.long
 	count.n = 4
-	function count:For(g) self.n = ns.db.opts.arenaBots or 4 self.top = ns.RoundMax(g) - 1 self.go:Text(self:Text()) end
-	function count:Text() self.n = math.max(1, math.min(self.n, ns.RoundBotsMax(), self.top or 19)) return self.n == 1 and "Üben gegen einen Gobbo" or "Üben gegen " .. self.n .. " Gobbos" end
+	-- Hat das Spiel mehrere Arten, wählt die Leiste oben die Art. Dann steht hier, wie stark die Gobbos sind.
+	count.lvl = UI.Button(count, 62, 38, "leicht", "glass", nil, function() ns.db.opts.arenaHard = not ns.db.opts.arenaHard or nil count:Level() end, 13) count.lvl:SetPoint("RIGHT", -92, 0)
+	function count:Level() self.lvl:Text(ns.db.opts.arenaHard and "schwer" or "leicht") end
+	function count:For(g)
+		self.n = ns.db.opts.arenaBots or 4 self.top = ns.RoundMax(g) - 1
+		self.short = #ns.MODES[g] > 1
+		self.lvl:SetShown(self.short) self:Level()
+		self.go = self.short and self.brief or self.long
+		self.long:SetShown(not self.short) self.brief:SetShown(self.short) self.go:Text(self:Text())
+	end
+	function count:Text() self.n = math.max(1, math.min(self.n, ns.RoundBotsMax(), self.top or 19)) if self.short then return self.n == 1 and "1 Gobbo" or self.n .. " Gobbos" end return self.n == 1 and "Üben gegen einen Gobbo" or "Üben gegen " .. self.n .. " Gobbos" end
 	local function more(d) count.n = count.n + d count.go:Text(count:Text()) ns.db.opts.arenaBots = count.n end
 	count.less = UI.Button(count, 40, 38, nil, "glass", "minus", function() more(-1) end) count.less:SetPoint("RIGHT", -46, 0)
 	count.more = UI.Button(count, 40, 38, nil, "glass", "plus", function() more(1) end) count.more:SetPoint("RIGHT")
@@ -119,7 +131,7 @@ local function buildIdle(page)
 			if n and not ns.IsMe(n) then if ns.CanTalk(n) and ns.Supports(n, ns.RoundNeeds(sel)) then l[#l + 1] = ns.Short(n) else other = other + 1 end end
 		end
 		who:SetText(#l > 4 and #l .. " aus deiner Gruppe können mitspielen." or #l > 0 and "Dabei sein können: " .. table.concat(l, ", ") or other > 0 and "In deiner Gruppe hat noch niemand Stammtisch 1." .. ns.RoundNeeds(sel) .. ", oder ihr kennt euch nicht aus Gilde oder Freundesliste."
-			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or sly(sel) and "Ihr müsst in einer Gruppe sein. Jeder plant für sich, dann passiert alles zugleich." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
+			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or sel == "becher" and "Ihr müsst in einer Gruppe sein. Nur du siehst deine Würfel, bis einer Lügner ruft." or sly(sel) and "Ihr müsst in einer Gruppe sein. Jeder plant für sich, dann passiert alles zugleich." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
 	end
 	f:SetScript("OnShow", function() own = false f:Refresh() end)
 	pick(cards[ns.db.opts.roundGame or ""] and ns.db.opts.roundGame or "arena")
@@ -409,7 +421,7 @@ local function buildTable(page)
 	end
 	V.seats = seats
 	local status = UI.Text(f, 13, "", C.white, UI.DISPLAY) status:SetPoint("CENTER", f, "TOP", 0, -133)
-	V.boards = { bombe = V.big.bombe(f), arena = V.big.arena(f), spur = V.big.spur(f), rallye = V.big.rallye(f), roulette = V.big.roulette(f), rennen = V.big.rennen(f), black = V.big.black(f), hoch = highTable(f), tod = deathTable(f), ein = sumTable(f), kniffel = diceTable(f) }
+	V.boards = { bombe = V.big.bombe(f), arena = V.big.arena(f), spur = V.big.spur(f), rallye = V.big.rallye(f), becher = V.big.becher(f), roulette = V.big.roulette(f), rennen = V.big.rennen(f), black = V.big.black(f), hoch = highTable(f), tod = deathTable(f), ein = sumTable(f), kniffel = diceTable(f) }
 	V.kniffel = V.boards.kniffel
 	local main, act
 	main = UI.Button(f, W - 32 - 53, 44, "Halten", "gold", nil, function() if act then act() end end, 16) main:SetPoint("TOPLEFT", 16, -449)
@@ -678,11 +690,12 @@ local function buildResult(page)
 	local function order(r, had)
 		local S, rank, l = r.S, {}, {}
 		for k, e in ipairs(S.ev) do
+			if r.game == "becher" then for i = 1, #r.seats do if not e.snap.live[i] and not rank[i] then rank[i] = k end end end
 			if e.k == "dead" then rank[e.i] = k elseif e.k == "boom" then for _, i in ipairs(e.list) do rank[i] = k end
 			elseif e.k == "turn" and e.steps then for q, l in ipairs({ e.steps[1].fell, e.steps[2] and e.steps[2].fell or {}, e.steps[3] and e.steps[3].fell or {}, e.drown }) do for _, i in ipairs(l) do rank[i] = k + q / 5 end end end
 		end
 		for i = 1, #r.seats do
-			local p = (r.game == "tod" or r.game == "bombe" or r.game == "arena" or r.game == "spur") and (rank[i] or 0) or S.val[i] or 0
+			local p = (r.game == "tod" or r.game == "bombe" or r.game == "arena" or r.game == "spur" or r.game == "becher") and (rank[i] or 0) or S.val[i] or 0
 			if S.out[i] == "bust" then p = 0 - p end
 			p = p + 100 * #had[i]
 			if S.net then l[i] = { i = i, p = S.net[i] } else
@@ -712,7 +725,7 @@ local function buildResult(page)
 			local s, w = r.seats[e.i], (big and small or rows)[k]
 			if big then
 				w.av:Set(s.name, s.class, s.bot)
-				w.v:SetText(S.net and V.Amount(r, S.net[e.i]):gsub("Gold", "G"):gsub("Silber", "S"):gsub(" Chips?", "") or S.gone[e.i] and "weg" or (r.game == "arena" or r.game == "spur") and (S.score[e.i] > 0 and S.score[e.i] .. " raus" or among(S.win, e.i) and "Sieg" or "") or r.game == "rallye" and "Feld " .. S.val[e.i] or r.game == "rennen" and S.val[e.i] .. " P." or S.out[e.i] and "raus" or "Sieg") UI.Fit(w.v, 44, 10.5, UI.DISPLAY, 7)
+				w.v:SetText(S.net and V.Amount(r, S.net[e.i]):gsub("Gold", "G"):gsub("Silber", "S"):gsub(" Chips?", "") or S.gone[e.i] and "weg" or (r.game == "arena" or r.game == "spur") and (S.score[e.i] > 0 and S.score[e.i] .. " raus" or among(S.win, e.i) and "Sieg" or "") or r.game == "becher" and among(S.win, e.i) and S.val[e.i] > 0 and S.val[e.i] .. " Würfel" or r.game == "rallye" and "Feld " .. S.val[e.i] or r.game == "rennen" and S.val[e.i] .. " P." or S.out[e.i] and "raus" or "Sieg") UI.Fit(w.v, 44, 10.5, UI.DISPLAY, 7)
 				w.n:SetText(nameOf(r, e.i)) UI.Fit(w.n, (#r.seats <= 10 and 208 or 80) - math.min(44, w.v:GetStringWidth()), 10.5, nil, 7)
 			else
 			w.av:Set(s.name, s.class, s.bot)
