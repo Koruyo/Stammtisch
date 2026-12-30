@@ -79,7 +79,7 @@ return {
 	["Wer erst Stammtisch 1.2 hat, wird nicht gefragt"] = function(T)
 		local w, c = group(3) for _, x in ipairs(c) do if x.ns.players.Cora then x.ns.players.Cora.version = "1.2.0" end end
 		c[1].ns.RoundOpen("rennen", "1") w:Run(3) T.eq(c[1].ns.round.asked.Cora, nil) T.ok(next(c[2].ns.incoming)) c[1].ns.RoundLeave() w:Run(3)
-		c[1].ns.RoundOpen("lava", "g") w:Run(1) T.ok(c[1].ns.round.asked.Cora, "Lavaboden geht weiter")
+		c[1].ns.RoundOpen("bombe", "5") w:Run(1) T.ok(c[1].ns.round.asked.Cora, "Bombe geht weiter")
 	end,
 	["Weggehen, neu laden, Gruppe verlassen: am Ende sind sich alle einig"] = function(T)
 		for _, g in ipairs({ { 7, "rennen", "3" }, { 6, "black", "5", 300 }, { 3, "black", "3", 300 }, { 3, "rennen", "1" } }) do

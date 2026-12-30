@@ -31,8 +31,8 @@ local function mine(T, a, w)
 	if r.game == "bombe" then
 		local j repeat j = math.random(#r.seats) until j ~= r.me and S.live[j]
 		drag(a, w, v:Hand(), b.at[j][1], b.at[j][2])
-	elseif r.game == "lava" then
-		local f repeat f = math.random(16) until S.floor[f] b.tiles[f]:Fire("OnClick")
+	elseif r.game == "arena" then a.ns.RoundPlan(a.ns.RoundRules.ArenaPlan(S, r.me))
+	elseif r.game == "rennen" then b.pens[math.random(6)]:Fire("OnClick")
 	elseif a.ns.RoundCanSpin() then drag(a, w, v:Hand(), 30, 10)
 	else b.cells[math.random(49)]:Fire("OnClick") click(T, a, " setzen", true) end
 	w:Run(0.3)
@@ -42,7 +42,8 @@ local function others(c)
 		local N = c[i].ns local r = N.round
 		if r and r.state == "play" and N.RoundMine() then
 			if r.game == "bombe" then local j repeat j = math.random(#r.seats) until j ~= r.me and r.S.live[j] N.RoundPass(j)
-			elseif r.game == "lava" then local f repeat f = math.random(16) until r.S.floor[f] N.RoundPick(f)
+			elseif r.game == "arena" then if N.RoundCanPlan() then N.RoundPlan(N.RoundRules.ArenaPlan(r.S, r.me)) end
+			elseif r.game == "rennen" then N.RoundRunner(math.random(6))
 			elseif N.RoundCanSpin() then N.RoundSpin() else N.RoundBet(math.random(50)) end
 		end
 	end
@@ -64,15 +65,15 @@ local function running(T, n, game, mode, stake, cap)
 	w:Run(8) T.eq(#c[1].ns.round.seats, n)
 	return w, c, UI
 end
-local ALL = { { "bombe", "5" }, { "lava", "g" }, { "roulette", "3" } }
+local ALL = { { "bombe", "5" }, { "arena", "n" }, { "roulette", "3" } }
 
 return {
 	["Die großen Spiele stehen zur Wahl und lassen sich gleich üben"] = function(T)
 		local w, a, UI = one()
-		for n, g in pairs({ ["Gobbo-Bombe"] = "bombe", Lavaboden = "lava", Roulette = "roulette" }) do
+		for n, g in pairs({ ["Gobbo-Bombe"] = "bombe", Roulette = "roulette" }) do
 			click(T, a, n) click(T, a, "Üben gegen sieben Gobbos") T.eq(a.ns.round.game, g) T.eq(a.ns.round.mode, a.ns.MODES[g][1].id) w:Run(1) a.ns.RoundLeave() w:Run(1)
 		end
-		click(T, a, "Todeswurf") T.ok(see(a, "Üben gegen drei Gobbos", true)) T.ok(see(a, "Bis zu 5 Leute")) click(T, a, "Lavaboden") T.ok(see(a, "Bis zu 20 Leute"))
+		click(T, a, "Todeswurf") T.ok(see(a, "Üben gegen drei Gobbos", true)) T.ok(see(a, "Bis zu 5 Leute")) click(T, a, "Gobbo-Rennen") T.ok(see(a, "Bis zu 20 Leute"))
 	end,
 	["Üben mit der Maus bis zum Ergebnis, in allen drei Styles"] = function(T)
 		for k, style in ipairs({ "nd", "hl", "on" }) do
@@ -103,15 +104,8 @@ return {
 			T.ok(seen > 0, g[1])
 		end
 	end,
-	["Handy zu und wieder auf: Lava, Chips und Bombe zeigen den jetzigen Stand"] = function(T)
+	["Handy zu und wieder auf: Chips und Bombe zeigen den jetzigen Stand"] = function(T)
 		local function shut(w, a, sec) a.ns.ClosePhone() w:Run(sec) a.ns.OpenPhone("runde") a.ns.UI.GoKey("runde") w:Run(0.3) end
-		for s = 1, 4 do
-			math.randomseed(s)
-			local w, a, UI = one() a.ns.RoundBots("lava", "g") w:Run(1)
-			local v, r = UI.RoundView, a.ns.round wait(T, w, function() return v:Ready() end, "Lava")
-			mine(T, a, w) a.ns.ClosePhone() for _ = 1, 200 do w:Run(0.2) if r.state == "over" or r.S.due[1] and r.S.phase == "play" and not r.S.pick[1] then break end end
-			if r.state == "play" then shut(w, a, 0.1) for f = 1, 16 do T.eq(v.boards.lava.tiles[f]:IsShown(), r.S.floor[f] and true or false, "Platte " .. f) end end
-		end
 		local w, a, UI = one() a.ns.RoundBots("roulette", "3") w:Run(1)
 		local v, r = UI.RoundView, a.ns.round
 		wait(T, w, function() return v:Ready() end, "setzen") mine(T, a, w) wait(T, w, function() return r.S.nr >= 1 and #r.S.ev > 0 and r.S.ev[#r.S.ev].k ~= "bet" end, "dreht") a.ns.ClosePhone()
@@ -159,7 +153,7 @@ return {
 	end,
 	["Roulette um Gold: der Betrag der Bank steht beim Eröffnen und wächst mit dem Einsatz"] = function(T)
 		local w, c, UI = group(4) local a, v = c[1], UI.RoundView
-		click(T, a, "Lavaboden") v.row:Set(true) w:Run(0.2) T.ok(not v.bank:IsVisible())
+		click(T, a, "Gobbo-Rennen") v.row:Set(true) w:Run(0.2) T.ok(not v.bank:IsVisible())
 		click(T, a, "Roulette") v.row:Set(true) v.row:Put(50) w:Run(0.2) T.ok(v.bank:IsVisible()) T.eq(v.bank.money:Get(), 2000)
 		v.bank.money:Put(500) v.row:Put(100) T.eq(v.bank.money:Get(), 500, "selbst gewählt bleibt")
 		click(T, a, "Runde um 1 Gold eröffnen") w:Run(2) T.eq(a.ns.round.cap, 500) T.eq(c[2].ns.incoming[(next(c[2].ns.incoming))].cap, 500)
@@ -176,7 +170,7 @@ return {
 		end
 	end,
 	["Langsame lassen sich zusammen rauswerfen"] = function(T)
-		local w, c, UI = running(T, 6, "lava", "g") local a, v = c[1], UI.RoundView
+		local w, c, UI = running(T, 6, "rennen", "1") local a, v = c[1], UI.RoundView
 		a.ns.RoundStart() w:Run(8) wait(T, w, function() return v:Ready() end) mine(T, a, w) w:Run(50) click(T, a, "5 Langsame rauswerfen") w:Run(2) T.eq(a.ns.round.state, "over")
 	end,
 	["Handy zu und wieder auf: der Tisch zeigt den Stand"] = function(T)

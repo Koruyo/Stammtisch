@@ -67,10 +67,10 @@ local GAMES = { { "rennen", "1" }, { "rennen", "3" }, { "black", "3" } }
 return {
 	["Neun Spiele stehen zur Wahl, die neuen lassen sich gleich üben"] = function(T)
 		local w, a, UI = one()
-		for _, n in ipairs({ "Gobbo-Bombe", "Lavaboden", "Roulette", "Gobbo-Rennen", "Blackjack", "Hoher Wurf", "Todeswurf", "Einundzwanzig", "Kniffel" }) do T.ok(see(a, n, true), n) end
+		for _, n in ipairs({ "Lava-Arena", "Gobbo-Bombe", "Roulette", "Gobbo-Rennen", "Blackjack", "Hoher Wurf", "Todeswurf", "Einundzwanzig", "Kniffel" }) do T.ok(see(a, n, true), n) end
 		click(T, a, "Gobbo-Rennen") click(T, a, "Üben gegen sieben Gobbos") T.eq(a.ns.round.game, "rennen") w:Run(1) a.ns.RoundLeave() w:Run(1)
 		click(T, a, "Blackjack") T.ok(see(a, "Bis zu 7 Leute", false)) click(T, a, "Üben gegen drei Gobbos") T.eq(a.ns.round.game, "black") a.ns.RoundLeave() w:Run(1)
-		click(T, a, "Lavaboden") T.ok(see(a, "Bis zu 20 Leute"))
+		click(T, a, "Gobbo-Bombe") T.ok(see(a, "Bis zu 20 Leute"))
 	end,
 	["Üben mit der Maus bis zum Ergebnis, in allen drei Styles"] = function(T)
 		for _, style in ipairs({ "nd", "hl", "on" }) do

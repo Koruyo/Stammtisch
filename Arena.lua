@@ -243,7 +243,7 @@ function K:Check(me, t)
 	end
 	if off * 2 > n then self.broken = true return end -- Die meisten sehen einen anderen Stand als ich
 	for _, i in ipairs(list) do self.plan[i], self.bad[i] = NONE, (self.bad[i] or 0) + 1 end
-	self.marks[self.nr - 1], self.keys[self.nr - 1] = nil, nil -- die letzten bleiben, falls sie einem anderen fehlen
+	-- Die Nachweise bleiben bis zum Ende: Vielleicht liegt einer zurück und fragt danach
 	resolve(self, self.t)
 	local l = self.later self.later = {}
 	for _, e in ipairs(l) do self:Entry(unpack(e, 1, 5)) end

@@ -27,8 +27,8 @@ local function act(x)
 	local S, N = r.S, x.ns
 	if r.game == "bombe" then
 		if N.RoundMine() then local j repeat j = math.random(#r.seats) until j ~= r.me and S.live[j] N.RoundPass(j) end
-	elseif r.game == "lava" then
-		if N.RoundMine() then local f repeat f = math.random(16) until S.floor[f] N.RoundPick(f) end
+	elseif r.game == "rennen" then
+		if N.RoundMine() then N.RoundRunner(math.random(6)) end
 	elseif r.me == (r.bank or 1) then if N.RoundMine() then N.RoundSpin() end
 	elseif N.RoundMine() then N.RoundBet(math.random(50)) end
 end
@@ -49,6 +49,8 @@ local function paid(T, c, stake)
 	for i, x in ipairs(c) do for j, y in ipairs(c) do if i ~= j then T.eq(stand(x, y.name), i == win and stake or j == win and -stake or 0, x.name .. "/" .. y.name) end end end
 	return win
 end
+-- je zwei sind sich einig
+local function agree(T, c) for i = 1, #c do for j = i + 1, #c do T.near(stand(c[i], c[j].name) + stand(c[j], c[i].name), 0, 1e-6, c[i].name .. "/" .. c[j].name) end end end
 -- Stand mit der Bank, Platz für Platz
 local function banked(T, c, stake)
 	local sum = 0
@@ -66,13 +68,6 @@ return {
 		local w, c = group(20)
 		start(T, w, c, "bombe", "5", 10) play(T, w, c) w:Run(40)
 		paid(T, c, 10)
-	end,
-	["Zu zwanzigst: Lavaboden, alle sehen dasselbe"] = function(T)
-		local w, c = group(20)
-		start(T, w, c, "lava", "g", 10)
-		play(T, w, c)
-		for _, x in ipairs(c) do T.eq(x.ns.round.S.win[1], c[1].ns.round.S.win[1]) for f = 1, 16 do T.eq(x.ns.round.S.floor[f], c[1].ns.round.S.floor[f]) end end
-		w:Run(40) paid(T, c, 10)
 	end,
 	["Zu zwanzigst: Roulette, gebucht wird nur mit der Bank und nie über ihre Grenze"] = function(T)
 		local w, c = group(20)
@@ -93,14 +88,14 @@ return {
 		local w, c = group(12)
 		local send = w.Send
 		w.Send = function(self, ...) local n = #self.mail local r = send(self, ...) for i = #self.mail, n + 1, -1 do if self.mail[i].ev[1] == "CHAT_MSG_ADDON" and math.random(4) == 1 then table.remove(self.mail, i) end end return r end
-		c[1].ns.RoundOpen("lava", "w", 1000)
+		c[1].ns.RoundOpen("bombe", "5", 1000)
 		for _ = 1, 20 do w:Run(1) for i = 2, 12 do local id = next(c[i].ns.incoming) if id then c[i].ns.Accept(id, true) end end end
 		T.eq(#c[1].ns.round.seats, 12)
 		for _ = 1, 4 do if c[1].ns.round.state == "lobby" then c[1].ns.RoundStart() end w:Run(35) end
 		for i = 1, 12 do T.eq(c[i].ns.round.state, "play", i) end
 		play(T, w, c) w:Run(60) paid(T, c, 10)
 	end,
-	["Bombe und Lavaboden brauchen drei, Roulette reichen zwei"] = function(T)
+	["Bombe braucht drei, Roulette reichen zwei"] = function(T)
 		local w, c = group(2)
 		lobby(w, c, "bombe", "5") c[1].ns.RoundStart() T.eq(c[1].ns.round.state, "lobby") T.ok(heard(c[1], "mindestens drei"))
 		c[1].ns.RoundLeave() w:Run(3) T.eq(c[2].ns.round, nil)
@@ -114,7 +109,7 @@ return {
 	end,
 	["Absagen, gehen, auflösen, und wer nur zuhört, bekommt nichts"] = function(T)
 		local w, c = group(8)
-		lobby(w, c, "lava", "g", nil, nil, { [7] = true, [8] = true })
+		lobby(w, c, "rennen", "3", nil, nil, { [7] = true, [8] = true })
 		c[7].ns.Decline((next(c[7].ns.incoming))) w:Run(3) T.eq(c[1].ns.round.nope, 1) T.eq(c[8].ns.round, nil)
 		c[3].ns.RoundLeave() w:Run(6) T.eq(#c[1].ns.round.seats, 5) for i = 2, 6 do if i ~= 3 then T.eq(#c[i].ns.round.seats, 5) end end
 		c[1].ns.RoundAsk() w:Run(3) T.ok(next(c[3].ns.incoming), "darf wieder gefragt werden")
@@ -122,7 +117,7 @@ return {
 	end,
 	["Wer schon in einer Runde ist, wird nicht gestört"] = function(T)
 		local w, c = group(6)
-		lobby(w, c, "bombe", "5", nil, nil, { [6] = true }) T.eq(c[6].ns.RoundOpen("lava", "g"), true) w:Run(8)
+		lobby(w, c, "bombe", "5", nil, nil, { [6] = true }) T.eq(c[6].ns.RoundOpen("rennen", "3"), true) w:Run(8)
 		for i = 1, 5 do T.eq(c[i].ns.round.game, "bombe") T.eq(next(c[i].ns.incoming), nil) end
 	end,
 	["Fremde: ohne Gold egal, mit Gold bleibt nur der Neue draußen"] = function(T)
@@ -181,7 +176,7 @@ return {
 		T.eq(table.concat(l), "1234")
 	end,
 	["Fehlt einem eine Zeile im Chat, fragt er nach und hängt nicht"] = function(T)
-		for _, g in ipairs({ { 12, "bombe", "5" }, { 12, "lava", "g" }, { 10, "roulette", "5", 400 } }) do
+		for _, g in ipairs({ { 12, "bombe", "5" }, { 12, "rennen", "3" }, { 10, "roulette", "5", 400 } }) do
 			for seed = 1, 4 do
 				math.randomseed(seed)
 				local w, c = group(g[1]) start(T, w, c, g[2], g[3], 10, g[4])
@@ -199,13 +194,13 @@ return {
 			end
 		end
 	end,
-	["Wer geht, während die Lava kommt, würfelt nicht für sich allein weiter"] = function(T)
+	["Wer geht, während der Startwurf kommt, würfelt nicht für sich allein weiter"] = function(T)
 		local tot = 0
 		for seed = 1, 12 do
 			math.randomseed(seed)
-			local w, c = group(5) start(T, w, c, "lava", "w", 10)
+			local w, c = group(5) start(T, w, c, "rennen", "1", 10)
 			for _, x in ipairs(c) do act(x) end w:Run(0.2)
-			if c[1].ns.round.state == "play" and c[1].ns.round.S.wait == "lava" then
+			if c[1].ns.round.state == "play" and c[1].ns.round.S.wait then
 				local id = c[1].ns.round.id
 				L.ungroup(w, c[1].name, "leave") tot = tot + 1
 				for _ = 1, 300 do for i = 2, 5 do act(c[i]) end w:Run(0.5) if c[2].ns.round.state == "over" then break end end w:Run(150)
@@ -231,7 +226,7 @@ return {
 		T.ok(n ~= 4)
 	end,
 	["Neu geladen: das Ergebnis kommt nach, auch beim Roulette"] = function(T)
-		for _, g in ipairs({ { "lava", "g" }, { "roulette", "3" } }) do
+		for _, g in ipairs({ { "rennen", "3" }, { "roulette", "3" } }) do
 			local w, c = group(9)
 			start(T, w, c, g[1], g[2], 10, g[1] == "roulette" and 400 or nil)
 			for _ = 1, 3 do for _, x in ipairs(c) do act(x) end w:Run(1) end
@@ -242,15 +237,15 @@ return {
 				c[2].ns.RoundKickAll()
 			end
 			T.eq(c[1].ns.round.state, "over") w:Run(100) T.eq(next(c[5].ns.Mine().rounds) ~= nil, true)
-			if g[1] == "lava" then paid(T, c, 10) else banked(T, c, 10) for _, e in pairs(c[5].ns.Mine().rounds) do T.ok(e.win) end end
+			if g[1] == "rennen" then agree(T, c) else banked(T, c, 10) for _, e in pairs(c[5].ns.Mine().rounds) do T.ok(e.win) end end
 		end
 	end,
 	["Mehrere, die schlafen, fliegen zusammen raus"] = function(T)
 		local w, c = group(8)
-		start(T, w, c, "lava", "g", 10)
+		start(T, w, c, "rennen", "3", 10)
 		for i = 1, 4 do act(c[i]) end w:Run(20) c[1].ns.RoundKickAll() w:Run(2) for i = 1, 8 do T.eq(c[1].ns.round.S.gone[i], nil) end
 		w:Run(25) c[1].ns.RoundKickAll() w:Run(4) local n = 0 for i = 1, 8 do if c[2].ns.round.S.out[i] == "kick" then n = n + 1 end end T.eq(n, 4)
-		play(T, w, { c[1], c[2], c[3], c[4] }) w:Run(40) T.ok(paid(T, c, 10) <= 4)
+		play(T, w, { c[1], c[2], c[3], c[4] }) w:Run(40) agree(T, c) for i = 5, 8 do local v = 0 for j = 1, 4 do v = v + stand(c[i], c[j].name) end T.near(v, -10, 0.001, "wer fliegt, zahlt") end
 	end,
 	["Im Ladebildschirm rausgeflogen: danach sehen es alle gleich"] = function(T)
 		local w, c = group(5)
@@ -265,11 +260,11 @@ return {
 		T.eq(c[k].ns.round.S.out[x], "kick") T.eq(c[x].ns.round.S.out[x], "kick")
 		play(T, w, c) w:Run(40) paid(T, c, 10)
 	end,
-	["Den Lavawurf macht einer, fällt er aus, der nächste"] = function(T)
+	["Den Startwurf macht einer, fällt er aus, der nächste"] = function(T)
 		local w, c = group(5)
-		start(T, w, c, "lava", "g")
+		start(T, w, c, "rennen", "3")
 		local n = #w.rolls w:Run(20) T.eq(#w.rolls, n, "vor der Wahl würfelt nichts")
-		for i = 1, 5 do act(c[i]) end w:Run(2.5) local lava = 0 for k = n + 1, #w.rolls do if w.rolls[k].hi == 50000 then lava = lava + 1 end end T.eq(lava, 1)
+		for i = 1, 5 do act(c[i]) end w:Run(2.5) local fate = 0 for k = n + 1, #w.rolls do if w.rolls[k].hi == 50000 then fate = fate + 1 end end T.eq(fate, 1)
 		if c[1].ns.round.state ~= "play" then return end
 		for _, x in ipairs(c) do act(x) end c[1].env.RandomRoll = function() end w:Run(12)
 		T.ok(c[2].ns.round.S.nr > 2 or c[2].ns.round.state == "over")
@@ -288,7 +283,7 @@ return {
 		T.eq(c[1].ns.round.S.nr, 2) T.eq(next(c[1].ns.round.S.bets), nil)
 	end,
 	["Üben gegen sieben Gobbos, nichts geht raus"] = function(T)
-		for _, g in ipairs({ { "bombe", "5" }, { "bombe", "10" }, { "lava", "g" }, { "lava", "w" }, { "roulette", "3" } }) do
+		for _, g in ipairs({ { "bombe", "5" }, { "bombe", "10" }, { "roulette", "3" } }) do
 			local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(10)
 			local rolls = #w.rolls
 			local function sent() local n = 0 for _, m in ipairs(w.sent) do if m.prefix == "GPHN4" then n = n + 1 end end return n end
@@ -308,11 +303,11 @@ return {
 	end,
 	["Zeichen im Chat, die keine Würfe sind, blendet das Addon während der Runde aus"] = function(T)
 		local w, c = group(4)
-		start(T, w, c, "lava", "g")
+		start(T, w, c, "rennen", "3")
 		local hide = c[1].ns.RoundHides
 		local function line(who, v, max) return ("%s würfelt. Ergebnis: %d (1-%d)"):format(who, v, max) end
 		T.ok(hide(line("Bert", 1, 105))) T.ok(hide(line("Bert", 1, 2000))) T.ok(hide(line("Bert", 1, 4711)))
-		T.ok(not hide(line("Bert", 7, 50000)), "die Lava ist ein echter Wurf") T.ok(not hide(line("Bert", 7, 100))) T.ok(not hide(line("Zora", 1, 105)), "spielt nicht mit") T.ok(not hide("Hallo"))
+		T.ok(not hide(line("Bert", 7, 50000)), "der Startwurf ist ein echter Wurf") T.ok(not hide(line("Bert", 7, 100))) T.ok(not hide(line("Zora", 1, 105)), "spielt nicht mit") T.ok(not hide("Hallo"))
 		play(T, w, c) for _, x in ipairs(c) do x.ns.RoundClose() end T.ok(not hide(line("Bert", 1, 105)))
 	end,
 	["Ergebnisse, die nicht sein können, glaubt keiner"] = function(T)

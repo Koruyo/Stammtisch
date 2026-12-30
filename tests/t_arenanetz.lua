@@ -2,15 +2,9 @@
 local W, Client = ...
 local L = assert(loadfile("tests/gruppe.lua"))(W, Client)
 local LEAVE = 2000
--- Der Nachbau rechnet Fingerabdrücke langsam: gemeinsamer Merkzettel für alle
 local function group(n)
 	local w, c = L.group(n)
-	local memo = {}
-	for i = 1, n do
-		local F = c[i].ns.Fair local sha = F.Sha
-		F.Sha = function(s) local v = memo[s] if not v then v = sha(s) memo[s] = v end return v end
-		c[i].ns.db.opts.goldOn = true
-	end
+	for i = 1, n do c[i].ns.db.opts.goldOn = true end
 	w.limit = true
 	return w, c
 end
@@ -85,6 +79,21 @@ return {
 			c[3].ns.OnGroup = function(from, t) if t[1] == cmd and from:find("^Bert") then return end return on(from, t) end
 			plan(c) turn(T, w, c, 3, 40) same(T, c, cmd .. " von einem anderen")
 		end
+	end,
+	["Arenafunk: Wer schon fertig ist, hilft den anderen weiter, auch mit geschlossenem Ergebnis"] = function(T)
+		local w, c = start(T, 2, 10) local s = S(c[1])
+		-- Bert steht am Rand, Anna schubst ihn hinunter. Annas Schlüssel geht bei ihm verloren, sie macht das Ergebnis gleich zu
+		for _, x in ipairs(c) do local q = S(x) local me = 1 q.pos[1], q.pos[2] = 3 * q.wide + 5, 3 * q.wide + 6 q.text = nil q:Stamp() end
+		local on, lost = c[2].ns.OnGroup, 0
+		c[2].ns.OnGroup = function(from, t) if t[1] == "QK" and from:find("^Anna") and lost < 1 then lost = lost + 1 return end return on(from, t) end
+		c[1].ns.RoundPlan(60) c[2].ns.RoundPlan(0) until_(T, w, function() return c[1].ns.round.state == "over" end, 20) c[1].ns.RoundClose()
+		w:Run(15) T.eq(lost, 1) T.eq(S(c[2]):Result(), "s1") w:Run(40) booked(T, c) T.ok(math.abs(L.stand(c[1], "Bert") - 10) < 0.001)
+	end,
+	["Arenafunk: Wer mehrere Züge zurückliegt, holt auf"] = function(T)
+		local w, c = start(T, 5) local on = c[3].ns.OnGroup
+		c[3].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") then return end return on(from, t) end
+		plan(c, function() return 0 end) w:Run(3) T.eq(S(c[3]).nr, 1) T.eq(S(c[1]).nr, 2)
+		plan(c, function() return 0 end) w:Run(36) c[3].ns.OnGroup = on w:Run(8) T.ok(c[3].ns.round, "noch dabei") same(T, c)
 	end,
 	["Arenafunk: Wer einen anderen Plan aufdeckt als er verschlossen hat, steht still, beim zweiten Mal ist er raus"] = function(T)
 		local w, c = start(T, 4)

@@ -1078,7 +1078,8 @@ function ns.RoundPlan(code)
 	if locked(r) or r.S:PlanLeft(GetTime()) <= 0 then return end
 	local v = { nr = r.S.nr, code = code, key = ns.Fair.Secret() }
 	v.mark = K.ArenaMark(r.id, v.nr, r.me, code, v.key)
-	r.last, r.vow = r.vow, v
+	r.vow, r.vows = v, r.vows or {}
+	r.vows[v.nr] = v
 	r.S:SetMark(v.nr, r.me, v.mark)
 	ns.TellGroup("QV", r.id, v.nr, v.mark)
 	tend(r)
@@ -1137,6 +1138,8 @@ ns.On("ROUNDSTART", function(r)
 	local t t = C_Timer.NewTicker(0.5, function() if ns.round ~= r or r.state ~= "play" then t:Cancel() return end tend(r) end)
 end)
 ns.On("ROLLSEEN", function() local r = ns.round if r and r.game == "arena" and not r.bots and r.state == "play" then tend(r) end end)
+local arenas = {} -- [Kennung] = Runde: Auch wer fertig ist und das Ergebnis zugemacht hat, hilft denen, die noch einen Nachweis brauchen
+ns.On("ROUNDSTART", function(r) if r.game == "arena" and not r.bots then arenas[r.id] = r end end)
 local function inArena(from, id, nr) local r = ns.round nr = tonumber(nr) if r and r.id == id and r.game == "arena" and r.S and r.state == "play" and nr then return r, seatOf(r, from), nr end end
 function grp.QV(from, id, nr, mark)
 	local r, i, n = inArena(from, id, nr)
@@ -1148,20 +1151,21 @@ function grp.QK(from, id, nr, key)
 end
 -- Einem fehlt etwas: Sein Besitzer schickt es noch einmal. Hilft das nicht, geben andere weiter, was sie haben.
 function grp.QW(from, id, nr, try, list)
-	local r, i, n = inArena(from, id, nr)
+	local r, n = arenas[id], tonumber(nr)
+	local i = r and r.S and n and seatOf(r, from)
 	if not i or i == r.me then return end
 	r.sent = r.sent or {}
 	local rank = 0 for j = 1, r.me - 1 do if j ~= i and not r.S.gone[j] then rank = rank + 1 end end
 	for _, j in ipairs(ns.Split(list or "", ",")) do
 		j = tonumber(j)
-		local v = r.vow and r.vow.nr == n and r.vow or r.last and r.last.nr == n and r.last
+		local v = r.vows and r.vows[n]
 		if j == r.me then
 			if v and GetTime() - (v.again or 0) > 1.5 then v.again = GetTime() ns.TellGroup("QV", id, n, v.mark) if v.open then ns.TellGroup("QK", id, n, v.key) end end
 		elseif j and tonumber(try) and tonumber(try) >= 2 then
 			C_Timer.After(rank * 0.6, function()
 				local m, k = r.S.marks[n] and r.S.marks[n][j], r.S.keys[n] and r.S.keys[n][j]
 				local tag = n .. "." .. j
-				if ns.round ~= r or not m or GetTime() - (r.sent[tag] or 0) < 3 then return end
+				if not m or GetTime() - (r.sent[tag] or 0) < 3 then return end
 				r.sent[tag] = GetTime()
 				ns.TellGroup("QY", id, n, j, m, k or "")
 			end)
@@ -1170,10 +1174,10 @@ function grp.QW(from, id, nr, try, list)
 end
 -- weitergegeben: nur annehmen, was nachweislich passt
 function grp.QY(from, id, nr, j, mark, key)
+	if arenas[id] then arenas[id].sent = arenas[id].sent or {} arenas[id].sent[tostring(nr) .. "." .. tostring(j)] = GetTime() end
 	local r, i, n = inArena(from, id, nr)
 	j = tonumber(j)
 	if not i or not j or not ns.Fair.IsMark(mark) then return end
-	r.sent = r.sent or {} r.sent[n .. "." .. j] = GetTime()
 	local S = r.S
 	if j == r.me or n ~= S.nr or not S.num[j] then return end
 	if not (S.marks[n] and S.marks[n][j]) and S:Num(mark) == S.num[j] then S:SetMark(n, j, mark) end

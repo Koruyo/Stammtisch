@@ -1,10 +1,10 @@
--- Regeln der großen Runden: Gobbo-Bombe, Lavaboden, Roulette
+-- Regeln der großen Runden: Gobbo-Bombe, Roulette
 local W, Client = ...
 local function rules() local w = W.New() return Client.New(w, "Anna", {}).ns.RoundRules end
 local function new(K, game, mode, n, first, opt) local s = K.New(game, mode, n, "abc", opt) s:Entry(1, first or 1, n, 0) return s end
 local function alive(s) local n = 0 for i = 1, s.n do if s.live[i] then n = n + 1 end end return n end
 local function wins(T, s, i, text) T.eq(s.phase, "over", text) T.eq(#s.win, 1, text) T.eq(s.win[1], i, text) end
-local AT, LAVA = 100, 50000
+local AT = 100
 
 return {
 	---------------------------------------------------------------- Bombe
@@ -33,52 +33,6 @@ return {
 	["Bombe: langsam sein heißt rausfliegen, aber nicht zu früh"] = function(T)
 		local s = new(rules(), "bombe", "5", 3)
 		T.ok(not s:Entry(2, 1, 2001, 15)) T.ok(s:Entry(2, 1, 2001, 41)) T.eq(s.out[1], "kick") T.eq(s.turn, 2)
-	end,
-	---------------------------------------------------------------- Lavaboden
-	["Lavaboden: erst wählen alle, dann zählt der erste Lavawurf"] = function(T)
-		local s = new(rules(), "lava", "g", 3)
-		T.eq(s.nr, 1) T.ok(not s:Entry(1, 7, LAVA, 1), "noch nicht alle")
-		T.ok(not s:Entry(1, 1, AT + 17, 1), "Feld gibt es nicht") T.ok(s:Entry(1, 1, AT + 1, 1)) T.ok(not s:Entry(1, 1, AT + 2, 1), "nur einmal")
-		s:Entry(2, 1, AT + 1, 1) T.eq(s.wait, nil) s:Entry(3, 1, AT + 16, 1) T.eq(s.wait, "lava")
-		T.ok(s:Entry(2, 777, LAVA, 2)) T.eq(s.ev[#s.ev].k == "stand" or s.phase == "over", true)
-		local e for _, x in ipairs(s.ev) do if x.k == "lava" then e = x end end
-		T.eq(#e.sunk, 6, "ein Drittel von 16, aufgerundet")
-		if s.phase == "play" then T.ok(not s:Entry(1, 5, LAVA, 2), "nur einer") end
-	end,
-	["Lavaboden: versunken bleibt weg, erwischt es alle, bleiben alle"] = function(T)
-		local K = rules()
-		local seen = {} math.randomseed(4)
-		for seed = 1, 400 do
-			local s = new(K, "lava", seed % 2 == 0 and "g" or "w", 3)
-			for r = 1, 90 do
-				if s.phase == "over" then break end
-				local open = {} for f = 1, 16 do if s.floor[f] then open[#open + 1] = f end end
-				T.ok(#open >= 2, "nie nur ein Feld") local before, dead = alive(s), nil
-				for i = 1, 3 do if s.live[i] then s:Entry(i, 1, AT + open[math.random(#open)], 1) end end
-				T.eq(s.wait, "lava") local pick = s.pick s:Entry(1, (seed * 7919 + r * 104729) % LAVA + 1, LAVA, 1)
-				local e for _, x in ipairs(s.ev) do if x.k == "lava" then e = x end end
-				local sunk = {} for _, f in ipairs(e.sunk) do sunk[f] = true end
-				T.eq(#e.sunk, math.min(#open - 1, math.ceil(#open / (s.mode == "g" and 3 or 2))))
-				for i in pairs(pick) do if sunk[pick[i]] then dead = (dead or 0) + 1 T.eq(s.out[i], not e.all and "lava" or nil) else T.ok(s.live[i]) end end
-				T.eq(e.all or false, dead == before) if e.all then seen.all = true T.eq(alive(s), before) for f = 1, 16 do T.ok(s.floor[f]) end end
-			end
-			T.eq(s.phase, "over") T.eq(#s.win, 1) T.eq(alive(s), 1)
-		end
-		T.ok(seen.all, "kam vor")
-	end,
-	["Lavaboden: jedes Feld versinkt gleich oft"] = function(T)
-		local K, hit = rules(), {}
-		for v = 1, 8000 do
-			local s = K.New("lava", "g", 2, "id" .. v % 13) s:Entry(1, 1, 2, 0) s:Entry(1, 1, AT + 1, 0) s:Entry(2, 1, AT + 2, 0) s:Entry(1, (v * 6151) % LAVA + 1, LAVA, 0)
-			for _, x in ipairs(s.ev) do if x.k == "lava" then for _, f in ipairs(x.sunk) do hit[f] = (hit[f] or 0) + 1 end end end
-		end
-		for f = 1, 16 do T.ok(math.abs(hit[f] - 3000) < 220, "Feld " .. f .. ": " .. hit[f]) end
-	end,
-	["Lavaboden: wer geht oder nicht wählt, hält niemanden auf"] = function(T)
-		local s = new(rules(), "lava", "g", 4)
-		for i = 1, 2 do s:Entry(i, 1, AT + i, 1) end s:Entry(3, 1, 2000, 2) T.eq(s.wait, nil)
-		T.ok(not s:Entry(1, 1, 2004, 10)) s:Entry(1, 1, 2004, 60) T.eq(s.out[4], "kick") T.eq(s.wait, "lava")
-		T.ok(not s:Entry(3, 5, LAVA, 61), "wer weg ist, löst nichts aus") s:Entry(2, 1, 2000, 61) wins(T, s, 1)
 	end,
 	---------------------------------------------------------------- Roulette
 	["Roulette: Auszahlung stimmt für jedes Feld, die Bank hat im Schnitt ein Siebenunddreißigstel"] = function(T)
@@ -134,7 +88,7 @@ return {
 	["Zu zwanzigst endet jede Runde mit einem Ergebnis, egal wer wann geht"] = function(T)
 		local K = rules() math.randomseed(11)
 		for z = 1, 240 do
-			local g = ({ { "bombe", "5" }, { "bombe", "10" }, { "lava", "g" }, { "lava", "w" }, { "roulette", "10" } })[z % 5 + 1]
+			local g = ({ { "bombe", "5" }, { "bombe", "10" }, { "roulette", "10" } })[z % 3 + 1]
 			local n = math.random(2, 20)
 			local s, t = new(K, g[1], g[2], n, math.random(n), g[1] == "roulette" and { cap = 80 } or nil), 1
 			for _ = 1, 4000 do
@@ -142,7 +96,6 @@ return {
 				t = t + 1 local i = math.random(n)
 				if math.random(150) == 1 then s:Entry(i, 1, 2000, t) end
 				if g[1] == "bombe" then i = s.turn or i if math.random(2) == 1 then s:Entry(i, 1, AT + math.random(n), t) end s:Entry(i, math.random(s.cur), s.cur, t)
-				elseif g[1] == "lava" then s:Entry(i, 1, AT + math.random(16), t) s:Entry(i, math.random(LAVA), LAVA, t)
 				else s:Entry(i, 1, s:Spot(math.random(50)), t) if next(s.due) == 1 then s:Entry(1, math.random(37), 37, t) end end
 			end
 			T.eq(s.phase, "over", g[1] .. " zu " .. n) T.ok(#s.win >= 1)

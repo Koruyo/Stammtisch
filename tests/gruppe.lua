@@ -34,6 +34,9 @@ function L.group(n, o)
 	local w, c = W.New(), {}
 	w.hold = {}
 	for i = 1, n do c[i] = Client.New(w, L.NAMES[i], o and o[i] or {}) end
+	-- der Nachbau rechnet Fingerabdrücke langsam: gemeinsamer Merkzettel für alle
+	local memo = {}
+	for i = 1, n do local F = c[i].ns.Fair local sha = F and F.Sha if sha then F.Sha = function(s) local v = memo[s] if not v then v = sha(s) memo[s] = v end return v end end end
 	local l = {} for i = 1, n do l[i] = L.NAMES[i] end
 	L.setgroup(w, l) w:Run(30)
 	return w, c
