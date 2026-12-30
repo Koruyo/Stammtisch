@@ -136,14 +136,14 @@ function B.entry(s, i, v, max, t)
 		local card, d = dice(s, "z", v), { s.dealer[1] }
 		while P(d) < 17 do d[#d + 1] = card(CARDS) end
 		s.dealer = d
-		s:Push("draw", i, { dealer = d })
+		s:Push("bank", i, { dealer = d })
 		score(s, K.Won) nextHand(s)
 		return true
 	end
 	local l = s.hand[i]
 	if max == s:Sign(1) and s.bet[i] == 1 then
 		s.t, s.due[i] = t, nil
-		s:Push("hold", i)
+		s:Push("stay", i)
 	elseif max == s:Sign(2) then
 		if #l ~= 2 or s.bet[i] == 2 then return end
 		if not s:CanDouble(i) then s:Push("full", i) return true end

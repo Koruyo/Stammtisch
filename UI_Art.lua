@@ -62,7 +62,7 @@ local TOK = {
 	d3 = { "!d3" }, d5 = { "!d5" }, d6 = { "!d6" }, zufall = { "INV_Misc_Dice_01" }, boot = { "INV_Misc_Spyglass_03", own = "f_schiff" }, treffer = { "Spell_Fire_Fire" },
 	welpe = { "Ability_Mount_Drake_Red", GOLD, nil, 6290, disc = { 0.42, 0.20, 0.04 } }, welpe2 = { "Ability_Mount_Drake_Azure", BLUE, nil, 6293, disc = { 0.05, 0.18, 0.42 } },
 	tod = { "INV_Misc_Bone_HumanSkull_01", GOLD }, kopf = { "!muenze_k", GOLD }, zahl = { "!muenze_z", GOLD },
-	bombe = { "!gr_bombe" }, funke = { "!gr_funke" }, lava = { "!gr_lava" }, platte = { "!gr_platte" }, kessel = { "!gr_kessel" }, chip = { "!gr_chip" },
+	bombe = { "!gr_bombe" }, funke = { "!gr_funke" }, lava = { "!gr_lava" }, platte = { "!gr_platte" }, kessel = { "!gr_kessel" }, rennen = { "!gr_rennen" }, blatt = { "!gr_blatt" }, chip = { "!gr_chip" },
 	-- roter Drachenschwarm gegen schwarzen
 	cwK = { "INV_Misc_Head_Dragon_01", RED, "K" }, cwQ = { "!al_kopf", RED, "Q" }, cwR = { "INV_Misc_MonsterScales_15", RED, "R" },
 	cwB = { "Ability_Mount_Drake_Red", RED, "B" }, cwN = { "INV_Misc_MonsterClaw_03", RED, "N" }, cwP = { "INV_DragonWhelpCataclysm", RED, "P", 6290, disc = { 0.50, 0.09, 0.04 } },

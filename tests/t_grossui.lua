@@ -67,12 +67,12 @@ end
 local ALL = { { "bombe", "5" }, { "lava", "g" }, { "roulette", "3" } }
 
 return {
-	["Alle sieben Spiele stehen zur Wahl und lassen sich gleich üben"] = function(T)
+	["Die großen Spiele stehen zur Wahl und lassen sich gleich üben"] = function(T)
 		local w, a, UI = one()
 		for n, g in pairs({ ["Gobbo-Bombe"] = "bombe", Lavaboden = "lava", Roulette = "roulette" }) do
 			click(T, a, n) click(T, a, "Üben gegen sieben Gobbos") T.eq(a.ns.round.game, g) T.eq(a.ns.round.mode, a.ns.MODES[g][1].id) w:Run(1) a.ns.RoundLeave() w:Run(1)
 		end
-		click(T, a, "Todeswurf") T.ok(see(a, "Üben gegen drei Gobbos", true)) T.ok(see(a, "Bis zu 20 Leute")) T.ok(see(a, "Bis zu 5 Leute"))
+		click(T, a, "Todeswurf") T.ok(see(a, "Üben gegen drei Gobbos", true)) T.ok(see(a, "Bis zu 5 Leute")) click(T, a, "Lavaboden") T.ok(see(a, "Bis zu 20 Leute"))
 	end,
 	["Üben mit der Maus bis zum Ergebnis, in allen drei Styles"] = function(T)
 		for k, style in ipairs({ "nd", "hl", "on" }) do

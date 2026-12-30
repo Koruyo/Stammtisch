@@ -38,6 +38,30 @@ local function mouse(f)
 	return x / s - (cx or 0), y / s - (cy or 0)
 end
 
+-- Alle Mitspieler oben in einer oder zwei Reihen. Der zweite Wert verteilt sie für eine Runde.
+local function headsOf(bd)
+	local heads = {}
+	for i = 1, 20 do heads[i] = UI.Avatar(bd, 24) end
+	return heads, function(r)
+		local n = #r.seats
+		local per = n <= 10 and n or math.ceil(n / 2)
+		local k = n <= 7 and 1.4 or n <= 10 and 1.12 or 1
+		local gap = math.min(38, 262 / per)
+		for i, a in ipairs(heads) do
+			local p = r.seats[i]
+			a:SetShown(p ~= nil)
+			if p then
+				local row = math.floor((i - 1) / per)
+				local cnt = row == 0 and per or n - per
+				local x, y = (((i - 1) % per) - (cnt - 1) / 2) * gap, n <= 10 and -26 or -13 - row * 28
+				a:SetScale(k) a:SetPoint("CENTER", bd, "TOP", x / k, y / k)
+				a:Set(p.name, p.class, p.bot) a:Halo(false)
+			end
+		end
+	end
+end
+V.help = { nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
+
 ---------------------------------------------------------------- Gobbo-Bombe: alle im Kreis, ich unten
 function V.big.bombe(tab)
 	local bd = UI.Frame(tab, W, 372) bd:SetPoint("TOP", 0, -70)
@@ -212,11 +236,9 @@ end
 ---------------------------------------------------------------- Lavaboden: oben alle Mitspieler, darunter 16 Platten auf der Lava
 function V.big.lava(tab)
 	local bd = UI.Frame(tab, W, 372) bd:SetPoint("TOP", 0, -70)
-	local heads, tokens, run, mine = {}, {}, 0, nil
+	local tokens, run, mine = {}, 0, nil
+	local heads, layout = headsOf(bd)
 	bd.big, bd.tiles, bd.heads = true, {}, heads
-	for i = 1, 20 do
-		local a = UI.Avatar(bd, 24) heads[i] = a
-	end
 	local pit = UI.Frame(bd, 264, 264) pit:SetPoint("TOP", 0, -62) pit.ground = "dark"
 	local lava = UI.Tex(pit, "gr_lava", "BACKGROUND", 0) lava:SetPoint("TOPLEFT", 1, -1) lava:SetPoint("BOTTOMRIGHT", -1, 1)
 	local flow = UI.Tex(pit, "gr_lavaglut", "BACKGROUND", 1) flow:SetBlendMode("ADD") flow:SetAllPoints(lava)
@@ -266,21 +288,7 @@ function V.big.lava(tab)
 	function bd:Reset(r)
 		run, mine, stale = run + 1, nil, false
 		UI.Stop("lava1") UI.Stop("lava2") UI.Stop("lava3")
-		local n = #r.seats
-		local per = n <= 10 and n or math.ceil(n / 2)
-		local k = n <= 7 and 1.4 or n <= 10 and 1.12 or 1
-		local gap = math.min(38, 262 / per)
-		for i, a in ipairs(heads) do
-			local p = r.seats[i]
-			a:SetShown(p ~= nil)
-			if p then
-				local row = math.floor((i - 1) / per)
-				local cnt = row == 0 and per or n - per
-				local x, y = (((i - 1) % per) - (cnt - 1) / 2) * gap, n <= 10 and -26 or -13 - row * 28
-				a:SetScale(k) a:SetPoint("CENTER", bd, "TOP", x / k, y / k)
-				a:Set(p.name, p.class, p.bot) a:Halo(false)
-			end
-		end
+		layout(r)
 		for _, a in ipairs(tokens) do a:Hide() end
 		for f in ipairs(self.tiles) do self.tiles[f]:Show() stone(f, 0, 1, 1) end
 		self:Mark() cap:Say("")
@@ -421,7 +429,7 @@ function V.big.roulette(tab)
 	bd.cap, bd.over = cap, over
 
 	local function dealer(r) return r.me == K.Bank(r.S) end
-	local function amount(r, n) return r.stake and ns.StakeText(math.abs(n) * r.stake) or math.abs(n) .. (math.abs(n) == 1 and " Chip" or " Chips") end
+	local function amount(r, n) n = math.abs(n) / ns.RoundUnit(r.game) return r.stake and ns.StakeText(n * r.stake) or tostring(n):gsub("%.", ",") .. (n == 1 and " Chip" or " Chips") end
 	V.Amount = function(r, n) return (n > 0 and "+" or n < 0 and "-" or "") .. amount(r, n) end
 	function bd:Choose(spot)
 		if not V:Ready() or dealer(ns.round) then return end

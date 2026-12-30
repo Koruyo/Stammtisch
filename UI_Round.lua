@@ -13,6 +13,8 @@ local TEXT = {
 	bombe = "Wirf sie jemandem zu, bevor sie hochgeht.",
 	lava = "Such dir eine Platte. Einige versinken gleich.",
 	roulette = "Alle setzen, du bist die Bank und drehst.",
+	rennen = "Setz auf einen Gobbo. Der schnellste gewinnt.",
+	black = "Näher an 21 als du? Du bist die Bank und gibst.",
 	hoch = "Alle würfeln, die höchste Zahl gewinnt.",
 	tod = "Reihum immer tiefer. Wer die 1 wirft, ist raus.",
 	ein = "So nah wie möglich an 21, aber nicht darüber.",
@@ -20,6 +22,7 @@ local TEXT = {
 }
 UI.PROPS.ein = { "d5", "d6" }
 UI.PROPS.bombe, UI.PROPS.lava, UI.PROPS.roulette = { "bombe", "funke" }, { "platte", "lava" }, { "kessel", "chip" }
+UI.PROPS.rennen, UI.PROPS.black = { "rennen" }, { "blatt", "chip" }
 
 local function nameOf(r, i) return i == r.me and "Du" or ns.Short(r.seats[i].name) end
 -- „Du bist raus" oder „Cora ist raus"
@@ -31,13 +34,11 @@ local function rnd(k) return math.random(2) == k end
 ---------------------------------------------------------------- Auswahl
 local function buildIdle(page)
 	local f = UI.Frame(page, W, UI.PAGE_H) f:SetPoint("TOPLEFT")
-	UI.Text(f, 12, "Bis zu 20 Leute aus deiner Gruppe", C.white):SetPoint("TOP", 0, -50)
-	UI.Text(f, 12, "Bis zu 5 Leute", C.white):SetPoint("TOP", 0, -137)
 	local cards, segs, sel = {}, {}, nil
-	local hint = UI.Text(f, 11.5, "", C.white) hint:SetPoint("TOP", 0, -210) hint:SetAlpha(0.85)
+	local hint = UI.Text(f, 11.5, "", C.white) hint:SetPoint("TOP", 0, -209) hint:SetAlpha(0.85)
 	local row = UI.StakeRow(f, W - 32) row:SetPoint("TOP", 0, -264)
 	V.row = row
-	-- Roulette um Gold: so viel verliert die Bank höchstens. Folgt dem Einsatz, bis man selbst etwas einträgt.
+	-- Mit Bank um Gold: so viel verliert die Bank höchstens. Folgt dem Einsatz, bis man selbst etwas einträgt.
 	local bank = UI.Frame(f, W - 32, 28) bank:SetPoint("TOP", 0, -297) bank:Hide()
 	UI.Slice(bank, 9, C.black, 0.3)
 	UI.Text(bank, 11.5, "Du verlierst höchstens", C.white, UI.TEXT, "LEFT"):SetPoint("LEFT", 10, 0)
@@ -47,7 +48,7 @@ local function buildIdle(page)
 	bank.money = cap V.bank = bank
 	local go, bots
 	local function label()
-		local s = sel ~= "kniffel" and row:Get() 		bank:SetShown(sel == "roulette" and s and true or false)
+		local s = sel ~= "kniffel" and row:Get() 		bank:SetShown(ns.RoundBank(sel) and s and true or false)
 		if s and not own then cap:Put(math.min(s * 40, ns.STAKEMAX or s * 40), true) end
 		go:Text(s and "Runde um " .. ns.StakeText(s) .. " eröffnen" or "Runde eröffnen") end
 	local function pick(g)
@@ -55,22 +56,21 @@ local function buildIdle(page)
 		ns.db.opts.roundGame = g
 		for k, m in ipairs(ns.MODES[g]) do if m.id == ns.db.opts.mode[g] then segs[g]:Select(k, true) end end -- die Seite zu zweit stellt dasselbe ein
 		for k, c in pairs(cards) do c.on:SetShown(k == g) c:SetAlpha(k == g and 1 or 0.72) segs[k]:SetShown(k == g) end
-		hint:SetText(TEXT[g]) UI.Fit(hint, W - 40, 11.5)
-		bots:Text(ns.RoundBig(g) and "Üben gegen sieben Gobbos" or "Üben gegen drei Gobbos")
+		hint:SetText("Bis zu " .. ns.RoundMax(g) .. " Leute. " .. TEXT[g]) UI.Fit(hint, W - 40, 11.5)
+		bots:Text(ns.RoundBig(g) and g ~= "black" and "Üben gegen sieben Gobbos" or "Üben gegen drei Gobbos")
 		row:SetShown(g ~= "kniffel")
 		label()
 	end
 	for i, g in ipairs(ns.ROUNDS) do
-		local big = i <= 3
-		local w, h = big and 82 or 60, big and 66 or 52
+		local w, h = 80, 48
 		local b = UI.Frame(f, w, h, "Button")
-		b:SetPoint("TOPLEFT", big and 16 + (i - 1) * 87 or 16 + (i - 4) * 65.3, big and -67 or -153)
+		b:SetPoint("TOPLEFT", 16 + (i - 1) % 3 * 85, -48 - math.floor((i - 1) / 3) * 52)
 		UI.Slice(b, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
 		b.on = UI.Tex(b, "glow", "BORDER", 0, C.gold, 0.55) b.on:SetBlendMode("ADD") b.on:SetSize(w + 24, h + 22) b.on:SetPoint("CENTER")
 		local list = UI.PROPS[g]
-		local z = big and 30 or 22
-		for k = 1, math.min(2, #list) do local p = UI.Piece(b, z, list[k]) p:SetPoint("CENTER", (k - (math.min(2, #list) + 1) / 2) * (z + 2), 8) end
-		local n = UI.Text(b, 11.5, ns.GAME_NAME[g], C.title) n:SetPoint("CENTER", b, "BOTTOM", 0, big and 12 or 10) UI.Fit(n, w - 8, 11.5, nil, 7)
+		local z = 26
+		for k = 1, math.min(2, #list) do local p = UI.Piece(b, z, list[k]) p:SetPoint("CENTER", (k - (math.min(2, #list) + 1) / 2) * (z + 2), 7) end
+		local n = UI.Text(b, 11.5, ns.GAME_NAME[g], C.title) n:SetPoint("CENTER", b, "BOTTOM", 0, 9) UI.Fit(n, w - 8, 11.5, nil, 7)
 		b:SetScript("OnClick", function() ns.Sound("tap") pick(g) end)
 		cards[g] = b
 		local names = {} for k, m in ipairs(ns.MODES[g]) do names[k] = m.name end
@@ -98,9 +98,9 @@ local function buildIdle(page)
 		local l, other, raid = {}, 0, IsInRaid and IsInRaid()
 		for i = 1, raid and 40 or 4 do
 			local n = ns.UnitFull((raid and "raid" or "party") .. i)
-			if n and not ns.IsMe(n) then if ns.CanTalk(n) and ns.Supports(n, 2) then l[#l + 1] = ns.Short(n) else other = other + 1 end end
+			if n and not ns.IsMe(n) then if ns.CanTalk(n) and ns.Supports(n, 3) then l[#l + 1] = ns.Short(n) else other = other + 1 end end
 		end
-		who:SetText(#l > 4 and #l .. " aus deiner Gruppe können mitspielen." or #l > 0 and "Dabei sein können: " .. table.concat(l, ", ") or other > 0 and "In deiner Gruppe hat noch niemand Stammtisch 1.2, oder ihr kennt euch nicht aus Gilde oder Freundesliste."
+		who:SetText(#l > 4 and #l .. " aus deiner Gruppe können mitspielen." or #l > 0 and "Dabei sein können: " .. table.concat(l, ", ") or other > 0 and "In deiner Gruppe hat noch niemand Stammtisch 1.3, oder ihr kennt euch nicht aus Gilde oder Freundesliste."
 			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
 	end
 	f:SetScript("OnShow", function() own = false f:Refresh() end)
@@ -136,7 +136,7 @@ local function buildLobby(page)
 	local out = UI.Button(f, half, 38, "", "glass", nil, function() ns.RoundLeave() end, 13)
 	function f:Refresh(r)
 		head:SetText(title(r)) UI.Fit(head, W - 36, 20, UI.DISPLAY)
-		local extra = r.stake and (r.game ~= "roulette" and ", jeder riskiert nur seinen Einsatz" or ", die Bank verliert höchstens " .. ns.StakeText(r.cap)) or ""
+		local extra = r.stake and (not ns.RoundBank(r.game) and ", jeder riskiert nur seinen Einsatz" or ", die Bank verliert höchstens " .. ns.StakeText(r.cap)) or ""
 		mode:SetText(ns.ModeName(r.game, r.mode) .. extra) UI.Fit(mode, W - 36, 12)
 		local asked = {} for n in pairs(r.asked or {}) do local seated for _, s in ipairs(r.seats) do seated = seated or s.name == n end if not seated then asked[#asked + 1] = n end end
 		table.sort(asked)
@@ -144,10 +144,10 @@ local function buildLobby(page)
 		local big = ns.RoundBig(r.game)
 		for i, w in ipairs(small) do
 			local s, q = r.seats[i], asked[i - #r.seats]
-			w:SetShown(big) w:SetAlpha(s and 1 or q and 0.55 or 0.28)
+			w:SetShown(big and i <= max) w:SetWidth(max <= 10 and W - 32 or 126) w:SetAlpha(s and 1 or q and 0.55 or 0.28)
 			w.av:SetShown(s ~= nil or q ~= nil)
 			if s then w.av:Set(s.name, s.class, s.bot) elseif q then w.av:Set(q, ns.players[q] and ns.players[q].class) end
-			w.n:SetText(s and ns.Short(s.name) .. (i == 1 and r.game == "roulette" and " (Bank)" or "") or q and ns.Short(q) .. " ..." or "frei") UI.Fit(w.n, 94, 11.5)
+			w.n:SetText(s and ns.Short(s.name) .. (i == 1 and ns.RoundBank(r.game) and " (Bank)" or "") or q and ns.Short(q) .. " ..." or "frei") UI.Fit(w.n, 94, 11.5)
 		end
 		for i, w in ipairs(rows) do
 			local s, q = r.seats[i], asked[i - #r.seats]
@@ -391,7 +391,7 @@ local function buildTable(page)
 	end
 	V.seats = seats
 	local status = UI.Text(f, 13, "", C.white, UI.DISPLAY) status:SetPoint("CENTER", f, "TOP", 0, -133)
-	V.boards = { bombe = V.big.bombe(f), lava = V.big.lava(f), roulette = V.big.roulette(f), hoch = highTable(f), tod = deathTable(f), ein = sumTable(f), kniffel = diceTable(f) }
+	V.boards = { bombe = V.big.bombe(f), lava = V.big.lava(f), roulette = V.big.roulette(f), rennen = V.big.rennen(f), black = V.big.black(f), hoch = highTable(f), tod = deathTable(f), ein = sumTable(f), kniffel = diceTable(f) }
 	V.kniffel = V.boards.kniffel
 	local main, act
 	main = UI.Button(f, W - 32 - 53, 44, "Halten", "gold", nil, function() if act then act() end end, 16) main:SetPoint("TOPLEFT", 16, -449)
@@ -507,7 +507,7 @@ local function buildTable(page)
 	function V:Hand() return board and board:Hand() end
 	local function say(text, sound) if board.cap then board.cap:Say(text, sound) end return 1.1 end
 	local SHOW = {
-		draw = function(r, e) return r.game == "hoch" and say("Alle würfeln!") or r.game ~= "kniffel" and say(says(r, e.i, "fängst an", "fängt an")) or 0.3 end,
+		draw = function(r, e) return r.game == "hoch" and say("Alle würfeln!") or (ns.RoundBank(r.game) or r.game == "lava" or r.game == "rennen") and say("Los geht's!") or r.game ~= "kniffel" and say(says(r, e.i, "fängst an", "fängt an")) or 0.3 end,
 		hold = function(r, e) return say(says(r, e.i, "hältst " .. e.snap.val[e.i], "hält " .. e.snap.val[e.i]), "place") end,
 		bust = function(r, e) return say(says(r, e.i, "bist über 21!", "ist über 21!"), "lose") end,
 		dead = function(r, e) return say(says(r, e.i, "bist raus!", "ist raus!"), e.i == r.me and "lose" or "draw") + 0.3 end,
@@ -529,7 +529,7 @@ local function buildTable(page)
 			if pos < #ev or flying > 0 then board:Stop() flying, till = 0, 0 pos = #ev put(r, pos) end
 		end
 		local now = GetTime()
-		if flying > 0 and since and now - since > 6 then flying = 0 end -- ein Wurf ist hängen geblieben
+		if flying > 0 and since and now - since > (board.slow or 6) then flying = 0 end -- ein Wurf ist hängen geblieben
 		while pos < #ev and now >= till and now >= gap do
 			local e = ev[pos + 1]
 			if flying > 0 and not (board.parallel and e.k == "roll") then break end
@@ -594,7 +594,7 @@ function V:Leave()
 	if not r then return end
 	if r.state == "play" and not r.bots and r.S.live[r.me] and GetTime() - sure > 4 then
 		sure = GetTime()
-		if r.game == "roulette" then ns.Fire("NOTICE", (r.me == ns.RoundRules.Bank(r.S) and "Ohne Bank ist Schluss, der Stand zählt." or "Dein Stand mit der Bank zählt.") .. " Nochmal tippen zum Gehen.") return end
+		if ns.RoundBank(r.game) then ns.Fire("NOTICE", (r.me == ns.RoundRules.Bank(r.S) and "Ohne Bank ist Schluss, der Stand zählt." or r.game == "black" and next(r.S.hand) and "Dein Stand zählt, der Einsatz dieser Hand ist weg." or "Dein Stand mit der Bank zählt.") .. " Nochmal tippen zum Gehen.") return end
 		ns.Fire("NOTICE", r.stake and "Wer geht, verliert seine " .. ns.StakeText(r.stake) .. ". Nochmal tippen zum Gehen." or "Die anderen spielen ohne dich weiter. Nochmal tippen zum Gehen.")
 		return
 	end
@@ -686,13 +686,13 @@ local function buildResult(page)
 		sub:SetText(ns.GAME_NAME[r.game] .. ", " .. ns.ModeName(r.game, r.mode)) UI.Fit(sub, W - 30, 12.5)
 		local had = heats(r)
 		local big = ns.RoundBig(r.game)
-		for k, w in ipairs(small) do w:SetShown(big and k <= #r.seats) end
+		for k, w in ipairs(small) do w:SetShown(big and k <= #r.seats) w:SetWidth(#r.seats <= 10 and W - 32 or 126) end
 		for k, e in ipairs(order(r, had)) do
 			local s, w = r.seats[e.i], (big and small or rows)[k]
 			if big then
 				w.av:Set(s.name, s.class, s.bot)
-				w.v:SetText(S.net and V.Amount(r, S.net[e.i]):gsub("Gold", "G"):gsub("Silber", "S"):gsub(" Chips?", "") or S.gone[e.i] and "weg" or S.out[e.i] and "raus" or "Sieg") UI.Fit(w.v, 44, 10.5, UI.DISPLAY, 7)
-				w.n:SetText(nameOf(r, e.i)) UI.Fit(w.n, 80 - math.min(44, w.v:GetStringWidth()), 10.5, nil, 7)
+				w.v:SetText(S.net and V.Amount(r, S.net[e.i]):gsub("Gold", "G"):gsub("Silber", "S"):gsub(" Chips?", "") or S.gone[e.i] and "weg" or r.game == "rennen" and S.val[e.i] .. " P." or S.out[e.i] and "raus" or "Sieg") UI.Fit(w.v, 44, 10.5, UI.DISPLAY, 7)
+				w.n:SetText(nameOf(r, e.i)) UI.Fit(w.n, (#r.seats <= 10 and 208 or 80) - math.min(44, w.v:GetStringWidth()), 10.5, nil, 7)
 			else
 			w.av:Set(s.name, s.class, s.bot)
 			w.n:SetText(nameOf(r, e.i)) UI.Fit(w.n, 120, 13.5)
@@ -702,6 +702,11 @@ local function buildResult(page)
 		for k, w in ipairs(rows) do w:SetShown(not big and k <= #r.seats) end
 		gold:SetText(not r.stake and "" or mine and (#r.seats == 2 and ns.StakeText(r.stake) .. " stehen für dich auf dem Deckel" or "Jeder schuldet dir " .. ns.StakeText(r.stake) .. ", siehe Deckel")
 			or "Deine " .. ns.StakeText(r.stake) .. " an " .. ns.Short(r.seats[first].name) .. " stehen auf dem Deckel")
+		if r.game == "rennen" and r.stake then
+			local part = ns.GoldText(math.floor(r.stake * 100 / #S.win))
+			gold:SetText(#S.win == #r.seats and "Alle gewinnen, keiner zahlt" or mine and "Jeder Verlierer schuldet dir " .. part or #S.win == 1 and "Deine " .. ns.StakeText(r.stake) .. " an " .. ns.Short(r.seats[first].name) .. " stehen auf dem Deckel" or "Du schuldest jedem der " .. #S.win .. " Sieger " .. part)
+		end
+		if own then own = own / ns.RoundUnit(r.game) end
 		if own and r.stake then
 			local bank = ns.RoundRules.Bank(S)
 			gold:SetText(r.me == bank and "Was offen ist, steht bei jedem auf dem Deckel" or own == 0 and "Zwischen dir und der Bank ist nichts offen"

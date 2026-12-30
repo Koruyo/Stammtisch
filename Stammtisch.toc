@@ -45,6 +45,7 @@ UI_Boards2.lua
 UI_Gamble.lua
 UI_Round.lua
 UI_Round2.lua
+UI_Round3.lua
 UI_Chat.lua
 UI_Window.lua
 UI_Test.lua
