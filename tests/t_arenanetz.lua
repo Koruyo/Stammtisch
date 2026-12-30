@@ -107,6 +107,12 @@ return {
 		for k = n + 1, #w.sent do local x = w.sent[k].text if x:find("QW:") then ask = ask + 1 elseif x:find("Q[VKY]:") and w.sent[k].from == "Anna" then tell = tell + 1 end end
 		T.ok(ask <= 20, "gefragt: " .. ask) T.ok(tell <= 10, "geantwortet: " .. tell) same(T, c)
 	end,
+	["Arenafunk: Sind die Letzten auf dem Feld beide weg, bringen die Ausgeschiedenen die Runde zu Ende"] = function(T)
+		local w, c = start(T, 4, 10)
+		for _, x in ipairs(c) do local s = S(x) for i = 1, 2 do s.live[i], s.out[i], s.pos[i], s.due[i] = false, "lava", nil, nil end s.text = nil s:Stamp() end
+		c[3]:Reload() c[4]:Reload()
+		until_(T, w, function() return c[1].ns.round.state == "over" and c[2].ns.round.state == "over" end, 240, "zu Ende") same(T, { c[1], c[2] })
+	end,
 	["Arenafunk: Wer mehrere Züge zurückliegt, holt auf"] = function(T)
 		local w, c = start(T, 5) local on = c[3].ns.OnGroup
 		c[3].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") then return end return on(from, t) end

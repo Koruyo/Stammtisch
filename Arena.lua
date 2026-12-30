@@ -257,7 +257,7 @@ function A.entry(s, i, v, max, t)
 	if s.opt.open then return end
 	if max > SKIP and max <= SKIP + 80 then
 		local j = max - s:SkipSign(0)
-		if j < 1 or j > s.n or not s.due[j] or not s.live[i] or i ~= j and not silent(s, t) then return end
+		if j < 1 or j > s.n or not s.due[j] or s.gone[i] or i ~= j and not silent(s, t) then return end -- auch Ausgeschiedene dürfen, sonst hängt es, wenn die Letzten weg sind
 		s.plan[j], s.due[j], s.shut = NONE, nil, t
 		settled(s, t)
 		return true
