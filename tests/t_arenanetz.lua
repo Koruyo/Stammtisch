@@ -54,7 +54,7 @@ return {
 	end,
 	["Arenafunk: Bevor alle fertig sind, verrät nichts den Plan"] = function(T)
 		local w, c = start(T, 3) local sent = {}
-		for _, f in ipairs({ "TellGroup", "TellGroupNow" }) do local tell = c[1].ns[f] c[1].ns[f] = function(...) sent[#sent + 1] = table.concat({ ... }, ":") return tell(...) end end
+		local tell = c[1].ns.TellGroup c[1].ns.TellGroup = function(...) sent[#sent + 1] = table.concat({ ... }, ":") return tell(...) end
 		local n = #w.rolls c[1].ns.RoundPlan(27) w:Run(6)
 		T.eq(#sent, 0, "keine Nachricht vor dem Aufdecken")
 		for k = n + 1, #w.rolls do T.ok(w.rolls[k].hi >= 100000, "nur das Siegel") end
@@ -73,111 +73,88 @@ return {
 		plan(l, function() return 0 end) turn(T, w, l, 3, 60)
 		if S(c[1]).live[4] then T.eq(c[1].ns.RoundIdle(4), 0) T.ok(c[1].ns.RoundKick(4)) w:Run(2) for i = 1, 3 do T.ok(not S(c[i]).live[4], "raus bei " .. i) end end
 	end,
-	["Arenafunk: Verlorene Nachrichten holt sich jeder nach, auch wenn ihr Absender schon weg ist"] = function(T)
-		for _, cmd in ipairs({ "QK" }) do
-			local w, c = start(T, 4) local on, lost = c[3].ns.OnGroup, 0
-			c[3].ns.OnGroup = function(from, t) if t[1] == cmd and from:find("^Bert") and lost < 2 then lost = lost + 1 return end return on(from, t) end
-			plan(c) turn(T, w, c, 2, 40) T.ok(lost > 0, "ging verloren") same(T, c, cmd)
-			c[3].ns.OnGroup = function(from, t) if t[1] == cmd and from:find("^Bert") then return end return on(from, t) end
-			plan(c) turn(T, w, c, 3, 40) same(T, c, cmd .. " von einem anderen")
-		end
-	end,
-	["Arenafunk: Wer schon fertig ist, hilft den anderen weiter, auch mit geschlossenem Ergebnis"] = function(T)
-		local w, c = start(T, 2, 10) local s = S(c[1])
-		-- Bert steht am Rand, Anna schubst ihn hinunter. Annas Schlüssel geht bei ihm verloren, sie macht das Ergebnis gleich zu
-		for _, x in ipairs(c) do local q = S(x) local me = 1 q.pos[1], q.pos[2] = 3 * q.wide + 5, 3 * q.wide + 6 q.text = nil q:Stamp() end
-		local on, lost = c[2].ns.OnGroup, 0
-		c[2].ns.OnGroup = function(from, t) if t[1] == "QK" and from:find("^Anna") and lost < 1 then lost = lost + 1 return end return on(from, t) end
-		c[1].ns.RoundPlan(60) c[2].ns.RoundPlan(0) until_(T, w, function() return c[1].ns.round.state == "over" end, 20) c[1].ns.RoundClose()
-		w:Run(15) T.eq(lost, 1) T.eq(S(c[2]):Result(), "s1") w:Run(40) booked(T, c) T.ok(math.abs(L.stand(c[1], "Bert") - 10) < 0.001)
-	end,
-	["Arenafunk: Deckt einer auf und ist dann weg, ohne dass sein Nachweis ankam, hängt keiner"] = function(T)
-		for _, n in ipairs({ 2, 4 }) do
-			local w, c = start(T, n, 10)
-			for i = 2, n do local on = c[i].ns.OnGroup c[i].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") and from:find("^Anna") then return end return on(from, t) end end
-			plan(c, function() return 0 end) until_(T, w, function() return S(c[1]).stage ~= "plan" end, 10) w:Run(1) c[1]:Reload()
-			local l = {} for i = 2, n do l[#l + 1] = c[i] end
-			until_(T, w, function() local s = S(c[2]) return s.phase == "over" or not s.live[1] end, 60, "ohne Anna weiter") if n > 2 then same(T, l) end
-		end
-	end,
-	["Arenafunk: Fehlt allen dasselbe, fragt nicht jeder, und die Antwort staut sich nicht"] = function(T)
-		local w, c = start(T, 16)
-		-- keiner hört, was Anna von sich aus schickt, erst ihre dritte Antwort kommt an
-		for i = 2, 16 do local on, n = c[i].ns.OnGroup, 0 c[i].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") and from:find("^Anna") then n = n + 1 if n <= 3 then return end end return on(from, t) end end
-		local n = #w.sent plan(c, function() return 0 end) until_(T, w, function() return S(c[1]).nr == 2 and S(c[9]).nr == 2 end, 60) w:Run(6)
-		local ask, tell = 0, 0
-		for k = n + 1, #w.sent do local x = w.sent[k].text if x:find("QW:") then ask = ask + 1 elseif x:find("Q[KY]:") and w.sent[k].from == "Anna" then tell = tell + 1 end end
-		T.ok(ask <= 30, "gefragt: " .. ask) T.ok(tell <= 10, "geantwortet: " .. tell) same(T, c)
-	end,
 	["Arenafunk: Sind die Letzten auf dem Feld beide weg, bringen die Ausgeschiedenen die Runde zu Ende"] = function(T)
 		local w, c = start(T, 4, 10)
 		for _, x in ipairs(c) do local s = S(x) for i = 1, 2 do s.live[i], s.out[i], s.pos[i], s.due[i] = false, "lava", nil, nil end s.text = nil s:Stamp() end
 		c[3]:Reload() c[4]:Reload()
 		until_(T, w, function() return c[1].ns.round.state == "over" and c[2].ns.round.state == "over" end, 240, "zu Ende") same(T, { c[1], c[2] })
 	end,
-	["Arenafunk: Wer mehrere Züge zurückliegt, holt auf"] = function(T)
-		local w, c = start(T, 5) local on = c[3].ns.OnGroup
-		c[3].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") then return end return on(from, t) end
-		plan(c, function() return 0 end) w:Run(3) T.eq(S(c[3]).nr, 1) T.eq(S(c[1]).nr, 2)
-		plan(c, function() return 0 end) w:Run(36) c[3].ns.OnGroup = on w:Run(8) T.ok(c[3].ns.round, "noch dabei") same(T, c)
+	["Arenafunk: Ein Zug braucht keine einzige Addon-Nachricht, alles steht im Chat"] = function(T)
+		for _, n in ipairs({ 2, 8 }) do
+			local w, c = start(T, n) w:Run(10) local k = #w.sent
+			for _, x in ipairs(c) do x.ns.OnGroup = function() end end
+			plan(c, function() return 0 end) turn(T, w, c, 2, 5) same(T, c)
+			for q = k + 1, #w.sent do T.ok(not w.sent[q].text:find("^Q"), w.sent[q].text) end
+		end
 	end,
-	["Arenafunk: Wer einen anderen Plan aufdeckt, als er verschlossen hat, ist raus"] = function(T)
+	["Arenafunk: Wer einen anderen Plan aufdeckt, als er verschlossen hat, steht still und kann beim zweiten Mal raus"] = function(T)
 		for _, n in ipairs({ 2, 4 }) do
 			local w, c = start(T, n, 10) mid(c)
-			plan(c, function() return 0 end) c[2].ns.round.vow.code = 11
-			until_(T, w, function() return not S(c[1]).live[2] end, 60, "raus") w:Run(2) for i = 1, n do if i ~= 2 then T.eq(S(c[i]).live[2], false) T.ok(c[i].ns.round, "die anderen bleiben") T.ok(S(c[i]).live[i]) end end
+			for k = 1, 2 do
+				plan(c, function() return 0 end) local v = c[2].ns.round.vow v.parts[3] = v.parts[3] % 70000 + 5000
+				turn(T, w, c, k + 1, 40) if k == 1 then mid(c) end local s = S(c[1]) T.eq(s.idle[2], k, "steht still") T.eq(s.ev[#s.ev].plan[2], 0) same(T, c)
+				T.ok(c[1].ns.round and s.live[1])
+			end
+			T.ok(c[1].ns.RoundKick(2)) w:Run(2) for i = 1, n do if i ~= 2 then T.eq(S(c[i]).live[2], false) T.ok(S(c[i]).live[i]) end end
 			if n == 2 then w:Run(40) T.near(L.stand(c[1], "Bert"), 10, 0.001) end
 		end
 	end,
-	["Arenafunk: Wer seinen Nachweis zurückhält und die anderen überspringen will, hält keinen auf"] = function(T)
-		for _, n in ipairs({ 2, 4 }) do
-			local w, c = start(T, n, 10) mid(c) local cheat = c[n]
-			for _, f in ipairs({ "TellGroup", "TellGroupNow" }) do local tell = cheat.ns[f] cheat.ns[f] = function(cmd, ...) if cmd ~= "QK" and cmd ~= "QY" then return tell(cmd, ...) end end end
+	["Arenafunk: Wer nur halb aufdeckt und dazu wild würfelt, schadet nur sich selbst"] = function(T)
+		for _, n in ipairs({ 2, 5 }) do
+			local w, c = start(T, n, 10) mid(c) if n == 5 then for _, x in ipairs(c) do local s = S(x) s.pos[5] = 3 * s.wide + 4 s.text = nil s:Stamp() end end
+			local cheat = c[n] local roll = cheat.env.RandomRoll
+			cheat.env.RandomRoll = function(a, b) if b > 500000 then local q = (b - 500001) % 240000 if q >= 160000 then return end end return roll(a, b) end
 			plan(c, function() return 0 end)
-			for k = 1, 200 do w:Run(0.2) local s = S(cheat) if s and k % 5 == 0 and s.phase == "play" then for i = 1, n - 1 do if s.due[i] then cheat.env.RandomRoll(1, s:SkipSign(i)) end cheat.env.RandomRoll(1, LEAVE + i) end end if not S(c[1]).live[n] then break end end
-			T.ok(not S(c[1]).live[n], "der Betrüger fliegt") for i = 1, n - 1 do T.ok(S(c[i]).live[i], i) T.eq(S(c[1]).idle[i], 0) end
+			for k = 1, 400 do w:Run(0.2) local s = S(c[1]) if s.nr > 1 then break end if k % 5 == 0 then
+				for _, x in ipairs({ 100001, 300001, 500001, 740001, 999999, 1000000 }) do roll(1, x) end
+				for i = 1, n - 1 do roll(1, S(cheat):SkipSign(i)) roll(1, LEAVE + i) end
+			end end
+			T.eq(S(c[1]).nr, 2, "es geht weiter") T.eq(S(c[1]).idle[n], 1) for i = 1, n - 1 do T.ok(c[i].ns.round, "dabei " .. i) T.ok(S(c[i]).live[i]) T.eq(S(c[1]).idle[i], 0) end
+			local l = {} for i = 1, n - 1 do l[i] = c[i] end same(T, l)
 		end
 	end,
 	["Arenafunk: Allein kann keiner einen anderen überspringen, auch nicht bei einem, der gerade lädt"] = function(T)
-		local w, c = start(T, 5) w.hold.Cora = w.now + 12 w:Run(12.5)
-		plan(c, function() return 0 end, 2) w:Run(1)
-		for _ = 1, 3 do c[5].env.RandomRoll(1, S(c[5]):SkipSign(2)) w:Run(0.5) end for i = 1, 5 do T.ok(S(c[i]).due[2], "Bert ist noch dran bei " .. i) end
-		c[2].ns.RoundPlan(0) turn(T, w, c, 2, 20) same(T, c)
+		local w, c = start(T, 5) w.hold.Cora = w.now + 12 w:Run(6)
+		plan({ c[1], c[2], [4] = nil }, function() return 0 end, 2)
+		for _ = 1, 3 do c[5].env.RandomRoll(1, S(c[5]):SkipSign(2)) w:Run(0.5) end w:Run(5) for i = 1, 5 do T.ok(S(c[i]).due[2], "Bert ist noch dran bei " .. i) end
+		plan(c, function() return 0 end) turn(T, w, c, 2, 20) same(T, c)
+	end,
+	["Arenafunk: Eine einzelne Stimme zählt auch nach einem langen Ladebildschirm nicht"] = function(T)
+		local w, c = start(T, 5) plan(c, function() return 0 end, 2) w:Run(12)
+		w.hold.Cora = w.now + 30 w:Run(6) c[1].env.RandomRoll(1, S(c[1]):SkipSign(2)) w:Run(1) c[2].ns.RoundPlan(0) w:Run(24)
+		T.ok(c[3].ns.round, "Cora ist noch dabei") same(T, c)
+	end,
+	["Arenafunk: Ist nur noch einer da, geht es nach langem Warten mit seiner Stimme weiter"] = function(T)
+		local w, c = start(T, 4) w.hold.Bert, w.hold.Cora, w.hold.Dora = w.now + 1e6, w.now + 1e6, w.now + 1e6
+		plan({ c[1] }, function() return 0 end) until_(T, w, function() return S(c[1]).nr == 2 end, 60, "Zug 2") T.eq(S(c[1]).idle[2], 1)
+	end,
+	["Arenafunk: Lädt zu zweit einer beim Zugwechsel, sind sich danach beide einig"] = function(T)
+		for _, load_ in ipairs({ 6, 12, 19, 25 }) do for _, rest in ipairs({ 2, 0.3 }) do
+			local w, c = start(T, 2, 10) mid(c) plan(c, function() return 0 end) until_(T, w, function() return S(c[1]).stage == "open" or S(c[1]).nr == 2 end, 10)
+			w.hold.Anna = w.now + load_
+			for _ = 1, 900 do w:Run(0.1)
+				if c[2].ns.round and c[2].ns.RoundCanPlan() and w.now - S(c[2]).t > 8 then c[2].ns.RoundPlan(0) end
+				if not w.hold.Anna and c[1].ns.round and c[1].ns.RoundCanPlan() and S(c[1]):PlanLeft(w.now) <= rest then c[1].ns.RoundPlan(0) end
+			end
+			w:Run(3) same(T, c, "Laden " .. load_) T.eq(S(c[1]).nr, S(c[2]).nr) T.ok(S(c[1]).nr > 2)
+			w:Run(200) local v = L.stand(c[1], "Bert") + L.stand(c[2], "Anna") T.near(v, 0, 0.001)
+		end end
+	end,
+	["Arenafunk: Geht einer spät im Planen, haben die anderen trotzdem Zeit zum Aufdecken"] = function(T)
+		local w, c = start(T, 3) plan(c, function() return 0 end, 3) w:Run(16) local open = c[2].env.RandomRoll
+		c[2].env.RandomRoll = function(a, b) if b > 500000 then return end return open(a, b) end
+		c[3].ns.RoundLeave() w:Run(1) T.eq(S(c[1]).stage, "open") c[1].env.RandomRoll(1, S(c[1]):SkipSign(2)) w:Run(1)
+		T.eq(S(c[1]).stage, "open", "zu früh übersprungen") T.ok(S(c[1]).due[2])
+	end,
+	["Arenafunk: Im Schlachtzug zählt nur, was alle hören"] = function(T)
+		local w, c = start(T, 8) local got = 0 c[1].ns.OnGroup = function() got = got + 1 end
+		local text = "QX:" .. c[1].ns.round.id .. ":x"
+		for _, chan in ipairs({ "PARTY", "RAID" }) do w.mail[#w.mail + 1] = { at = w.now + 0.1, to = "Anna", ev = { "CHAT_MSG_ADDON", "GPHN4", text, chan, "Bert" } } end
+		w:Run(1) T.eq(got, 1)
 	end,
 	["Arenafunk: Zwei Stimmen reichen, und sie gelten bei allen gleich"] = function(T)
 		local w, c = start(T, 5) plan(c, function() return 0 end, 2) w:Run(1)
 		for _, k in ipairs({ 4, 5 }) do c[k].env.RandomRoll(1, S(c[k]):SkipSign(2)) end w:Run(3) turn(T, w, c, 2, 5) same(T, c)
-	end,
-	["Arenafunk: Der Nachweis geht nur an die halbe Gruppe, trotzdem kommen alle zum selben Ergebnis"] = function(T)
-		local w, c = start(T, 8, 10)
-		for i = 5, 8 do local on = c[i].ns.OnGroup c[i].ns.OnGroup = function(from, t) if from:find("^Anna") and t[1]:find("^Q[KY]") then return end return on(from, t) end end
-		finish(T, w, c) local a = S(c[1]):Result() for i = 2, 8 do T.eq(S(c[i]):Result(), a) end w:Run(60) booked(T, c)
-	end,
-	["Arenafunk: Wer die anderen mit Nachfragen überschüttet, bremst sie nicht aus"] = function(T)
-		local w, c = start(T, 10) for k = 2, 4 do plan(c, function() return 0 end) turn(T, w, c, k, 40) end
-		local s, all = S(c[2]), {} for i = 1, 10 do all[i] = i end all = table.concat(all, ",")
-		local n = #w.sent
-		for k = 1, 27 do c[10].ns.TellGroup("QW", c[1].ns.round.id, (k - 1) % 3 + 1, 2, all) if k % 3 == 0 then w:Run(1) end end
-		T.ok(#w.sent - n < 160, "Nachrichten: " .. #w.sent - n)
-		-- viele Sekunden lang, auch mitten im nächsten Zug
-		local id, cheat, last = c[1].ns.round.id, c[10], 0
-		local function ask() if w.now - last > 1 then last = w.now for k = math.max(1, S(c[2]).nr - 3), S(c[2]).nr do cheat.ns.TellGroup("QW", id, k, 2, all) end end end
-		mid(c) for _ = 1, 100 do ask() w:Run(0.1) end
-		local t, nr = w.now, S(c[2]).nr plan(c, function() return 0 end) for _ = 1, 400 do ask() w:Run(0.1) if S(c[2]).nr > nr then break end end T.ok(w.now - t < 5, "dauerte " .. w.now - t) w:Run(3) same(T, c)
-	end,
-	["Arenafunk: Ein untergeschobener Nachweis wird nicht geglaubt"] = function(T)
-		local w, c = start(T, 4) local on = c[3].ns.OnGroup
-		c[3].ns.OnGroup = function(from, t) if from:find("^Bert") and t[1] == "QK" then return end return on(from, t) end
-		plan(c, function() return 0 end) w:Run(0.6) c[4].ns.TellGroup("QY", c[1].ns.round.id, 1, 2, ("a"):rep(32)) turn(T, w, c, 2, 30) same(T, c)
-	end,
-	["Arenafunk: Kaputte Nachrichten stören nicht"] = function(T)
-		local w, c = start(T, 3) local id = c[1].ns.round.id
-		for _, v in ipairs({ "nan", "-nan", "inf", "1e99", "0", "-1", "1.5", "", "x" }) do for _, cmd in ipairs({ "QK", "QW", "QY" }) do c[3].ns.TellGroup(cmd, id, v, v, v, v) c[3].ns.TellGroup(cmd, id, 1, v, v, v) w:Run(1) end end
-		plan(c) turn(T, w, c, 2, 40) same(T, c)
-	end,
-	["Arenafunk: Fremde in derselben Runde warten nicht aufeinander"] = function(T)
-		local w, c = start(T, 4) for _, p in ipairs({ { 2, 3 }, { 3, 2 } }) do local x, y = c[p[1]], c[p[2]].name local can = x.ns.CanTalk x.ns.CanTalk = function(n) return n ~= y and can(n) end end
-		local t = w.now plan(c) turn(T, w, c, 2, 40) T.ok(w.now - t < 2, "dauerte " .. w.now - t) same(T, c)
 	end,
 	["Arenafunk: Weicht mein Stand ab, bin ich raus, und niemand bucht etwas Falsches"] = function(T)
 		local w, c = start(T, 4, 10) S(c[3]).score[1] = 5 S(c[3]).text = nil S(c[3]):Stamp()
@@ -211,7 +188,7 @@ return {
 	end,
 	["Arenafunk: Die Zeilen der Arena stören den Chat nicht"] = function(T)
 		local w, c = start(T, 2) local s = S(c[1])
-		for _, max in ipairs({ s:SealSign(1), s:SealSign(200001), s:OpenSign(0), s:OpenSign(100), s:SkipSign(2) }) do T.ok(c[1].ns.RoundHides(("Bert würfelt. Ergebnis: 1 (1-%d)"):format(max)), max) end
+		for _, max in ipairs({ s:SealSign(1), s:SealSign(200001), s:OpenSign(1, 1), s:OpenSign(3, 79999), s:SkipSign(2) }) do T.ok(c[1].ns.RoundHides(("Bert würfelt. Ergebnis: 1 (1-%d)"):format(max)), max) end
 		T.ok(not c[1].ns.RoundHides("Bert würfelt. Ergebnis: 1 (1-100)"))
 	end,
 	["Arenafunk: Zu zwanzigst um Gold bis zum Ende"] = function(T)

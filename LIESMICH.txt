@@ -31,7 +31,7 @@ Lava-Arena (2 bis 20): Schubst euch gegenseitig in die Lava. Kein Würfeln, es z
    Ein Tipp auf 2 löscht den zweiten Schritt, einer auf 1 beide. Erst "Fertig" schickt den Plan ab, danach steht er fest.
    Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt, wer mehr rausgeschubst hat, sonst teilen sie sich den Sieg.
    Um Gold zahlt jeder Verlierer einen Einsatz. Wer geht, verliert. Wer zweimal nacheinander nichts plant, kann rausgeworfen werden.
-   Wer aufdeckt, was er nicht verschlossen hat, fliegt nach etwa 20 Sekunden raus.
+   Wer etwas anderes aufdeckt, als er abgegeben hat, bleibt stehen. Auch das zählt als nichts geplant.
    Üben: gegen bis zu 19 Gobbos, leicht oder schwer, ohne Zeitdruck.
    Die Lava-Arena ersetzt den Lavaboden. Alle brauchen für die Arena Version 1.4.
    Pläne sind verschlossen, bis alle fertig sind. Im Chat stehen dabei Zeilen mit großen Zahlen, das Addon blendet sie während der Runde aus.

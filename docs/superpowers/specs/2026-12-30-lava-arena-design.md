@@ -40,12 +40,14 @@ Regeln mit Computerspielern durchgespielt (vorausdenkende, planlose, Eckensteher
 - In Echtzeit steuern: Der Addon-Chat erlaubt auf Dauer etwa eine Nachricht pro Sekunde, und um Gold wäre Schummeln zu leicht.
 
 ## Geheim und fair
-Nach der Prüfung am 30.12.2026 umgebaut: Alles Entscheidende steht im Server-Chat, den alle gleich sehen.
+Nach zwei Prüfungen am 30.12.2026 umgebaut: Alles, was in einem Zug zählt, steht als Würfelzeile im Server-Chat, den alle gleich und in derselben Reihenfolge sehen.
+Addon-Nachrichten braucht ein Zug nicht. Es kann also keine verloren gehen, und keiner kann eine zurückhalten oder nur an einen Teil der Gruppe schicken.
 - Mit „Fertig" setzt das Addon zwei Zahlen in den Chat. Beide folgen aus Plan, geheimem Schlüssel und Stand (SHA-256), die zweite auch aus dem Wurf der ersten.
   Während der Planzeit lässt sich im Addon so kein zweiter Plan finden, der zu beiden passt.
-- Sind alle fertig oder ist die Zeit um, deckt jeder seinen Plan im Chat auf und schickt den Schlüssel an die Gruppe. Den Schlüssel kann jeder nachprüfen und weitergeben.
-- Deckt einer nicht auf, steht er still, beim zweiten Mal in Folge kann er rausgeworfen werden. Passt sein Schlüssel nicht oder fehlt er, ist er nach etwa 20 Sekunden raus.
-- Überspringen und Rauswerfen wegen eines fehlenden Schlüssels braucht mehr als eine Stimme, sobald drei Leute dabei sind.
+- Sind alle fertig oder ist die Zeit um, deckt jeder mit drei Zeilen Schlüssel und Plan auf. Mit der letzten Zeile geht es los.
+- Deckt einer nicht oder falsch auf, steht er still, beim zweiten Mal in Folge kann er rausgeworfen werden.
+- Überspringen braucht zwei verschiedene Stimmen, sobald außer dem Stummen noch zwei dabei sind. Meldet sich kein Zweiter, reicht nach langem Warten einer, der es dreimal sagt.
+- Nach einem Ladebildschirm rechnet das Addon die eigene Planzeit ab dem frühesten möglichen Beginn, damit die anderen nicht schon weiter sind.
 - Weicht der Stand eines Mitspielers von dem der anderen ab, hört er auf und gilt als gegangen. Das Ergebnis kommt von den anderen.
 Bei Verlust einer Nachricht wird sie wiederholt. Grenze: Abgesprochene Spieler können sich weiterhin gegenseitig helfen.
 

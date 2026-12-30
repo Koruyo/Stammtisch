@@ -101,6 +101,7 @@ end
 function K:Drop(i, why, t)
 	local nr, turn, wait = self.nr, self.turn, self.wait
 	self:Gone(i, why)
+	if self.game == "arena" then return end -- die rechnet selbst, siehe Arena.lua
 	if not self.nr or self.nr ~= nr or self.turn ~= turn or self.wait ~= wait then self.t = t end
 end
 
@@ -127,13 +128,12 @@ end
 -- Eine Zeile aus dem Chat: Platz i hat v von 1 bis max. t ist die Uhrzeit dazu. Liefert true, wenn sie etwas bedeutet hat.
 local function entry(self, i, v, max, t, late)
 	if self.phase == "over" or not i then return end
-	self.t = self.t or t
+	self.t, self.clock, self.lag = self.t or t, t, late -- Uhrzeit dieser Zeile, und um wie viel sie falsch sein kann
 	local X = K.MORE[self.game]
-	if X and X.hold and X.hold(self, i, v, max, t, late) then return true end
 	if max > LEAVE and max <= LEAVE + self.n then
 		local j = max - LEAVE
 		if j == i or self.gone[i] or not self.live[j] then return end
-		if X and X.kick then if not self.away[j] and not X.kick(self, j, t, i) then return end
+		if X and X.kick then if not self.away[j] and not X.kick(self, j) then return end
 		elseif not self.away[j] and (not self.due[j] or t - self.t + (self.soft or 0) < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
 		self:Drop(j, "kick", t)
 		return true
@@ -1069,7 +1069,7 @@ end
 function ns.OnGroup(from, t) if grp[t[1]] and t[2] then grp[t[1]](from, unpack(t, 2, 8)) end end
 
 ---------------- Lava-Arena: verschlossene Pläne, siehe Arena.lua
--- r.vow = { nr, code, key, mark }: mein Plan für diesen Zug. Mit dem ersten „Fertig" steht er fest.
+-- r.vow = { nr, code, parts, mark }: mein Plan für diesen Zug. Mit dem ersten „Fertig" steht er fest.
 function ns.RoundCanPlan()
 	local r = ns.round
 	return r ~= nil and r.state == "play" and r.game == "arena" and r.S.phase == "play" and r.S.stage == "plan" and r.S.due[r.me] == true and not (r.vow and r.vow.nr == r.S.nr)
@@ -1080,10 +1080,9 @@ function ns.RoundPlan(code)
 	if not ns.RoundCanPlan() or not r.S:Legal(r.me, code) then return end
 	if r.bots then r.S:Plan(r.me, code, GetTime(), math.random(1000)) over(r) fire() return true end
 	if locked(r) or r.S:PlanLeft(GetTime()) <= 0 then return end
-	local v = { nr = r.S.nr, code = code, key = ns.Fair.Secret() }
-	v.mark = K.ArenaMark(r.id, v.nr, r.me, code, v.key)
-	r.vow, r.vows = v, r.vows or {}
-	r.vows[v.nr] = v
+	local v = { nr = r.S.nr, code = code, parts = K.ArenaParts(code) }
+	v.mark = K.ArenaMark(r.id, v.nr, r.me, v.parts)
+	r.vow = v
 	tend(r)
 	fire()
 	return true
@@ -1096,44 +1095,30 @@ local function astray(r)
 	pcall(RandomRoll, 1, LEAVE)
 	drop("Eure Stände passen nicht mehr zusammen. Die Runde ist für dich beendet." .. (r.stake and " Das Ergebnis kommt von den anderen." or ""))
 end
--- Was gerade zu tun ist: verschließen, aufdecken, Fehlendes nachfragen, für Stumme weitermachen
+-- Was gerade zu tun ist: verschließen, aufdecken, für Stumme weitermachen
 tend = function(r)
 	local S, now, me = r.S, GetTime(), r.me
-	local moved
-	while S:Check(me, now) do moved = true end
 	if S.broken then astray(r) return end
-	if moved then over(r) fire() end
 	if r.state ~= "play" or r.left or not S.live[me] and not next(S.live) or ns.CommLocked() then return end
 	local v = r.vow and r.vow.nr == S.nr and r.vow
-	local lost = S:Missing()
 	-- eine Zeile in den Chat, nach fünf Sekunden noch einmal, falls sie nie ankam
-	local function line(max) if r.lined ~= max or now - r.linedAt > 5 then r.lined, r.linedAt = max, now pcall(RandomRoll, 1, max) end end
+	r.lined = r.lined or {}
+	local function line(max) if now - (r.lined[max] or -9) > 5 then r.lined[max] = now pcall(RandomRoll, 1, max) end end
 	if S.due[me] then
 		if S.stage == "plan" then
 			if v then line(S:SealSign(S.num[me] and S:Num(v.mark, S.salt[me]) or S:Num(v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
-		elseif S.stage == "open" and v then
-			if not v.open then v.open, v.sign = true, S:Print() ns.TellGroupNow("QK", r.id, v.nr, v.key, v.sign) S:Proof(v.nr, me, v.key, true) end
-			line(S:OpenSign(v.code))
-		end
+		elseif v then
+			for k = 1, 3 do if not (S.part[me] and S.part[me][k]) then line(S:OpenSign(k, v.parts[k])) end end
+		else line(S:SkipSign(me)) end -- nach dem Neuladen weiß ich meinen Plan nicht mehr
 	end
 	if S.gone[me] then return end
-	if #lost > 0 then
-		if r.lack ~= S.nr then r.lack, r.lackAt, r.lacks, r.waits = S.nr, now, 0, 0 end
-		-- Einer fragt für alle: Wer schon jemanden dasselbe fragen hörte, wartet (siehe QW)
-		if now - r.lackAt > 2.5 + (me - 1) * 0.15 then r.lackAt, r.lacks = now, r.lacks + 1 ns.TellGroup("QW", r.id, S.nr, r.lacks, table.concat(lost, ",")) end
-	end
 	-- der Reihe nach, damit es nicht alle zugleich tun
 	local rank = 0
 	for i = 1, me - 1 do if not S.gone[i] and not S.away[i] and not S.due[i] then rank = rank + 1 end end
-	if S.stage == "check" then
-		if #lost == 0 then return end
-		local ahead for _, e in ipairs(S.later) do if e[2] and e[3] >= K.SEALED then ahead = true end end
-		if ahead then if now - S.t > 45 then astray(r) end return end
-		if now - S.t > 20 + rank * 0.5 then for _, i in ipairs(lost) do if i ~= me then line(LEAVE + i) return end end end
-	elseif S:SkipIn(now) + rank * 1.5 < 0 then
-		local who = {}
-		for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end
-		if now - (r.skipAt or 0) > 5 then r.skipAt = now for _, i in ipairs(who) do pcall(RandomRoll, 1, S:SkipSign(i)) end end
+	if S:SkipIn(now) + rank * 0.5 < 0 and now - (r.skipAt or 0) > 5 then
+		r.skipAt = now
+		local who = {} for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end
+		for _, i in ipairs(who) do pcall(RandomRoll, 1, S:SkipSign(i)) end
 	end
 end
 ns.On("ROUNDSTART", function(r)
@@ -1141,62 +1126,6 @@ ns.On("ROUNDSTART", function(r)
 	local t t = C_Timer.NewTicker(0.5, function() if ns.round ~= r or r.state ~= "play" then t:Cancel() return end tend(r) end)
 end)
 ns.On("ROLLSEEN", function() local r = ns.round if r and r.game == "arena" and not r.bots and r.state == "play" then tend(r) end end)
-local arenas = {} -- [Kennung] = Runde: Auch wer fertig ist und das Ergebnis zugemacht hat, hilft denen, die noch einen Nachweis brauchen
-ns.On("ROUNDSTART", function(r) if r.game == "arena" and not r.bots then arenas[r.id] = r end end)
-local function whole(x) x = tonumber(x) return x and x % 1 == 0 and x >= 1 and x < 1000 and x or nil end
--- Wer mit mir spielt, wird auch gehört, wenn wir uns sonst nicht kennen
-function ns.InArena(name) local r = ns.round return r ~= nil and r.game == "arena" and r.S ~= nil and seatOf(r, name) ~= nil end
-local function inArena(from, id, nr) local r = ns.round nr = whole(nr) if r and r.id == id and r.game == "arena" and r.S and r.state == "play" and nr then return r, seatOf(r, from), nr end end
-function grp.QK(from, id, nr, key, sign)
-	local r, i, n = inArena(from, id, nr)
-	if i and i ~= r.me and ns.Fair.IsSecret(key) then r.S:Proof(n, i, key, true, sign) tend(r) end
-end
--- Einem fehlt etwas: Sein Besitzer schickt es noch einmal. Hilft das nicht, geben andere weiter, was sie haben.
-local function helps(r) -- nicht mehr als zwei Hilfen in fünf Sekunden, sonst bliebe Eigenes in der Schlange stecken
-	local l, now = r.helps or {}, GetTime() r.helps = l
-	while l[1] and now - l[1] > 5 do table.remove(l, 1) end
-	if #l >= 2 then return end
-	l[#l + 1] = now
-	return true
-end
-function grp.QW(from, id, nr, try, list)
-	local r, n = arenas[id], whole(nr)
-	local i = r and r.S and n and seatOf(r, from)
-	if not i or i == r.me then return end
-	try = whole(try) or 0
-	local want = {} for _, j in ipairs(ns.Split(list or "", ",")) do j = whole(j) if j and r.seats[j] then want[j] = true end end
-	-- er fragt schon für mich mit. Das verschiebt meine Frage höchstens fünfmal je Zug.
-	if ns.round == r and r.state == "play" and n == r.S.nr then
-		local all, miss = true, r.S:Missing() for _, j in ipairs(miss) do all = all and want[j] end
-		if r.lack ~= n then r.lack, r.lacks, r.lackAt, r.waits = n, 0, r.lackAt or 0, 0 end
-		if all and #miss > 0 and (r.waits or 0) < 5 then r.waits, r.lackAt, r.lacks = (r.waits or 0) + 1, GetTime(), math.max(r.lacks, math.min(try, r.lacks + 1)) end
-	end
-	r.sent = r.sent or {}
-	local v = r.vows and r.vows[n]
-	if want[r.me] and v and v.open and GetTime() - (v.again or 0) > 3 and (n == r.S.nr or helps(r)) then v.again = GetTime() ns.TellGroupNow("QK", id, n, v.key, v.sign) end
-	if try < 2 then return end
-	local rank = 0 for j = 1, r.me - 1 do if j ~= i and not r.S.gone[j] then rank = rank + 1 end end
-	for j in pairs(want) do
-		if j ~= r.me and r.S.keys[n] and r.S.keys[n][j] then
-			C_Timer.After(rank * 0.6, function()
-				local tag = n .. "." .. j
-				if GetTime() - (r.sent[tag] or 0) < 3 or not helps(r) then return end
-				r.sent[tag] = GetTime()
-				ns.TellGroup("QY", id, n, j, r.S.keys[n][j])
-			end)
-		end
-	end
-end
--- weitergegeben: nur annehmen, was nachweislich passt
-function grp.QY(from, id, nr, j, key)
-	local a, n = arenas[id], whole(nr)
-	j = whole(j)
-	if not a or not a.S or not n or not j or not a.seats[j] or not seatOf(a, from) or not ns.Fair.IsSecret(key) then return end
-	local known = a.S.keys[n] and a.S.keys[n][j]
-	if known == key then a.sent = a.sent or {} a.sent[n .. "." .. j] = GetTime() end
-	local r = inArena(from, id, n)
-	if r and j ~= r.me and not known and r.S:Proof(n, j, key) then tend(r) end
-end
 
 ---------------------------------------------------------------- Chatfenster
 -- Ziel, Feld, Einsatz, „bereit", „ich gehe", „raus mit Platz n" sind keine Würfe. Zu zwanzigst wäre der Chat sonst voll davon.

@@ -55,8 +55,7 @@ end
 local function enqueue(prefix, m, first)
 	if m.chan == "GUILD" and not IsInGuild() then return end
 	local q = queues[prefix].q
-	if m.front then table.insert(q, 1, m)
-	elseif first or m.chan == "GROUP" then -- vor alles, was wartet, aber hinter die anderen an die Gruppe, auch Bestätigungen: Von neunzehn hören sie nie auf
+	if first or m.chan == "GROUP" then -- vor alles, was wartet, aber hinter die anderen an die Gruppe, auch Bestätigungen: Von neunzehn hören sie nie auf
 		local at = 1 for i, o in ipairs(q) do if o.chan == "GROUP" then at = i + 1 end end
 		table.insert(q, at, m)
 	else table.insert(q, m) end
@@ -86,11 +85,6 @@ function ns.ShoutChat(text, logged) if guildTag then enqueue(CHAT, { chan = "GUI
 function ns.TellGroup(...)
 	local text = table.concat({ ... }, ":")
 	enqueue(GAME, { chan = "GROUP", build = function() return IsInGroup() and text or nil end })
-end
--- vor alles andere, auch vor Hilfen für andere: Darauf warten alle
-function ns.TellGroupNow(...)
-	local text = table.concat({ ... }, ":")
-	enqueue(GAME, { chan = "GROUP", front = true, build = function() return IsInGroup() and text or nil end })
 end
 
 ---------------------------------------------------------------- Zuverlässige Nachrichten an einen Spieler
@@ -676,7 +670,8 @@ local function onMessage(prefix, text, chan, sender)
 	sender = ns.Full(sender)
 	if not sender then return end
 	if GROUPS[chan] then
-		if prefix == GAME and not ns.IsMe(sender) and (ns.CanTalk(sender) or text:find("^Q[KWY]:") and ns.InArena(sender)) then ns.OnGroup(sender, ns.Split(text, ":")) end
+		if chan ~= groupChan() then return end -- im Schlachtzug hört PARTY nur die eigene Untergruppe
+		if prefix == GAME and not ns.IsMe(sender) and ns.CanTalk(sender) then ns.OnGroup(sender, ns.Split(text, ":")) end
 		return
 	end
 	if chan == "GUILD" then

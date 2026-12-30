@@ -95,6 +95,19 @@ return {
 			end
 		end
 	end,
+	["Arena: Einen Punkt bekommt nur, wer wirklich in diese Richtung geschoben hat"] = function(T)
+		local K = rules() local wide, floor = 7, {} for y = 1, 5 do for x = 1, 5 do floor[y * wide + x + 1] = true end end
+		local function z(x, y) return y * wide + x + 1 end
+		-- 1 und 2 schubsen 3 genau gegeneinander, 4 schubst 5 von oben, und 5 schiebt 3 mit nach unten in die Lava
+		local new, by = K.ArenaStep({ z(2, 5), z(4, 5), z(3, 5), z(3, 3), z(3, 4) }, { 6, 8, 0, 7, 0 }, floor, wide, 5)
+		T.ok(not floor[new[3]], "3 fällt") T.eq(table.concat(by[3], ","), "4")
+		-- zwei von links, einer von rechts gibt es nicht. Links und oben zugleich: beide zählen
+		new, by = K.ArenaStep({ z(4, 5), z(5, 4), z(5, 5) }, { 6, 7, 0 }, floor, wide, 3)
+		T.ok(not floor[new[3]]) table.sort(by[3]) T.eq(table.concat(by[3], ","), "1,2")
+		-- links gegen rechts hebt sich auf, der von oben schiebt allein
+		new, by = K.ArenaStep({ z(2, 5), z(4, 5), z(3, 4), z(3, 5) }, { 6, 8, 7, 0 }, floor, wide, 4)
+		T.ok(not floor[new[4]]) T.eq(table.concat(by[4], ","), "3")
+	end,
 	["Gobbos: Schwere schlagen leichte klar"] = function(T)
 		local K = rules() local won, n = 0, 40
 		for k = 1, n do
