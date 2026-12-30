@@ -10,8 +10,8 @@ local H = V.help
 local nameOf, show, mouse = H.nameOf, H.show, H.mouse
 local FX = UI.FX
 local SUN = UI.hex("ffd65c")
-local PW, PH = 264, 196 -- Piste
-local LEFT, CELL = 22, (264 - 22 - 24) / 24 -- Startlinie und Breite eines Felds, rechts bleibt Platz für die Wagen im Ziel
+local PW, PH, CROWD = 264, 186, 20 -- Piste und Tribüne darüber
+local LEFT, CELL = 32, (264 - 32 - 32) / 24 -- Startlinie und Breite eines Felds, rechts bleibt Platz für die Wagen im Ziel
 local BUMP, OIL, TURBO = 7, 8, 9
 local OPENING, HIT, DRIVE, REST = 1.1, 0.5, 1.1, 0.5 -- Sekunden: Karten zeigen, rempeln, fahren, stehen
 local function pick(t, c) local k = c - 1 t:SetTexCoord(k % 5 * 204 / 1024, (k % 5 * 204 + 204) / 1024, math.floor(k / 5) / 2, (math.floor(k / 5) + 1) / 2) end
@@ -25,14 +25,15 @@ function V.big.rallye(tab)
 	local run, stale, time, n, lane = 0, false, 0, 2, 98
 	local chosen, nr, grab, peek = nil, 0, nil, nil
 
-	local track = UI.Frame(bd, PW, PH) track:SetPoint("TOP", 0, -62) track.ground = "dark" track:EnableMouse(true)
+	local track = UI.Frame(bd, PW, PH) track:SetPoint("TOP", 0, -62 - CROWD) track.ground = "dark" track:EnableMouse(true)
 	bd.track = track
 	local L0 = track:GetFrameLevel()
 	UI.Tex(track, "gr_piste", "BACKGROUND", 0):SetAllPoints()
+	local crowd = UI.Tex(track, "gr_tribuene", "BACKGROUND", 0) crowd:SetSize(PW, CROWD) crowd:SetPoint("BOTTOM", track, "TOP") crowd:SetTexCoord(0, 0.62, 0, 1)
 	local marks = {}
 	for k = 0, 23 do marks[k] = UI.Tex(track, nil, "BACKGROUND", 1, 1, 1, 1, k % 6 == 0 and 0.22 or 0.07) marks[k]:SetSize(k == 0 and 2 or 1, PH) marks[k]:SetPoint("LEFT", LEFT + k * CELL, 0) end
 	for k = 1, 3 do local t = UI.Text(track, 8, k * 6, C.white) t:SetPoint("BOTTOM", track, "BOTTOMLEFT", LEFT + k * 6 * CELL, 1) t:SetAlpha(0.4) end
-	local goal = UI.Tex(track, "gr_ziel", "BACKGROUND", 2) goal:SetSize(16, PH) goal:SetPoint("LEFT", LEFT + 24 * CELL - 8, 0)
+	local goal = UI.Tex(track, "gr_ziel", "BACKGROUND", 2) goal:SetSize(16, PH) goal:SetTexCoord(0, 1, 22 / 256, 1) goal:SetPoint("LEFT", LEFT + 24 * CELL - 8, 0)
 	local rows, own = {}, UI.Tex(track, nil, "BACKGROUND", 2, SUN[1], SUN[2], SUN[3], 0.16)
 	for k = 1, 19 do rows[k] = UI.Tex(track, nil, "BACKGROUND", 3, 1, 1, 1, 0.13) rows[k]:SetSize(PW, 1) end
 	local frame = UI.Frame(track, PW + 4, PH + 4) frame:SetPoint("CENTER") frame:SetFrameLevel(L0 + 24) frame:EnableMouse(false)
@@ -40,18 +41,15 @@ function V.big.rallye(tab)
 	local bits = UI.Flying(track, L0 + 22)
 
 	-- Bahn i von oben, Feld p. Koordinaten von der Mitte der Piste
-	local function spot(i, p) return -PW / 2 + LEFT + math.min(p, 26) * CELL, PH / 2 - (i - 0.5) * lane end
+	local function spot(i, p) return -PW / 2 + LEFT + (p > 24 and 24 + math.min(1, (p - 24) * 0.1) or p) * CELL, PH / 2 - (i - 0.5) * lane end
 	bd.At = spot
 	local oils = {}
 	local function oil(s)
 		for _, t in pairs(oils) do t:Hide() end
 		for q in pairs(s.oil or {}) do
 			local t = oils[q] or UI.Tex(track, "gr_oel", "BORDER", 0) oils[q] = t
-			t:SetSize(CELL * 2, PH) -- quer über alle Bahnen, damit jeder sieht, dass es ihn trifft
-			t:SetTexCoord(0, 1, 0, 1) t:SetSize(CELL * 1.9, math.min(PH, 60)) t:SetPoint("CENTER", track, "CENTER", -PW / 2 + LEFT + q * CELL, 0) t:SetAlpha(0.9) t:Show()
-			t.line = t.line or UI.Tex(track, nil, "BORDER", -1, 0.05, 0.03, 0.1, 0.55) t.line:SetSize(CELL * 0.8, PH) t.line:SetPoint("CENTER", t, "CENTER") t.line:SetShown(true)
+			t:SetSize(CELL * 1.2, PH) t:SetPoint("CENTER", track, "CENTER", -PW / 2 + LEFT + q * CELL, 0) t:SetAlpha(0.85) t:Show() -- quer über alle Bahnen, damit jeder sieht, dass es ihn trifft
 		end
-		for _, t in pairs(oils) do t.line:SetShown(t:IsShown()) end
 	end
 	for i = 1, 20 do
 		local m = UI.Frame(track, 48, 24) m:EnableMouse(false) m:Hide()
@@ -65,15 +63,23 @@ function V.big.rallye(tab)
 		bd.cars[i] = m
 	end
 	local size = 40
-	local function put(m, x, y, rot) m.x, m.y = x, y m:SetPoint("CENTER", track, "CENTER", x, y + size * 0.06) m.body:SetRotation(rot or 0) m.crew:SetRotation(rot or 0) end
+	local function put(m, x, y, rot)
+		m.x, m.y = x, y
+		-- die Karte steht vor dem Wagen, nahe am Ziel dahinter. Bei schmalen Bahnen abwechselnd versetzt, damit man alle lesen kann
+		local w = m.card.w or 0
+		local d = size / 2 + 1 + w / 2 + (m.far and w + 1 or 0)
+		m.card:SetPoint("CENTER", m, "CENTER", x + d + w / 2 > PW / 2 and -d or d, 0)
+		m:SetPoint("CENTER", track, "CENTER", x, y + size * 0.06) m.body:SetRotation(rot or 0) m.crew:SetRotation(rot or 0)
+	end
 	local function dress(m, r, i)
 		local a, b, c = UI.ClassColor(r.seats[i].class)
+		m.far = lane < 17 and i % 2 == 0
 		m:SetSize(size, size / 2) m:SetFrameLevel(L0 + 2 + math.min(18, i)) m:SetAlpha(1)
 		m.body:SetVertexColor(a, b, c, 1)
 		if i == r.me then a, b, c = SUN[1], SUN[2], SUN[3] end
 		m.glow:SetSize(size * 1.5, size * 1.1) m.glow:SetVertexColor(a, b, c, i == r.me and 0.85 or 0.3)
 		m.fire:SetSize(size * 0.45, size * 0.45) m.fire:SetPoint("CENTER", m, "LEFT", 0, -size * 0.06)
-		local z = math.max(17, math.min(30, lane * 0.8)) m.card:SetSize(z * 0.8, z) m.card:SetPoint("LEFT", m, "RIGHT", 1, 0) m.card:Hide()
+		local z = math.max(17, math.min(30, lane * 0.8)) m.card:SetSize(z * 0.8, z) m.card.w = z * 0.8 m.card:Hide()
 		m.name:SetShown(lane >= 22) m.name:SetText(nameOf(r, i)) UI.Fit(m.name, 70, 8.5, nil, 7)
 		m.name:SetPoint("TOPLEFT", track, "TOPLEFT", 3, -(i - 1) * lane - 2) m.name:SetAlpha(i == r.me and 1 or 0.6)
 	end
@@ -83,7 +89,7 @@ function V.big.rallye(tab)
 	local cw = (W - 32 - 8 * 3) / 9
 	local ch = cw * 1.255
 	bd.hand = hand
-	local shelf = UI.Frame(bd, W - 32, 52) shelf:SetPoint("TOP", 0, -264)
+	local shelf = UI.Frame(bd, W - 32, 52) shelf:SetPoint("TOP", 0, -274)
 	for c = 1, 9 do
 		local b = UI.Frame(shelf, cw, ch, "Button") b:SetPoint("TOPLEFT", (c - 1) * (cw + 3), -6)
 		b.glow = UI.Tex(b, "glow", "BACKGROUND", 0, SUN[1], SUN[2], SUN[3], 1) b.glow:SetBlendMode("ADD") b.glow:SetSize(cw * 2.1, ch * 1.9) b.glow:SetPoint("CENTER") b.glow:Hide()
@@ -95,7 +101,7 @@ function V.big.rallye(tab)
 		hand[c] = b
 	end
 	local fly = UI.Tex(frame, "gr_rallyekarten", "OVERLAY", 7) fly:SetSize(cw * 1.5, ch * 1.5) fly:Hide()
-	local info = UI.Text(bd, 12.5, "", C.white) info:SetPoint("CENTER", bd, "TOP", 0, -346)
+	local info = UI.Text(bd, 12.5, "", C.white) info:SetPoint("CENTER", bd, "TOP", 0, -352)
 	bd.info = info
 	local over = UI.Frame(bd, PW, 40) over:SetPoint("TOP", 0, 39) over:SetFrameLevel(L0 + 30)
 	local cap = H.caption(over, "runderallye")
@@ -173,7 +179,7 @@ function V.big.rallye(tab)
 	local function field(r)
 		n = #r.seats
 		lane = PH / n
-		size = math.max(23, math.min(64, lane * 1.7))
+		size = math.max(23, math.min(58, lane * 1.7))
 		for k, t in ipairs(rows) do t:SetShown(k < n) t:SetPoint("TOP", 0, -k * lane) end
 		own:SetSize(PW, lane) own:SetPoint("TOP", 0, -(r.me - 1) * lane)
 		for i, m in ipairs(bd.cars) do if r.seats[i] then dress(m, r, i) else m.name:Hide() end m:Hide() end

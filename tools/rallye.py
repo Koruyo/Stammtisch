@@ -40,7 +40,8 @@ for _ in range(260):
     x, y, r = rng.integers(0, w), rng.integers(2, h - 3), rng.integers(1, 3)
     c = rng.uniform(0.75, 1.45); im[max(0, y - r):y + r, x:x + r + 1, :3] *= c
 save(Image.fromarray(im.clip(0, 255).astype("uint8")), "gr_piste")
-save(png(64, 64, '<path d="M8 36 Q4 22 20 22 Q26 8 40 16 Q58 14 56 30 Q64 44 46 48 Q34 60 24 50 Q10 50 8 36 Z" fill="#0c0a14" opacity=".94"/><path d="M18 34 Q22 24 34 26 Q46 24 48 32" fill="none" stroke="#8f6cff" stroke-width="4" opacity=".75" stroke-linecap="round"/><path d="M24 40 Q32 36 42 40" fill="none" stroke="#4fd8c0" stroke-width="3.4" opacity=".7" stroke-linecap="round"/>'), "gr_oel")
+oil = png(64, 256, "".join(f'<path d="M{20 + (k * 7) % 5} {k * 16 - 8} Q{2 + k * 5 % 9} {k * 16} {8 + k * 3 % 7} {k * 16 + 8} H{56 - k * 3 % 7} Q{62 - k * 5 % 9} {k * 16} {44 - k % 5} {k * 16 - 8} Z" fill="#0c0a14" stroke="#0c0a14" stroke-width="6"/>' for k in range(17)) + "".join(f'<path d="M{20 + k % 3 * 3} {k * 37 + 8} q9 12 1 26" fill="none" stroke="#8f6cff" stroke-width="4" opacity=".7" stroke-linecap="round"/><path d="M{34 + k % 2 * 4} {k * 37 + 14} q7 9 0 18" fill="none" stroke="#4fd8c0" stroke-width="3.2" opacity=".6" stroke-linecap="round"/>' for k in range(7)))
+save(oil, "gr_oel")
 
 # Karten: fünf nebeneinander, zwei Reihen. 1 bis 6, Rempler, Öl, Turbo, Rückseite
 COL = ["#3fa65a", "#58b24a", "#c6b02e", "#e39a26", "#e2702a", "#d8402f", "#8a4fd0", "#30303f", "#2f7fe0"]
