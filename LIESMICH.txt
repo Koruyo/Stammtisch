@@ -40,6 +40,7 @@ Lügenbecher (2 bis 8): Nimm den Becher mit der Maus, schüttle ihn und lass los
    Wer nicht schüttelt, nichts ansagt oder nicht aufdeckt, verliert selbst einen Würfel.
 Alle drei kannst du allein gegen Gobbos üben, leicht oder schwer, ohne Zeitdruck. Pläne und Würfel sind verschlossen, bis alle fertig sind.
 Um Gold zahlt jeder Verlierer einen Einsatz, mehrere Sieger teilen. Wer geht, verliert.
+1.5.1 behebt einen seltenen Fehler beim Blackjack: Nach einem Neuladen konnte eine Buchung im Deckel fehlen.
 
 Neu in 1.4
 Lava-Arena (2 bis 20): Schubst euch gegenseitig in die Lava. Kein Würfeln, es zählt, wer die anderen besser einschätzt.

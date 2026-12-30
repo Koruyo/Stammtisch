@@ -96,10 +96,11 @@ function K:Give()
 	for i = 1, self.n do local l = self.hand[i] t[#t + 1] = l and self.bet[i] .. ":" .. table.concat(l, ",") or "-" end
 	return FATE + 1 + 2 * (ns.DiceSeed(table.concat(t, ".")) % 20000) + (self.stage == "draw" and 1 or 0)
 end
--- So viel hat Platz i am Ende mindestens, auch wenn ihm ab jetzt alles misslingt und er nichts mehr tut
+-- So viel hat Platz i am Ende mindestens, auch wenn ihm ab jetzt alles misslingt und er nichts mehr tut. Beim Blackjack kommt eine Hand dazu, und zwar
+-- verdoppelt: Würfelt er nach dem Neuladen von Hand genau dieses Zeichen, zählt es bei den anderen.
 function K:Low(i)
 	if self.game == "black" then
-		if i ~= K.Bank(self) then return self.net[i] - (self.hand[i] and (self.due[i] and 4 or 2 * self.bet[i]) or 0) - 2 end
+		if i ~= K.Bank(self) then return self.net[i] - (self.hand[i] and (self.due[i] and 4 or 2 * self.bet[i]) or 0) - 4 end
 		local n = self.net[i] for _, l in pairs(self.hand) do n = n - (P(l) > 21 and 0 or 4) end
 		return n
 	end

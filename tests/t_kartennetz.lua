@@ -165,6 +165,26 @@ return {
 		end
 		T.eq(n, 3)
 	end,
+	["Neu geladen vor dem Austeilen, dann von Hand das Zeichen zum Verdoppeln gewürfelt: Die Buchung kommt trotzdem an"] = function(T)
+		local n = 0
+		for seed = 1, 20 do
+			math.randomseed(seed) local w, c = group(3) start(T, w, c, "black", "3", 10, 300) local A = c[1].ns.round local id = A.id T.eq(A.S.stage, "deal")
+			local me for i, s in ipairs(A.seats) do if s.name == "Bert" then me = i end end
+			c[2]:Reload() w:Run(3) c[1].ns.RoundDeal() w:Run(2)
+			if A.S.due[me] then
+				c[2].env.RandomRoll(1, A.S:Sign(2, me)) w:Run(2) T.eq(A.S.bet[me], 2)
+				for k = 1, 700 do for _, i in ipairs({ 1, 3 }) do act(c[i]) if k % 10 == 0 and c[i].ns.round then c[i].ns.RoundKickAll() end end w:Run(0.5) if A.state == "over" then break end end
+				T.eq(A.state, "over") T.eq(A.S.net[me], -4) w:Run(120)
+				T.near(stand(c[2], "Anna"), -20, 1e-9, "zwei Einsätze") agree(T, c) n = n + 1 if n == 3 then break end
+			end
+		end
+		T.eq(n, 3)
+	end,
+	["Neu geladen: Mehr als eine verdoppelte Hand glaubt keiner, auch wenn es alle melden"] = function(T)
+		math.randomseed(1) local w, c = group(3) start(T, w, c, "black", "3", 10, 300) local id, me = c[1].ns.round.id for i, s in ipairs(c[1].ns.round.seats) do if s.name == "Bert" then me = i end end
+		c[2]:Reload() w:Run(3) local net = { 0, 0, 0 } net[1], net[me] = 5, -5 for _, i in ipairs({ 1, 3 }) do c[i].ns.Tell("Bert", "QE", id, "n" .. table.concat(net, ".")) end w:Run(5) T.eq(c[2].ns.Mine().rounds[id].win, nil)
+		net[1], net[me] = 4, -4 for _, i in ipairs({ 1, 3 }) do c[i].ns.Tell("Bert", "QE", id, "n" .. table.concat(net, ".")) end w:Run(5) T.ok(c[2].ns.Mine().rounds[id].win)
+	end,
 	["Neu geladen und dann eine neue Runde: Die alte ist damit aufgegeben"] = function(T)
 		math.randomseed(2) local w, c = group(5) c[1].ns.RoundOpen("black", "5", 1000, 30000) w:Run(2)
 		for i = 2, 3 do c[i].ns.Accept((next(c[i].ns.incoming)), true) w:Run(0.3) end w:Run(9) c[1].ns.RoundStart() w:Run(8) local A = c[1].ns.round T.eq(A.state, "play")
