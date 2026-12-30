@@ -2,22 +2,16 @@
 -- Über das Ausscheiden entscheidet nie ein Wurf. Zufällig sind nur Startplätze und Risse, und die Risse sieht jeder einen Zug vorher.
 local _, ns = ...
 local K = ns.RoundRules
-local A = {}
-K.MORE.arena = A
 
 ns.GAME_NAME.arena = "Lava-Arena"
 ns.MODES.arena = { { id = "n", name = "Zwei Schritte" } }
 
 -- Ein Plan ist eine Zahl: erster Schritt mal zehn plus zweiter. 0 stehen, 1 bis 4 laufen (oben, rechts, unten, links), 5 bis 8 schubsen, 9 festhalten
-local HOLD, NONE = 9, 100 -- NONE: nichts geplant
-K.HOLD, K.NONE = HOLD, NONE
+local HOLD, NONE = 9, K.NONE
+K.HOLD = HOLD
+local X = { codes = 100, cut = 792, time = 15, first = 3, show = 6 } -- siehe Geheim.lua
+K.Sealed("arena", X)
 local DX, DY = { 0, 1, 0, -1 }, { -1, 0, 1, 0 }
-local PLAN, SHOW, GRACE, SHUT = 15, 6, 8, 14 -- Sekunden: planen, dazu das Ansehen des letzten Zugs. So lange nach Ablauf und nach dem Aufdecken der anderen warten sie auf einen Stummen
-K.PLANTIME = PLAN
--- Zeichen im Chat. Jeder Zug hat andere Zahlen, damit eine verspätete Zeile nicht im nächsten zählt.
-local SEAL, SPAN, OPEN, PART, SKIP = 100000, 200000, 500000, 80000, 2100
-local CUT = 792 -- im dritten Teil steckt auch der Plan: PART reicht für 101 mal CUT
-function K.ArenaSign(max) return max > SEAL and max <= OPEN + 6 * PART end
 local living = K.Living
 local function sign(x) return x > 0 and 1 or x < 0 and -1 or 0 end
 
@@ -26,15 +20,7 @@ function K.ArenaXY(s, c) return (c - 1) % s.wide, math.floor((c - 1) / s.wide) e
 local XY = K.ArenaXY
 local function ring(s, c) local x, y = XY(s, c) local m = (s.size + 1) / 2 return math.max(math.abs(x - m), math.abs(y - m)) end
 
--- Zufall aus den Zahlen des Servers
-local function dice(s, what)
-	local h = (ns.DiceSeed(table.concat({ s.id, what, s.nr }, ".")) * 50021 + s.luck) % 2147483646 + 1
-	local function step() h = (h * 48271 + math.floor(h / 4099)) % 2147483647 return h end
-	for _ = 1, 4 do step() end
-	return function(n) return math.floor(step() / 2147483647 * n) + 1 end
-end
-local function mix(l, roll) for k = #l, 2, -1 do local q = roll(k) l[k], l[q] = l[q], l[k] end return l end
-local function stir(s, v) s.luck = (s.luck * 48271 + v) % 2147483647 end
+local dice, mix = K.Lots, K.Mix
 
 -- Ein Schritt für alle. pos[i]: Zelle, act[i]: was Platz i tut, wide: Breite samt Rahmen, floor: heile Platten.
 -- Liefert die neuen Zellen und, wer wen geschubst hat: by[i] = Liste. hit[i]: wen Platz i getroffen hat
@@ -128,20 +114,9 @@ local function crack(s)
 	table.sort(l, function(a, b) return by[a] > by[b] end)
 	s.crack = {}
 	for k = 1, math.min(#l, s.size - 2) do s.crack[l[k]] = true end
-	s.text = nil s:Stamp() -- im Lauf des Zugs ändert sich manches, verglichen wird der Anfang
 end
--- Nach einem Ladebildschirm kommt alles Verpasste auf einmal an. Dann weiß ich nur, wann der Abschnitt frühestens (t) und spätestens (seen) begann.
--- Meine eigene Zeit rechne ich ab dem frühesten, für andere weiter mache ich erst ab dem spätesten Zeitpunkt.
-local function stage(s, what, t)
-	s.stage, s.seen, s.shut = what, t, nil
-	s.least = math.max(s.least or 0, t - (s.lag or 0)) s.t = s.least
-end
-local function plan(s, t)
-	s.nr, s.num, s.seal, s.salt, s.part, s.asks, s.plan, s.due = s.nr + 1, {}, {}, {}, {}, {}, {}, {}
-	stage(s, "plan", t)
-	for _, i in ipairs(living(s)) do s.due[i] = true end
-end
-function A.begin(s)
+local function plan(s, t) K.NextPlan(s, t) crack(s) s:Stamp() end
+function X.begin(s)
 	local n = s.n
 	s.size = n <= 5 and 5 or n <= 10 and 6 or 7
 	s.wide = s.size + 2
@@ -159,15 +134,14 @@ function A.begin(s)
 	mix(l, roll)
 	local off = roll(#edge)
 	for k, i in ipairs(l) do s.pos[i] = edge[(off + math.floor((k - 1) * #edge / n)) % #edge + 1] end
-	plan(s, s.t) crack(s)
+	plan(s, s.t)
 	s:Push("arena", nil, { nr = 1 })
 end
 
--- Darf Platz i das planen?
-function K:Legal(i, code)
-	if type(code) ~= "number" or code % 1 ~= 0 or code < 0 or code > 99 then return false end
+-- Zweimal hintereinander festhalten geht nicht
+function X.legal(s, i, code)
 	local a, b = math.floor(code / 10), code % 10
-	return not (a == HOLD and (b == HOLD or self.grip[i]))
+	return not (a == HOLD and (b == HOLD or s.grip[i]))
 end
 local function finish(s, l)
 	local best, list = -1, {}
@@ -175,7 +149,7 @@ local function finish(s, l)
 	table.sort(list)
 	s:Win(list)
 end
-local function resolve(s, t)
+function X.resolve(s, t)
 	local e = { nr = s.nr, plan = {}, steps = {}, drown = {}, sunk = {}, start = {} }
 	local before -- wer vor dem letzten Fallen noch da war
 	for i, c in pairs(s.pos) do e.start[i] = c end
@@ -209,143 +183,17 @@ local function resolve(s, t)
 		for _, i in ipairs(before) do if not s.floor[s.pos[i]] then drop(i, e.drown) end end
 	end
 	local l = living(s)
-	if #l > 1 then plan(s, t) crack(s) else s.due, s.crack = {}, {} end
+	if #l > 1 then plan(s, t) else s.due, s.crack = {}, {} end
 	s:Push("turn", nil, e)
 	if #l <= 1 then finish(s, #l == 1 and l or before) return end
 end
 
--- Beim Üben liegt alles offen: Plan direkt eintragen
-function K:Plan(i, code, t, v)
-	if self.phase ~= "play" or self.stage ~= "plan" or not self.due[i] or code ~= NONE and not self:Legal(i, code) then return end
-	self.plan[i], self.due[i] = code, nil
-	stir(self, v or 1)
-	self:Push("ready", i)
-	if not next(self.due) then resolve(self, t) end
-	return true
-end
-
----------------------------------------------------------------- Geheime Pläne
--- 1. plan: Jeder versiegelt seinen Plan mit zwei Zahlen im Chat. Beide folgen aus Plan, geheimem Schlüssel und Stand, die zweite auch aus dem Wurf
--- der ersten. So lässt sich kein zweiter Plan finden, der auch passt. 2. open: Stehen alle, deckt jeder mit drei Zeilen Schlüssel und Plan auf.
--- Steht die letzte, geht es los. Passt der Schlüssel nicht, zählt der Plan nicht.
--- Alles, was zählt, steht im Chat. Den sehen alle gleich und in derselben Reihenfolge, darum kommen auch alle zum selben Ergebnis.
-function K:Stamp()
-	local s = self
-	if s.text then return end
-	local t = { s.id, s.nr, s.luck }
+-- Stand am Anfang des Zugs, zum Vergleichen
+function X.text(s, t)
 	for i = 1, s.n do t[#t + 1] = s.pos[i] and s.pos[i] .. (s.grip[i] and "h" or "") .. s.score[i] or "-" end
 	for y = 1, s.size do for x = 1, s.size do local c = y * s.wide + x + 1 t[#t + 1] = s.floor[c] and (s.crack[c] and 2 or 1) or 0 end end
-	s.text, s.stamp = table.concat(t, "."), nil
 end
-local function base(s) s.stamp = s.stamp or ns.Fair.Sha(s.text) return s.stamp end
-function K:Num(mark, salt) return tonumber(ns.Fair.Sha(mark .. base(self) .. (salt or "")):sub(1, 8), 16) % SPAN + 1 end
-function K:SealSign(num) return SEAL + self.nr % 2 * SPAN + num end
-function K:OpenSign(k, q) return OPEN + (self.nr % 2 * 3 + k - 1) * PART + q end
-function K:SkipSign(j) return SKIP + self.nr % 2 * 40 + (self.stage == "open" and 20 or 0) + j end
-function K.ArenaMark(id, nr, i, parts) return ns.Fair.Mark(table.concat({ id, nr, i, parts[1], parts[2], parts[3] }, ":")) end
--- Schlüssel in drei Teilen, im dritten steckt der Plan
-function K.ArenaParts(code)
-	local h = ns.Fair.Sha(ns.Fair.Secret())
-	local function n(k, max) return tonumber(h:sub(k * 8 - 7, k * 8), 16) % max end
-	return { n(1, PART) + 1, n(2, PART) + 1, code * CUT + n(3, CUT) + 1 }
-end
-local function proves(s, i)
-	local m = K.ArenaMark(s.id, s.nr, i, s.part[i])
-	return s:Num(m) == s.num[i] and s:Num(m, s.salt[i]) == s.seal[i]
-end
--- Sekunden, bis die eigene Zeit zum Planen um ist
-function K:PlanLeft(t) return self.stage == "plan" and PLAN + (self.nr == 1 and 3 or SHOW) - (t - self.t) or 0 end
--- So lange darf ein Abschnitt dauern, dann machen die anderen für einen Stummen weiter
-local function limit(s) return s.stage == "plan" and PLAN + (s.nr == 1 and 3 or SHOW) + GRACE or SHUT end
-function K:SkipIn(t) return limit(self) - (t - math.max(self.seen, self.shut or 0)) end
--- Darf Platz i den Platz j überspringen? Sich selbst immer. Sonst braucht es zwei verschiedene Stimmen, dann ist keine Uhr im Spiel.
--- Ist außer den beiden keiner mehr dabei, entscheidet die Uhr, fünf Sekunden früher, weil sie nicht ganz gleich läuft.
--- Meldet sich kein Zweiter, reicht einer, der es dreimal sagt und lange genug gewartet hat.
-local function allowed(s, i, j, t)
-	if i == j then return true end
-	local l, n, all = s.asks[j] or {}, 0, 0
-	s.asks[j] = l l[i] = (l[i] or 0) + 1
-	for k = 1, s.n do if k ~= j and not s.gone[k] then all = all + 1 if l[k] then n = n + 1 end end end
-	if n >= 2 then return true end
-	if all >= 2 then return l[i] >= 3 and t - (s.lag or 0) - s.seen >= limit(s) + 5 end
-	if t - s.t < limit(s) - 5 then return false end
-	s.least = math.max(s.least, s.t + limit(s) - 5) -- früher kann der nächste Abschnitt nicht begonnen haben
-	return true
-end
-
-local function reveal(s, t)
-	local n, off = 0, {}
-	for _, i in ipairs(living(s)) do if s.plan[i] and s.plan[i] ~= NONE then n = n + 1 if not proves(s, i) then off[#off + 1] = i end end end
-	-- Passt es bei den meisten nicht, liegt es an mir: Mein Stand ist ein anderer. Bei einem oder zweien glaube ich das nicht.
-	if #off >= 2 and #off * 2 > n then s.broken = true return end
-	for _, i in ipairs(off) do s.plan[i] = NONE end
-	resolve(s, t)
-end
-local function settled(s, t)
-	if next(s.due) or s.broken then return end
-	if s.stage == "plan" then
-		stage(s, "open", t) s.asks = {}
-		for _, i in ipairs(living(s)) do if s.seal[i] then s.due[i] = true end end
-		if next(s.due) then return end
-	end
-	reveal(s, t)
-end
--- Eine einzelne Stimme gilt erst nach langem Warten. Wer gerade geladen hat, weiß nicht, wie lange die anderen schon warten.
--- Schickt der Abstimmende aber schon Zeichen aus dem nächsten Abschnitt, hat sie bei ihm gegolten. Dann gilt sie auch hier.
-local function follow(s, i, max, t)
-	local p, there = s.nr % 2, nil
-	local function within(from, n) return max > from and max <= from + n end
-	if s.stage == "plan" then there = within(OPEN + p * 3 * PART, 3 * PART) or within(SKIP + p * 40 + 20, 20)
-	else there = within(SEAL + (1 - p) * SPAN, SPAN) or within(SKIP + (1 - p) * 40, 20) end
-	if not there or s.gone[i] or t - s.t < limit(s) + 5 or not next(s.due) then return end
-	for j in pairs(s.due) do if j == i or ((s.asks[j] or {})[i] or 0) < 3 then return end end
-	for _, j in ipairs(living(s)) do if s.due[j] then s.plan[j], s.due[j] = NONE, nil end end
-	s.least = math.max(s.least, s.t + limit(s) + 5)
-	settled(s, t)
-end
-function A.entry(s, i, v, max, t)
-	if s.opt.open or s.broken then return end
-	follow(s, i, max, t)
-	if s.phase == "over" or s.broken then return end
-	if max > SKIP and max <= SKIP + 80 then
-		local j = max - s:SkipSign(0)
-		if j < 1 or j > s.n or not s.due[j] or s.gone[i] then return end -- auch Ausgeschiedene dürfen, sonst hängt es, wenn die Letzten weg sind
-		if not allowed(s, i, j, t) then return end
-		s.plan[j], s.due[j] = NONE, nil
-		if s.stage == "open" then s.shut = t end
-		settled(s, t)
-		return true
-	end
-	if not s.due[i] then return end
-	if s.stage == "plan" then
-		local q = max - s:SealSign(0)
-		if q < 1 or q > SPAN then return end
-		if q == s.num[i] then return end -- dieselbe Zeile noch einmal
-		stir(s, v)
-		if not s.num[i] then s.num[i], s.salt[i] = q, v return true end
-		s.seal[i], s.due[i] = q, nil
-		s:Push("ready", i)
-	else
-		local q = max - s:OpenSign(1, 0)
-		if q < 1 or q > 3 * PART then return end
-		local k = math.ceil(q / PART) q = q - (k - 1) * PART
-		local l = s.part[i] or {} s.part[i] = l
-		if l[k] or k == 3 and q > NONE * CUT then return end
-		l[k] = q
-		stir(s, v)
-		if not (l[1] and l[2] and l[3]) then return true end
-		s.plan[i], s.due[i] = math.floor((l[3] - 1) / CUT), nil
-	end
-	settled(s, t)
-	return true
-end
--- Rauswurf: wer zwei Züge lang nichts geplant oder nicht richtig aufgedeckt hat
-function A.kick(s, j) return (s.idle[j] or 0) >= 2 end
-function A.gone(s, i)
-	s.pos[i], s.num[i], s.seal[i], s.part[i], s.plan[i] = nil, nil, nil, nil, nil
-	if K.Last(s) or s.phase ~= "play" then return end
-	if s.opt.open then if not next(s.due) then resolve(s, s.t) end else settled(s, s.clock or s.t) end
-end
+function X.gone(s, i) s.pos[i] = nil end
 
 ---------------------------------------------------------------- Gobbos zum Üben
 local function plans(s, i)

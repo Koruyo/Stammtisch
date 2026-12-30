@@ -101,7 +101,7 @@ end
 function K:Drop(i, why, t)
 	local nr, turn, wait = self.nr, self.turn, self.wait
 	self:Gone(i, why)
-	if self.game == "arena" then return end -- die rechnet selbst, siehe Arena.lua
+	if K.SEALED[self.game] then return end -- die rechnen selbst, siehe Geheim.lua
 	if not self.nr or self.nr ~= nr or self.turn ~= turn or self.wait ~= wait then self.t = t end
 end
 
@@ -264,7 +264,7 @@ function ns.RoundLive() local r = ns.round return r ~= nil and r.state ~= "over"
 function ns.RoundRolls() return ns.RoundLive() and not ns.round.bots end
 function ns.RoundMine()
 	local r = ns.round
-	if r and r.game == "arena" then return ns.RoundCanPlan() end -- aufdecken macht das Addon allein
+	if r and K.SEALED[r.game] and r.S and r.S.stage ~= "say" then return ns.RoundCanPlan() end -- aufdecken macht das Addon allein
 	return r and r.state == "play" and r.S.due[r.me] or false
 end
 
@@ -607,7 +607,7 @@ function ns.RoundHold() if ns.RoundCanHold() and not locked(ns.round) then retur
 -- Wie lange noch, bis Platz i rausgeworfen werden darf? nil, wenn er gar nicht dran ist
 function ns.RoundIdle(i)
 	local r = ns.round
-	if r and r.game == "arena" then return r.state == "play" and not r.bots and i ~= r.me and r.S.live[i] and not r.S.gone[r.me] and r.S.idle[i] >= 2 and 0 or nil end -- sonst geht es ohne ihn weiter
+	if r and K.SEALED[r.game] then return r.state == "play" and not r.bots and i ~= r.me and r.S.live[i] and not r.S.gone[r.me] and r.S.idle[i] >= 2 and 0 or nil end -- sonst geht es ohne ihn weiter
 	if not r or r.state ~= "play" or r.bots or i == r.me or not r.S.due[i] or r.S.gone[r.me] then return end
 	return math.max(0, K.Idle(r.game) - (GetTime() - r.S.t))
 end
@@ -1075,11 +1075,11 @@ function grp.QS(from, id, rev, try, p, n, list)
 end
 function ns.OnGroup(from, t) if grp[t[1]] and t[2] then grp[t[1]](from, unpack(t, 2, 8)) end end
 
----------------- Lava-Arena: verschlossene Pläne, siehe Arena.lua
+---------------- Verschlossene Pläne, siehe Geheim.lua
 -- r.vow = { nr, code, parts, mark }: mein Plan für diesen Zug. Mit dem ersten „Fertig" steht er fest.
 function ns.RoundCanPlan()
 	local r = ns.round
-	return r ~= nil and r.state == "play" and r.game == "arena" and r.S.phase == "play" and r.S.stage == "plan" and r.S.due[r.me] == true and not (r.vow and r.vow.nr == r.S.nr)
+	return r ~= nil and r.state == "play" and K.SEALED[r.game] ~= nil and r.S.phase == "play" and r.S.stage == "plan" and r.S.due[r.me] == true and not (r.vow and r.vow.nr == r.S.nr)
 end
 local tend
 function ns.RoundPlan(code)
@@ -1087,8 +1087,8 @@ function ns.RoundPlan(code)
 	if not ns.RoundCanPlan() or not r.S:Legal(r.me, code) then return end
 	if r.bots then r.S:Plan(r.me, code, GetTime(), math.random(1000)) over(r) fire() return true end
 	if locked(r) or r.S:PlanLeft(GetTime()) <= 0 then return end
-	local v = { nr = r.S.nr, code = code, parts = K.ArenaParts(code) }
-	v.mark = K.ArenaMark(r.id, v.nr, r.me, v.parts)
+	local v = { nr = r.S.nr, code = code, parts = K.SealParts(r.game, code) }
+	v.mark = K.SealMark(r.id, v.nr, r.me, v.parts)
 	r.vow = v
 	tend(r)
 	fire()
@@ -1129,10 +1129,10 @@ tend = function(r)
 	end
 end
 ns.On("ROUNDSTART", function(r)
-	if r.game ~= "arena" or r.bots then return end
+	if not K.SEALED[r.game] or r.bots then return end
 	local t t = C_Timer.NewTicker(0.5, function() if ns.round ~= r or r.state ~= "play" then t:Cancel() return end tend(r) end)
 end)
-ns.On("ROLLSEEN", function() local r = ns.round if r and r.game == "arena" and not r.bots and r.state == "play" then tend(r) end end)
+ns.On("ROLLSEEN", function() local r = ns.round if r and K.SEALED[r.game] and not r.bots and r.state == "play" then tend(r) end end)
 
 ---------------------------------------------------------------- Chatfenster
 -- Ziel, Feld, Einsatz, „bereit", „ich gehe", „raus mit Platz n" sind keine Würfe. Zu zwanzigst wäre der Chat sonst voll davon.
@@ -1141,7 +1141,7 @@ function ns.RoundHides(text)
 	if not r or r.bots or not BIG[r.game] then return false end
 	local who, _, lo, max = ns.Roll.Parse(text)
 	if not who or lo ~= 1 or not seatOf(r, ns.Full(who)) then return false end
-	return max > K.AT and max <= K.AT + 2 * K.PASS or max >= LEAVE and max <= READY + 6000 or r.game == "arena" and K.ArenaSign(max)
+	return max > K.AT and max <= K.AT + 2 * K.PASS or max >= LEAVE and max <= READY + 6000 or K.SealRange(r.game, max) or false
 end
 local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 if addFilter then pcall(addFilter, "CHAT_MSG_SYSTEM", function(_, _, text) return ns.RoundHides(text) end) end

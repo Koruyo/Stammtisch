@@ -315,7 +315,7 @@ function V.big.arena(tab)
 		if cap.at then return "" end -- der Hinweis steht an derselben Stelle
 		if ns.RoundCanPlan() then
 			if r.bots then return "Plane zwei Schritte" end
-			return "Plane zwei Schritte: noch " .. math.max(0, math.min(K.PLANTIME, math.ceil(S:PlanLeft(GetTime())))) .. " s"
+			return "Plane zwei Schritte: noch " .. math.max(0, math.min(S:PlanTime(), math.ceil(S:PlanLeft(GetTime())))) .. " s"
 		end
 		if S.stage ~= "plan" then return "Alle decken auf ..." end
 		return H.missing(r, "%s noch planen", r.me)

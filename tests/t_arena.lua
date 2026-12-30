@@ -80,8 +80,8 @@ return {
 	end,
 	["Arena: Zwei Züge lang nichts geplant, dann darf man rausgeworfen werden. Absichtlich stehen zählt nicht"] = function(T)
 		local s = new(rules(), 3) put(s, { { 2, 2 }, { 3, 3 }, { 4, 4 } })
-		s:Plan(1, 100, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2001, 9))
-		s:Plan(1, 100, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2003, 9)) T.ok(s:Entry(2, 1, 2001, 9)) T.ok(not s.live[1])
+		s:Plan(1, 1000, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2001, 9))
+		s:Plan(1, 1000, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2003, 9)) T.ok(s:Entry(2, 1, 2001, 9)) T.ok(not s.live[1])
 	end,
 	["Gobbos: Leichte laufen nie von selbst in die Lava, solange es anders geht"] = function(T)
 		local K = rules()

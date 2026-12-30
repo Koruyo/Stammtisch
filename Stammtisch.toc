@@ -28,6 +28,7 @@ Match.lua
 Round.lua
 Round2.lua
 Round3.lua
+Geheim.lua
 Arena.lua
 Trade.lua
 Probe.lua
