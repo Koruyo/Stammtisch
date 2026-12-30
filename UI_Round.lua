@@ -11,7 +11,7 @@ UI.RoundView = V
 
 local TEXT = {
 	bombe = "Wirf sie jemandem zu, bevor sie hochgeht.",
-	arena = "Plant geheim zwei Schritte und schubst euch in die Lava.",
+	arena = "Plant geheim und schubst euch in die Lava.",
 	roulette = "Alle setzen, du bist die Bank und drehst.",
 	rennen = "Setz auf einen Gobbo. Der schnellste gewinnt.",
 	black = "Näher an 21 als du? Du bist die Bank und gibst.",
@@ -57,8 +57,8 @@ local function buildIdle(page)
 		if g ~= "arena" then for k, m in ipairs(ns.MODES[g]) do if m.id == ns.db.opts.mode[g] then segs[g]:Select(k, true) end end end -- die Seite zu zweit stellt dasselbe ein
 		for k, c in pairs(cards) do c.on:SetShown(k == g) c:SetAlpha(k == g and 1 or 0.72) segs[k]:SetShown(k == g) end
 		hint:SetText("Bis zu " .. ns.RoundMax(g) .. " Leute. " .. TEXT[g]) UI.Fit(hint, W - 40, 11.5)
-		V.count:SetShown(g == "arena") bots:SetWidth(g == "arena" and W - 32 - 92 or W - 32) bots:ClearAllPoints() bots:SetPoint("TOPLEFT", 16, -384)
-		bots:Text(g == "arena" and V.count:Text() or ns.RoundBig(g) and g ~= "black" and "Üben gegen sieben Gobbos" or "Üben gegen drei Gobbos")
+		V.count:SetShown(g == "arena") V.count.go:Text(V.count:Text()) bots:SetShown(g ~= "arena")
+		bots:Text(ns.RoundBig(g) and g ~= "black" and "Üben gegen sieben Gobbos" or "Üben gegen drei Gobbos")
 		row:SetShown(g ~= "kniffel")
 		label()
 	end
@@ -72,7 +72,7 @@ local function buildIdle(page)
 		local z = 26
 		for k = 1, math.min(2, #list) do local p = UI.Piece(b, z, list[k]) p:SetPoint("CENTER", (k - (math.min(2, #list) + 1) / 2) * (z + 2), 7) end
 		local n = UI.Text(b, 11.5, ns.GAME_NAME[g], C.title) n:SetPoint("CENTER", b, "BOTTOM", 0, 9) UI.Fit(n, w - 8, 11.5, nil, 7)
-		b:SetScript("OnClick", function() ns.Sound("tap") pick(g) end)
+		b:SetScript("OnClick", function() ns.Sound("tap") sel = g f:Refresh() end)
 		cards[g] = b
 		local names = {} for k, m in ipairs(ns.MODES[g]) do names[k] = m.name end
 		if g == "arena" then names = { "Gobbos leicht", "Gobbos schwer" } end -- in der Gruppe gibt es nur eine Art, hier geht es ums Üben
@@ -92,15 +92,17 @@ local function buildIdle(page)
 	end, 18)
 	go:SetPoint("TOP", 0, -332)
 	row.changed = function() if sel then label() end end
-	bots = UI.Button(f, W - 32, 38, "Üben gegen drei Gobbos", "glass", "bot", function()
+	local function practise()
 		ns.RoundBots(sel, ns.db.opts.mode[sel], ns.Probe2.on and sel ~= "kniffel" and row:Get() or nil, sel == "arena" and { n = V.count.n, hard = ns.db.opts.arenaHard } or nil)
-	end, 14)
+	end
+	bots = UI.Button(f, W - 32, 38, "Üben gegen drei Gobbos", "glass", "bot", practise, 14) bots:SetPoint("TOP", 0, -384)
 	-- wie viele Gobbos in der Lava-Arena mitspielen
-	local count = UI.Frame(f, 86, 38) count:SetPoint("TOPRIGHT", -16, -384) V.count = count
+	local count = UI.Frame(f, W - 32, 38) count:SetPoint("TOP", 0, -384) V.count = count
+	count.go = UI.Button(count, W - 32 - 92, 38, "Üben", "glass", "bot", practise, 14) count.go:SetPoint("LEFT")
 	count.n = ns.db.opts.arenaBots or 4
 	function count:Text() self.n = math.max(1, math.min(self.n, ns.RoundBotsMax())) return self.n == 1 and "Üben gegen einen Gobbo" or "Üben gegen " .. self.n .. " Gobbos" end
-	local function more(d) count.n = count.n + d bots:Text(count:Text()) ns.db.opts.arenaBots = count.n end
-	count.less = UI.Button(count, 40, 38, nil, "glass", "minus", function() more(-1) end) count.less:SetPoint("LEFT")
+	local function more(d) count.n = count.n + d count.go:Text(count:Text()) ns.db.opts.arenaBots = count.n end
+	count.less = UI.Button(count, 40, 38, nil, "glass", "minus", function() more(-1) end) count.less:SetPoint("RIGHT", -46, 0)
 	count.more = UI.Button(count, 40, 38, nil, "glass", "plus", function() more(1) end) count.more:SetPoint("RIGHT")
 	local who = UI.Text(f, 11.5, "", SAND) who:SetPoint("TOP", 0, -432) who:SetWordWrap(true) who:SetWidth(W - 40)
 	function f:Refresh()
@@ -111,7 +113,7 @@ local function buildIdle(page)
 			if n and not ns.IsMe(n) then if ns.CanTalk(n) and ns.Supports(n, 4) then l[#l + 1] = ns.Short(n) else other = other + 1 end end
 		end
 		who:SetText(#l > 4 and #l .. " aus deiner Gruppe können mitspielen." or #l > 0 and "Dabei sein können: " .. table.concat(l, ", ") or other > 0 and "In deiner Gruppe hat noch niemand Stammtisch 1.4, oder ihr kennt euch nicht aus Gilde oder Freundesliste."
-			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
+			or ns.Probe2.on and "Testmodus: Die Gobbos spielen auch um gespieltes Gold." or sel == "arena" and "Ihr müsst in einer Gruppe sein. Jeder plant für sich, dann passiert alles zugleich." or "Ihr müsst in einer Gruppe sein. Jeder wirft selbst, alle sehen die Würfe im Chat.")
 	end
 	f:SetScript("OnShow", function() own = false f:Refresh() end)
 	pick(cards[ns.db.opts.roundGame or ""] and ns.db.opts.roundGame or "arena")
@@ -127,13 +129,13 @@ local function buildLobby(page)
 	f.small = small
 	for i = 1, 20 do -- große Runden: zwei Spalten
 		local r = UI.Panel(f, 126, 24, 8) r:SetPoint("TOPLEFT", 16 + math.floor((i - 1) / 10) * 130, -98 - (i - 1) % 10 * 26)
-		r.av = UI.Avatar(r, 20) r.av:SetPoint("LEFT", 3, 0)
+		r.av = UI.Avatar(r, 20):Face() r.av:SetPoint("LEFT", 3, 0)
 		r.n = UI.Text(r, 11.5, "", C.white, UI.TEXT, "LEFT") r.n:SetPoint("LEFT", 28, 0)
 		small[i] = r
 	end
 	for i = 1, 5 do
 		local r = UI.Panel(f, W - 32, 46, 14) r:SetPoint("TOP", 0, -100 - (i - 1) * 51)
-		r.av = UI.Avatar(r, 34) r.av:SetPoint("LEFT", 8, 0)
+		r.av = UI.Avatar(r, 34):Face() r.av:SetPoint("LEFT", 8, 0)
 		r.n = UI.Text(r, 14, "", C.white, UI.TEXT, "LEFT") r.n:SetPoint("LEFT", 52, 0)
 		r.s = UI.Text(r, 11.5, "", SAND, UI.TEXT, "RIGHT") r.s:SetPoint("RIGHT", -14, 0)
 		rows[i] = r
@@ -393,7 +395,7 @@ local function buildTable(page)
 	V.x = {}
 	for i = 1, 5 do
 		local s = UI.Frame(f, 52, 76, "Button")
-		s.av = UI.Avatar(s, 38) s.av:SetPoint("TOP", 0, 0)
+		s.av = UI.Avatar(s, 38):Face() s.av:SetPoint("TOP", 0, 0)
 		s.n = UI.Text(s, 10, "", C.white) s.n:SetPoint("TOP", 0, -41)
 		s.v = UI.Text(s, 13, "", C.gold, UI.DISPLAY) s.v:SetPoint("TOP", 0, -54)
 		s:SetScript("OnClick", function() local r = ns.round if r and r.state == "play" and r.game == "kniffel" and r.seats[i] then ns.Sound("tap") V.boards.kniffel:Pick(r, i) end end)
@@ -626,7 +628,7 @@ local function buildResult(page)
 	for i = 1, 5 do
 		local r = UI.Panel(f, W - 32, 40, 12) r:SetPoint("TOP", 0, -126 - (i - 1) * 45)
 		r.nr = UI.Text(r, 15, i .. ".", C.gold, UI.DISPLAY) r.nr:SetPoint("LEFT", 12, 0)
-		r.av = UI.Avatar(r, 30) r.av:SetPoint("LEFT", 34, 0)
+		r.av = UI.Avatar(r, 30):Face() r.av:SetPoint("LEFT", 34, 0)
 		r.n = UI.Text(r, 13.5, "", C.white, UI.TEXT, "LEFT") r.n:SetPoint("LEFT", 73, 0)
 		r.v = UI.Text(r, 14, "", C.gold, UI.DISPLAY, "RIGHT") r.v:SetPoint("RIGHT", -14, 0)
 		rows[i] = r
@@ -636,7 +638,7 @@ local function buildResult(page)
 	for i = 1, 20 do
 		local r = UI.Panel(f, 126, 22, 7) r:SetPoint("TOPLEFT", 16 + math.floor((i - 1) / 10) * 130, -122 - (i - 1) % 10 * 23.6)
 		r.nr = UI.Text(r, 10, i .. ".", C.gold, UI.TEXT, "RIGHT") r.nr:SetPoint("RIGHT", r, "LEFT", 19, 0)
-		r.av = UI.Avatar(r, 18) r.av:SetPoint("LEFT", 21, 0)
+		r.av = UI.Avatar(r, 18):Face() r.av:SetPoint("LEFT", 21, 0)
 		r.n = UI.Text(r, 10.5, "", C.white, UI.TEXT, "LEFT") r.n:SetPoint("LEFT", 42, 0)
 		r.v = UI.Text(r, 10.5, "", C.gold, UI.DISPLAY, "RIGHT") r.v:SetPoint("RIGHT", -5, 0)
 		small[i] = r

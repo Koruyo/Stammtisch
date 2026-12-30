@@ -546,6 +546,26 @@ end
 
 ---------------------------------------------------------------- Avatar mit Klassenfarbe
 local C_RIM = hex("20242f")
+-- In den Spielen zeigen die Köpfe das Gesicht der Spielfigur. Das geht nur bei mir und bei Leuten aus der Gruppe, die in der Nähe sind.
+local faces = setmetatable({}, { __mode = "k" })
+local function unitOf(name)
+	if not SetPortraitTexture or not name then return end
+	local u = ns.IsMe(name) and "player" or ns.Roll.Unit(name)
+	if not u then return end
+	if u ~= "player" then
+		local ok, near = pcall(UnitIsVisible, u)
+		if not ok or ns.Secret(near) or not near then return end
+	end
+	return u
+end
+local function look(only) -- wer ist in Sicht gekommen oder verschwunden? only: neues Gesicht für diese Einheit
+	for f in pairs(faces) do
+		if f.who and f:IsVisible() and (only and f.unit == only or unitOf(f.who[1]) ~= f.unit) then f.unit = nil f:Set(unpack(f.who, 1, 3)) end
+	end
+end
+ns.Event("UNIT_PORTRAIT_UPDATE", function(u) look(u) end)
+ns.Event("GROUP_ROSTER_UPDATE", function() for f in pairs(faces) do f.unit = nil end for f in pairs(faces) do if f.who and f:IsVisible() then f:Set(unpack(f.who, 1, 3)) end end end)
+C_Timer.NewTicker(2, function() look() end)
 function UI.Avatar(parent, size)
 	local f = UI.Frame(parent, size, size)
 	f.ground = "dark" -- der Buchstabe steht auf der Klassenfarbe
@@ -560,6 +580,17 @@ function UI.Avatar(parent, size)
 	f.pic:SetPoint("BOTTOMRIGHT", -size * 0.08, size * 0.08)
 	f.edge = UI.Tex(f, "iconframe2", "OVERLAY", 1)
 	f.edge:SetAllPoints()
+	-- für die Spiele: Gesicht der Figur und ein kräftiger Ring in der Klassenfarbe
+	function f:Face()
+		if f.face then return f end
+		f.face = true faces[f] = true
+		f.band = UI.Tex(f, "round", "BACKGROUND", 1) f.band:SetPoint("CENTER") f.band:SetSize(size * 1.06, size * 1.06)
+		f.photo = UI.Tex(f, nil, "ARTWORK", 1) f.photo:SetAllPoints(f.pic) f.photo:Hide() -- eigenes Feld: Das Gesicht lädt später nach
+		UI.Round(f, f.photo, "mask")
+		for _, t in ipairs({ f.fill, f.pic }) do t:SetPoint("TOPLEFT", size * 0.1, -size * 0.1) t:SetPoint("BOTTOMRIGHT", -size * 0.1, size * 0.1) end
+		UI.OnStyle(function(s) f.band:SetShown(s.flat or false) f.edge:SetAlpha(s.flat and 0 or 1) if s.flat then f.photo:SetTexCoord(0.06, 0.94, 0.06, 0.94) else f.photo:SetTexCoord(0.16, 0.84, 0.16, 0.84) end end)
+		return f
+	end
 	-- bei „Dunkel" rund mit feinem Ring
 	UI.Round(f, f.fill, "mask") UI.Round(f, f.pic, "mask")
 	local sign
@@ -575,6 +606,17 @@ function UI.Avatar(parent, size)
 		f.edge:SetVertexColor(r, g, b, 1)
 		f.fill:SetVertexColor(r * 0.42, g * 0.42, b * 0.42, 1)
 		f.pic:SetVertexColor(1, 1, 1, 1)
+		if f.face then
+			local w = f.who
+			if not w or w[1] ~= name then f.unit = nil end
+			f.who = { name, class, isBot }
+			f.band:SetVertexColor(r, g, b, 1)
+			local u = not isBot and unitOf(name) or nil
+			if u and u ~= f.unit and not pcall(SetPortraitTexture, f.photo, u) then u = nil end
+			f.unit = u
+			f.photo:SetShown(u ~= nil)
+			if u then f.pic:Hide() f.letter:SetText("") return end
+		end
 		local path, game
 		if not isBot and name then path, game = ns.PicPath(ns.PicOf(name)) end
 		f.pic:SetShown(isBot or path ~= nil)
@@ -588,6 +630,7 @@ function UI.Avatar(parent, size)
 	end
 	function f:Icon(name)
 		f.letter:SetText("")
+		if f.face then f.who, f.unit = nil, nil f.photo:Hide() end
 		f.pic:Show()
 		ns.SetIcon(f.pic, name)
 		sign = true rim(ns.Style())

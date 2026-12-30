@@ -108,7 +108,7 @@ function V.big.rennen(tab)
 		-- wer auf ihn gesetzt hat: kleine Bilder am linken Rand seiner Bahn
 		local y = -CROWD - LANE * (g - 0.5)
 		f.fans = {}
-		for k = 1, 3 do local a = UI.Avatar(track, 15) a:SetPoint("LEFT", track, "TOPLEFT", 3 + (k - 1) * 12, y) a:SetFrameLevel(track:GetFrameLevel() + 9 + k) f.fans[k] = a end
+		for k = 1, 3 do local a = UI.Avatar(track, 15):Face() a:SetPoint("LEFT", track, "TOPLEFT", 3 + (k - 1) * 12, y) a:SetFrameLevel(track:GetFrameLevel() + 9 + k) f.fans[k] = a end
 		f.more = UI.Text(track, 9.5, "", C.white, UI.DISPLAY, "LEFT") f.more:SetPoint("LEFT", track, "TOPLEFT", 44, y)
 		runners[g] = f
 	end
@@ -316,12 +316,12 @@ function V.big.black(tab)
 	local dealer, own = hand(46, 27), hand(60, 34)
 	dealer.x, dealer.y, dealer.room = -6, 137, 128 own.x, own.y, own.room = 0, -82, 190
 	bd.dealer, bd.own = dealer, own
-	local boss = UI.Avatar(felt, 34) boss:SetPoint("CENTER", -112, 146)
+	local boss = UI.Avatar(felt, 34):Face() boss:SetPoint("CENTER", -112, 146)
 	local bossName = UI.Text(felt, 9.5, "", C.white) bossName:SetPoint("CENTER", -112, 120)
 	-- Plätze der anderen
 	for k = 1, 6 do
 		local s = UI.Frame(felt, 50, 40) s:EnableMouse(false)
-		s.av = UI.Avatar(s, 22) s.av:SetPoint("CENTER", 0, 4)
+		s.av = UI.Avatar(s, 22):Face() s.av:SetPoint("CENTER", 0, 4)
 		s.n = UI.Text(s, 9.5, "", C.white) s.n:SetPoint("CENTER", 0, -13)
 		s.v = UI.Text(s, 11, "", SUN, UI.DISPLAY) s.v:SetPoint("CENTER", 0, -25)
 		s.hand = hand(26, 11) s.hand.room = 46

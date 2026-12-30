@@ -41,7 +41,7 @@ end
 -- Alle Mitspieler oben in einer oder zwei Reihen. Der zweite Wert verteilt sie für eine Runde.
 local function headsOf(bd)
 	local heads = {}
-	for i = 1, 20 do heads[i] = UI.Avatar(bd, 24) end
+	for i = 1, 20 do heads[i] = UI.Avatar(bd, 24):Face() end
 	return heads, function(r)
 		local n = #r.seats
 		local per = n <= 10 and n or math.ceil(n / 2)
@@ -75,7 +75,7 @@ function V.big.bombe(tab)
 	local size, run, held, aim, spot, up = 1, 0, false, nil, nil, false
 	for i = 1, 20 do
 		local s = UI.Frame(bd, 38, 46, "Button")
-		s.av = UI.Avatar(s, 32) s.av:SetPoint("TOP")
+		s.av = UI.Avatar(s, 32):Face() s.av:SetPoint("TOP")
 		s.n = UI.Text(s, 9, "", C.white) s.n:SetPoint("TOP", 0, -34)
 		s:SetScript("OnClick", function() if V:Ready() then ns.RoundPass(i) end end)
 		bd.seats[i] = s
