@@ -1,4 +1,4 @@
--- Stammtisch – UI_Round2: Tische der großen Runden. Gobbo-Bombe, Lavaboden, Roulette, jeweils für bis zu zwanzig Leute.
+-- Stammtisch – UI_Round2: Tische der großen Runden. Gobbo-Bombe und Roulette, jeweils für bis zu zwanzig Leute.
 -- Jeder Tisch hat Reset, Idle, Strip, Line, Play, Stop, Hand, Held wie die in UI_Round.lua. Play zeigt ein Ereignis: Es liefert, wie lange es
 -- steht, oder nil und ruft später done.
 local _, ns = ...
@@ -66,7 +66,7 @@ local function lit(s, i)
 	for _, k in pairs(s.phase == "over" and s.win or {}) do if k == i then return true end end
 	return false
 end
-V.help = { lit = lit, nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
+V.help = { out = out, lit = lit, nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
 
 ---------------------------------------------------------------- Gobbo-Bombe: alle im Kreis, ich unten
 function V.big.bombe(tab)
@@ -235,132 +235,6 @@ function V.big.bombe(tab)
 			body:SetPoint("TOPLEFT", (math.random() - 0.5) * s, (math.random() - 0.5) * s) body:SetPoint("BOTTOMRIGHT", (math.random() - 0.5) * s, (math.random() - 0.5) * s)
 		end
 		if held then local x, y = mouse(bd) put(x + math.random() * 6 - 3, y + math.random() * 6 - 3, 1.18) mark(target(ns.round)) end
-	end
-	return bd
-end
-
----------------------------------------------------------------- Lavaboden: oben alle Mitspieler, darunter 16 Platten auf der Lava
-function V.big.lava(tab)
-	local bd = UI.Frame(tab, W, 372) bd:SetPoint("TOP", 0, -70)
-	local tokens, run, mine = {}, 0, nil
-	local heads, layout = headsOf(bd)
-	bd.big, bd.tiles, bd.heads = true, {}, heads
-	local pit = UI.Frame(bd, 264, 264) pit:SetPoint("TOP", 0, -62) pit.ground = "dark"
-	local lava = UI.Tex(pit, "gr_lava", "BACKGROUND", 0) lava:SetPoint("TOPLEFT", 1, -1) lava:SetPoint("BOTTOMRIGHT", -1, 1)
-	local flow = UI.Tex(pit, "gr_lavaglut", "BACKGROUND", 1) flow:SetBlendMode("ADD") flow:SetAllPoints(lava)
-	local heat = UI.Tex(pit, "glow", "BACKGROUND", 2, 1, 0.45, 0.05, 0.3) heat:SetBlendMode("ADD") heat:SetSize(300, 300) heat:SetPoint("CENTER")
-	local rim = UI.Frame(pit, 286, 286) rim:SetPoint("CENTER") rim:EnableMouse(false)
-	UI.Tex(rim, "gr_grube", "ARTWORK"):SetAllPoints()
-	local bits = flying(pit, pit:GetFrameLevel() + 11)
-	local function place(f) return ((f - 1) % 4 - 1.5) * 61, (1.5 - math.floor((f - 1) / 4)) * 61 end
-	local function stone(f, x, k, a) local t = bd.tiles[f] local px, py = place(f) t:SetScale(k) t:SetPoint("CENTER", pit, "CENTER", (px + x) / k, py / k) t:SetAlpha(a) t.crack:SetAlpha(0) end
-	for f = 1, 16 do
-		local t = UI.Frame(pit, 62, 62, "Button")
-		local u, v = (f * 5 + math.floor((f - 1) / 4)) % 2 / 2, math.floor((f * 7 + 3) / 4) % 2 / 2 -- vier Sorten Stein
-		local p = UI.Tex(t, "gr_platten", "ARTWORK", 0) p:SetAllPoints() p:SetTexCoord(u, u + 0.5, v, v + 0.5)
-		t.crack = UI.Tex(t, "gr_risse", "ARTWORK", 2) t.crack:SetBlendMode("ADD") t.crack:SetAllPoints() t.crack:SetTexCoord(u, u + 0.5, v, v + 0.5) t.crack:SetAlpha(0)
-		t.on = UI.Tex(t, "glow", "ARTWORK", 1, C.gold, 0.8) t.on:SetBlendMode("ADD") t.on:SetSize(84, 84) t.on:SetPoint("CENTER") t.on:Hide()
-		t:SetScript("OnClick", function() if V:Ready() and ns.RoundPick(f) then mine = f ns.Sound("place") bd:Mark() end end)
-		bd.tiles[f] = t stone(f, 0, 1, 1)
-	end
-	for i = 1, 20 do local a = UI.Avatar(pit, 24) a:SetFrameLevel(pit:GetFrameLevel() + 8) a:Hide() tokens[i] = a end
-	local over = UI.Frame(bd, 264, 40) over:SetPoint("TOP", 0, 39) over:SetFrameLevel(pit:GetFrameLevel() + 14) -- dort steht sonst, wer dran ist
-	local cap = UI.Captions(over, "rundelava") cap.game, cap.plain = "runde", true cap:Tip("")
-	local say = cap.Say
-	function cap:Say(text, sound) say(cap, text, sound) UI.Fit(cap.title, 262, 17, UI.DISPLAY) end
-	bd.cap, bd.over = cap, over
-	function bd:Mark() for f, t in ipairs(self.tiles) do t.on:SetShown(f == mine) end end
-	-- wer auf einer Platte steht, teilt sie sich mit den anderen
-	local function stand(r, pick)
-		local on = {}
-		for i = 1, #r.seats do local f = pick[i] if f then on[f] = on[f] or {} table.insert(on[f], i) end end
-		for i, a in ipairs(tokens) do if not pick[i] then a:Hide() end end
-		for f, l in pairs(on) do
-			local cols = math.ceil(math.sqrt(#l))
-			local gap = math.min(26, 54 / cols)
-			local k = math.min(#l == 1 and 1.5 or 1, gap / 24)
-			local rows = math.ceil(#l / cols)
-			local x, y = place(f)
-			for n, i in ipairs(l) do
-				local a = tokens[i]
-				local s = r.seats[i] a:Set(s.name, s.class, s.bot)
-				a.x, a.y, a.k = x + ((n - 1) % cols - (cols - 1) / 2) * gap, y + ((rows - 1) / 2 - math.floor((n - 1) / cols)) * gap, k
-				a:SetScale(k) a:SetPoint("CENTER", pit, "CENTER", a.x / k, a.y / k) a:SetAlpha(1) a:Show()
-			end
-		end
-	end
-	local function ground(s) for f in ipairs(bd.tiles) do bd.tiles[f]:SetShown(s.floor and s.floor[f] or false) stone(f, 0, 1, 1) end end
-	local stale = false -- es lief ohne Zuschauer weiter: Boden neu zeigen
-	function bd:Reset(r)
-		run, mine, stale = run + 1, nil, false
-		UI.Stop("lava1") UI.Stop("lava2") UI.Stop("lava3")
-		layout(r)
-		for _, a in ipairs(tokens) do a:Hide() end
-		for f in ipairs(self.tiles) do self.tiles[f]:Show() stone(f, 0, 1, 1) end
-		self:Mark() cap:Say("")
-	end
-	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(lit(s, i)) end end end
-	function bd:Idle(r)
-		if stale then stale = false ground(r.S) end
-		if r.S.phase ~= "play" then return end
-		if cap.title:GetText() ~= "" then cap:Say("") end
-		local f = r.S.pick[r.me]
-		if f and mine ~= f then mine = f self:Mark() end
-		if f and not tokens[r.me]:IsShown() then stand(r, { [r.me] = f }) end
-		if not f and mine and not r.asked then mine = nil self:Mark() end
-	end
-	function bd:Line(r)
-		if r.S.wait then return "Alle stehen. Gleich brodelt es ..." end
-		if r.S.due[r.me] then return "Such dir eine Platte aus!" end
-		return missing(r, "%s noch wählen")
-	end
-	function bd:Play(r, e, done)
-		local id = run
-		if e.k == "pick" then return 0
-		elseif e.k == "stand" then
-			mine = nil self:Mark()
-			for _, a in ipairs(tokens) do a:Hide() end
-			ground(e.snap)
-			return 0
-		elseif e.k == "ground" then
-			cap:Say("Neuer Boden!", "place") ground(e.snap)
-			UI.Tween("lava3", 0.4, 0.3, 1, function(k) for f = 1, 16 do stone(f, 0, k, k) end end, "back")
-			return 0.9
-		elseif e.k == "lava" then
-			mine = nil self:Mark()
-			stand(r, e.pick) cap:Say("")
-			-- erst sehen, wer wo steht, dann wackelt es, dann versinken sie
-			UI.Tween("lava1", 1, 0, 1, function(p) if id == run then for _, f in ipairs(e.sunk) do stone(f, math.sin(p * 50) * 3 * p, 1, 1) bd.tiles[f].crack:SetAlpha(p) end end end, "linear", function()
-				if id ~= run then return end
-				if show() then ns.Sound("fall") if #e.hit > 0 then UI.Shake() end end
-				for _, f in ipairs(e.sunk) do local x, y = place(f) bits:Burst(x, y, 8, FX.splash) bits:Burst(x, y, 1, FX.fume) end
-				UI.Tween("lava2", 0.6, 1, 0, function(p)
-					if id ~= run then return end
-					for _, f in ipairs(e.sunk) do stone(f, 0, 0.55 + 0.45 * p, p) bd.tiles[f].crack:SetAlpha(1) end
-					for _, i in ipairs(e.hit) do tokens[i]:SetAlpha(e.all and 1 or p) end
-				end, "linear", function()
-					if id ~= run then return end
-					for _, f in ipairs(e.sunk) do bd.tiles[f]:Hide() end
-					if e.all then cap:Say("Alle erwischt, alle bleiben!", "gem")
-					elseif #e.hit == 0 then cap:Say("Keiner erwischt!", "place")
-					else cap:Say(out(r, e.hit), has(e.hit, r.me) and "lose" or "draw") end
-					C_Timer.After(1, function() if id == run then done() end end)
-				end)
-			end, 0.7)
-		end
-	end
-	function bd:Win(r, i) heads[i]:Halo(true) end
-	function bd:Stop() run = run + 1 stale = true for _, a in ipairs(tokens) do a:Hide() end bits:Clear() end
-	function bd:Hand() return pit end
-	function bd:Held() return false end
-	local time = 0
-	function bd.Wiggle(dt)
-		time = time + (dt or 0)
-		local x, y = 0.2 + 0.19 * math.sin(time * 0.13), 0.2 + 0.19 * math.cos(time * 0.1)
-		lava:SetTexCoord(x, x + 0.58, y, y + 0.58)
-		x, y = 0.2 + 0.19 * math.sin(time * 0.13 + 0.25), 0.2 + 0.19 * math.cos(time * 0.1 + 0.2) -- läuft etwas voraus: Es sieht aus, als flösse sie
-		flow:SetTexCoord(x, x + 0.58, y, y + 0.58) flow:SetAlpha(0.35 + 0.3 * math.sin(time * 1.9)) heat:SetAlpha(0.14 + 0.1 * math.sin(time * 1.3))
-		if math.random() < (dt or 0) * 9 then bits:Burst(0, 0, 1, FX.ember) end
 	end
 	return bd
 end

@@ -1,13 +1,12 @@
--- Stammtisch – Round2: Regeln der großen Runden für 2 bis 20 Leute. Gobbo-Bombe, Lavaboden, Roulette
--- Wie in Round.lua ist der Chat des Servers das Protokoll. 101 bis 200 heißt „dieses Ziel, dieses Feld, dieser Einsatz", 1 bis 50000 ist die Lava.
+-- Stammtisch – Round2: Regeln der großen Runden für 2 bis 20 Leute. Gobbo-Bombe und Roulette
+-- Wie in Round.lua ist der Chat des Servers das Protokoll. 101 bis 200 heißt „dieses Ziel, dieses Feld, dieser Einsatz", 1 bis 50000 ist der Startwurf beim Rennen.
 local _, ns = ...
 local K = ns.RoundRules
-local AT, LAVA, FIELDS, PASS = 100, 50000, 16, 50
-K.AT, K.LAVA, K.FIELDS, K.PASS = AT, LAVA, FIELDS, PASS
+local AT, LAVA, PASS = 100, 50000, 50
+K.AT, K.LAVA, K.PASS = AT, LAVA, PASS
 
-ns.GAME_NAME.bombe, ns.GAME_NAME.lava, ns.GAME_NAME.roulette = "Gobbo-Bombe", "Lavaboden", "Roulette"
+ns.GAME_NAME.bombe, ns.GAME_NAME.lava, ns.GAME_NAME.roulette = "Gobbo-Bombe", "Lavaboden", "Roulette" -- den Lavaboden gab es bis 1.3, im Deckel steht er vielleicht noch
 ns.MODES.bombe = { { id = "5", name = "Kurze Lunte" }, { id = "10", name = "Lange Lunte" } }
-ns.MODES.lava = { { id = "g", name = "Gemütlich" }, { id = "w", name = "Wild" } }
 ns.MODES.roulette = { { id = "3", name = "3 Drehungen" }, { id = "5", name = "5 Drehungen" }, { id = "10", name = "10 Drehungen" } }
 
 local M = K.MORE
@@ -46,65 +45,6 @@ end
 function B.gone(s, i)
 	if last(s) or s.phase ~= "play" then return end
 	if s.turn == i then s.aim = nil s:Turn(s:After(i)) end
-end
-
----------------------------------------------------------------- Lavaboden
--- floor[f]: Feld ist noch da. pick[i]: dort steht Platz i. wait = "lava": alle stehen, jetzt fehlt der Wurf des Servers
-local L = { idle = 40 }
-M.lava = L
-local function ground(s) for f = 1, FIELDS do s.floor[f] = true end end
-local function choose(s)
-	s.nr, s.pick, s.wait, s.due = s.nr + 1, {}, nil, {}
-	for _, i in ipairs(living(s)) do s.due[i] = true end
-	s:Push("stand", nil, { nr = s.nr })
-end
-function L.begin(s) s.floor, s.nr = {}, 0 ground(s) choose(s) end
--- Welche Felder versinken, steht mit der Zahl des Servers fest: Felder mischen, die ersten versinken
-local function sinks(s, v)
-	local open = {}
-	for f = 1, FIELDS do if s.floor[f] then open[#open + 1] = f end end
-	local n = math.min(#open - 1, math.ceil(#open / (s.mode == "g" and 3 or 2)))
-	local h = ns.DiceSeed(table.concat({ s.id, s.nr, v }, "."))
-	for a = 1, n do
-		h = (h * 1103 + 12345) % 1000003
-		local b = a + math.floor(h / 7) % (#open - a + 1)
-		open[a], open[b] = open[b], open[a]
-	end
-	local l = {} for a = 1, n do l[a] = open[a] end
-	return l, #open - n
-end
-local function erupt(s, v)
-	local sunk, left = sinks(s, v)
-	local dead, hit, live = {}, {}, living(s)
-	for _, f in ipairs(sunk) do dead[f] = true end
-	for _, i in ipairs(live) do if dead[s.pick[i]] then hit[#hit + 1] = i end end
-	local all = #hit == #live or nil
-	if not all then for _, i in ipairs(hit) do s.live[i], s.out[i] = false, "lava" end end
-	for _, f in ipairs(sunk) do s.floor[f] = nil end
-	s.wait = nil
-	s:Push("lava", nil, { sunk = sunk, hit = hit, all = all, pick = s.pick })
-	if last(s) then return end
-	if all or left == 1 then ground(s) s:Push("ground") end
-	choose(s)
-end
-local function stood(s) if not next(s.due) then s.wait = "lava" end end
-function L.entry(s, i, v, max, t)
-	if max == LAVA then
-		if not s.wait or s.gone[i] then return end
-		s.t = t erupt(s, v)
-		return true
-	end
-	local f = max - AT
-	if not s.due[i] or not s.floor[f] then return end
-	s.t, s.pick[i], s.due[i] = t, f, nil
-	s:Push("pick", i)
-	stood(s)
-	return true
-end
-function L.gone(s, i)
-	if last(s) or s.phase ~= "play" then return end
-	s.pick[i] = nil
-	stood(s)
 end
 
 ---------------------------------------------------------------- Roulette

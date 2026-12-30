@@ -233,13 +233,13 @@ end
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
 -- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
-local MAX, READY = { arena = 20, kniffel = 4, bombe = 20, lava = 20, roulette = 20, rennen = 20, black = 7 }, 3000
+local MAX, READY = { arena = 20, kniffel = 4, bombe = 20, roulette = 20, rennen = 20, black = 7 }, 3000
 local MIN = { bombe = 3 }
 ns.ROUNDS = { "arena", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
 local PLAYS = {} for _, g in ipairs(ns.ROUNDS) do PLAYS[g] = true end
 -- Große Runden reden über den Gruppenkanal: eine Nachricht an alle, der Gastgeber wiederholt die Liste. Jeden einzeln anzuschreiben staut sich.
-local BIG = { arena = true, bombe = true, lava = true, roulette = true, rennen = true, black = true }
-local NEED = { arena = 4, bombe = 2, lava = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
+local BIG = { arena = true, bombe = true, roulette = true, rennen = true, black = true }
+local NEED = { arena = 4, bombe = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 local settle, settled -- Ergebnis buchen, steht weiter unten
 
@@ -529,7 +529,7 @@ local function pump()
 	over(r)
 	fire()
 end
--- Lava und Rennen: Haben alle gewählt, würfelt das Addon des ersten Platzes. Kommt nichts, nach drei Sekunden das des nächsten, dann wieder von vorn.
+-- Rennen: Haben alle gewählt, würfelt das Addon des ersten Platzes. Kommt nichts, nach drei Sekunden das des nächsten, dann wieder von vorn.
 local function erupt(r)
 	local nr, k, n = r.S.nr, 0, 0
 	if not r.S.wait or r.erupts == nr or not r.S.live[r.me] then return end
@@ -563,15 +563,11 @@ function ns.RoundThrow()
 	if not ns.RoundMine() or r.game == "kniffel" or BIG[r.game] or locked(r) then return end
 	return ask(r, r.S:Max(), r.S:Need(r.me))
 end
--- Gobbo-Bombe: an Platz j. Lavaboden: auf Feld f. Roulette: Einsatz auf ein Feld (K.PASS: aussetzen), die Bank dreht.
+-- Gobbo-Bombe: an Platz j. Roulette: Einsatz auf ein Feld (K.PASS: aussetzen), die Bank dreht.
 function ns.RoundPass(j)
 	local r = ns.round
 	if not ns.RoundMine() or r.game ~= "bombe" or j == r.me or not r.S.live[j] or locked(r) then return end
 	return send(r, { K.AT + j, r.S.cur })
-end
-function ns.RoundPick(f)
-	local r = ns.round
-	if ns.RoundMine() and r.game == "lava" and r.S.floor[f] and not locked(r) then return send(r, { K.AT + f }) end
 end
 -- Rennen: auf Gobbo g setzen
 function ns.RoundRunner(g)
@@ -1295,6 +1291,7 @@ end)
 
 ---------------------------------------------------------------- Üben gegen gespielte Mitspieler
 local PLAYER = { "Gobbo", "Gobbi", "Gobbine", "Gobbel", "Gobbert", "Gobbela", "Gobbold", "Gobbika", "Gobbinchen", "Gobbart", "Gobbolin", "Gobbette", "Gobbrian", "Gobbine II", "Gobbax", "Gobbeline", "Gobbur", "Gobbilla", "Gobbster" }
+local CLASS = { "MAGE", "ROGUE", "WARLOCK", "HUNTER", "DRUID", "PALADIN", "SHAMAN", "WARRIOR" } -- nur für die Farbe ihrer Ringe
 local WISH = {} -- [Platz] = Lieblingsfeld beim Roulette
 local function think(r, i)
 	local S, now = r.S, GetTime()
@@ -1303,11 +1300,6 @@ local function think(r, i)
 		local l = {} for j = 1, S.n do if j ~= i and S.live[j] then l[#l + 1] = j end end
 		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
 		if S.turn == i then S:Entry(i, math.random(S.cur), S.cur, now) end
-		return
-	end
-	if r.game == "lava" then
-		local l = {} for f = 1, K.FIELDS do if S.floor[f] then l[#l + 1] = f end end
-		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
 		return
 	end
 	if r.game == "roulette" then
@@ -1350,7 +1342,7 @@ function ns.RoundBots(game, mode, stake, o)
 	-- in Spielen mit Bank ist es einer von ihnen
 	if ns.RoundBank(game) then r.bank, r.cap = 2, stake and stake * 100 or nil end
 	r.opt, r.hard = o, o and o.hard
-	for i = 1, o and o.n and math.min(o.n, ns.RoundBotsMax()) or BIG[game] and game ~= "black" and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
+	for i = 1, o and o.n and math.min(o.n, ns.RoundBotsMax()) or BIG[game] and game ~= "black" and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or CLASS[i % #CLASS + 1], bot = true } end
 	ns.round = r
 	local tick
 	local due, lava = {}, nil
