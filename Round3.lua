@@ -12,8 +12,10 @@ ns.MODES.black = { { id = "3", name = "3 Hände" }, { id = "5", name = "5 Hände
 local M, living = K.MORE, K.Living
 -- Zufall aus der Zahl des Servers: next(n) liefert 1 bis n
 local function dice(s, what, v)
-	local h = ns.DiceSeed(table.concat({ s.id, what, s.nr, v }, "."))
-	return function(n) h = (h * 1103 + 12345) % 1000003 return math.floor(h / 7) % n + 1 end
+	local h = (ns.DiceSeed(table.concat({ s.id, what, s.nr }, ".")) * 50021 + v * 104729) % 2147483646 + 1
+	local function step() h = (h * 48271 + math.floor(h / 4099)) % 2147483647 return h end -- der zweite Teil bricht das Muster, sonst fehlten einzelne Reihenfolgen
+	for _ = 1, 4 do step() end
+	return function(n) return math.floor(step() / 2147483647 * n) + 1 end
 end
 
 ---------------------------------------------------------------- Gobbo-Rennen
@@ -85,7 +87,24 @@ function K.Won(l, bet, d)
 	if b > 21 or a > b then return 2 * bet end
 	return a == b and 0 or -2 * bet
 end
-function K:Sign(k) return AT + (self.nr % 2 == 0 and 2 or 0) + k end -- 1 = halten, 2 = verdoppeln
+function K:Sign(k, i) return AT + self.nr % 2 * 44 + 2 * #self.hand[i] - 2 + k end -- 1 = halten, 2 = verdoppeln. Auch hier zählt mit, wie viele Karten es sind
+-- Jede Karte hat ihre eigene Zahl: Hand, wievielte Karte, verdoppelt. Eine doppelte oder fehlende Zeile im Chat fällt so auf. Karte = Rest durch 52
+function K:Sheet(i, twice) return CARDS * (200 + self.nr % 2 * 50 + 2 * #self.hand[i] + ((twice or self.bet[i] == 2) and 1 or 0)) end
+-- Die Bank gibt oder zieht. In der Zahl steckt der ganze Tisch: Wer etwas anderes vor sich hat, bleibt hier stehen, statt falsch weiterzurechnen.
+function K:Give()
+	local t = { self.id, self.nr, self.stage, self.dealt or 0, table.concat(self.net, ",") }
+	for i = 1, self.n do local l = self.hand[i] t[#t + 1] = l and self.bet[i] .. ":" .. table.concat(l, ",") or "-" end
+	return FATE + 1 + 2 * (ns.DiceSeed(table.concat(t, ".")) % 20000) + (self.stage == "draw" and 1 or 0)
+end
+-- So viel hat Platz i am Ende mindestens, auch wenn ihm ab jetzt alles misslingt und er nichts mehr tut
+function K:Low(i)
+	if self.game == "black" then
+		if i ~= K.Bank(self) then return self.net[i] - (self.hand[i] and (self.due[i] and 4 or 2 * self.bet[i]) or 0) - 2 end
+		local n = self.net[i] for _, l in pairs(self.hand) do n = n - (P(l) > 21 and 0 or 4) end
+		return n
+	end
+	if self.game == "roulette" and i ~= K.Bank(self) then return self.net[i] - 2 end
+end
 local function lost(s) local n = -s.net[K.Bank(s)] for i, l in pairs(s.hand) do n = n + worst(l, s.bet[i]) end return n end
 function K:CanDouble(i)
 	local l = self.stage == "act" and self.due[i] and self.hand[i]
@@ -122,8 +141,8 @@ function B.begin(s) K.Nets(s) nextHand(s) end
 function B.entry(s, i, v, max, t)
 	if not s.due[i] then return end
 	if i == K.Bank(s) then
-		if max ~= FATE then return end
-		s.t = t
+		if max ~= s:Give() then return end
+		s.t, s.dealt = t, v
 		if s.stage == "deal" then
 			local card = dice(s, "g", v)
 			s.stage, s.due, s.turn = "act", {}, nil
@@ -141,16 +160,17 @@ function B.entry(s, i, v, max, t)
 		return true
 	end
 	local l = s.hand[i]
-	if max == s:Sign(1) and s.bet[i] == 1 then
+	if max == s:Sign(1, i) and s.bet[i] == 1 then
 		s.t, s.due[i] = t, nil
 		s:Push("stay", i)
-	elseif max == s:Sign(2) then
+	elseif max == s:Sign(2, i) then
 		if #l ~= 2 or s.bet[i] == 2 then return end
 		if not s:CanDouble(i) then s:Push("full", i) return true end
 		s.t, s.bet[i] = t, 2
 		s:Push("double", i)
 		return true
-	elseif max == CARDS then
+	elseif max == s:Sheet(i) then
+		v = (v - 1) % CARDS + 1
 		local new = {} for k, c in ipairs(l) do new[k] = c end new[#new + 1] = v
 		s.t, s.hand[i] = t, new
 		local p = P(new)

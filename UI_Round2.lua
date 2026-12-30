@@ -60,7 +60,13 @@ local function headsOf(bd)
 		end
 	end
 end
-V.help = { nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
+-- Schein um einen Kopf: wer dran ist, am Ende die Sieger
+local function lit(s, i)
+	if s.phase == "play" then return s.due[i] == true end
+	for _, k in pairs(s.phase == "over" and s.win or {}) do if k == i then return true end end
+	return false
+end
+V.help = { lit = lit, nameOf = nameOf, says = says, show = show, missing = missing, mouse = mouse, heads = headsOf }
 
 ---------------------------------------------------------------- Gobbo-Bombe: alle im Kreis, ich unten
 function V.big.bombe(tab)
@@ -293,7 +299,7 @@ function V.big.lava(tab)
 		for f in ipairs(self.tiles) do self.tiles[f]:Show() stone(f, 0, 1, 1) end
 		self:Mark() cap:Say("")
 	end
-	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "play" and s.due[i] == true) end end end
+	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(lit(s, i)) end end end
 	function bd:Idle(r)
 		if stale then stale = false ground(r.S) end
 		if r.S.phase ~= "play" then return end

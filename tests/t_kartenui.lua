@@ -47,6 +47,21 @@ local function running(T, n, game, mode, stake, cap)
 	for i = 2, n do T.ok(c[i].ns.Accept((next(c[i].ns.incoming)), true)) if i % 4 == 0 then w:Run(1) end end
 	w:Run(8) T.eq(#c[1].ns.round.seats, n) return w, c, UI
 end
+-- Blackjack mit vorgegebenen Karten: Platz me hat die Oberfläche. ok(P, h): passen die ersten Hände h[2], h[3] ...?
+local function table_(T, n, me, ok)
+	local o = {} for i = 1, n do o[i] = { money = 1e13 } end o[me].ui = true
+	local w, c = L.group(n, o) w.limit = true setup(c[me]) w:Run(1)
+	T.ok(c[1].ns.RoundOpen("black", "3", 1000, 30000)) w:Run(2) for i = 2, n do c[i].ns.Accept((next(c[i].ns.incoming)), true) end w:Run(8) c[1].ns.RoundStart() w:Run(7)
+	wait(T, w, function() return c[1].ns.RoundCanDeal() end) w:Run(2)
+	local S, K = c[1].ns.round.S, c[1].ns.RoundRules
+	for v = 1, 50000 do
+		local t = K.New("black", "3", n, S.id, S.opt) t:Entry(1, 1, n, 0) t:Entry(1, v, t:Give(), 0)
+		if t.stage == "act" and ok(K.Points, t.hand) then w.force = { v } break end
+	end
+	c[1].ns.RoundDeal()
+	return w, c, c[me].ns.UI.RoundView, c[me].ns.round.S, c[me].ns.UI.RoundView.boards.black
+end
+local function hard(l, p) return p(l) == 12 and l[1] % 13 ~= 1 and l[2] % 13 ~= 1 end
 local GAMES = { { "rennen", "1" }, { "rennen", "3" }, { "black", "3" } }
 
 return {
@@ -163,5 +178,38 @@ return {
 			end
 			T.eq(seen > 0, fx, g[1])
 		end end
+	end,
+	["Blackjack: Der Ausgang steht erst da, wenn die letzte Karte offen liegt, und bleibt stehen"] = function(T)
+		local w, c, V, S, b = table_(T, 2, 1, function(p, h) return hard(h[2], p) end) w:Run(3)
+		w.force = { 10 } c[2].ns.RoundCard() local s, done = b.hands[2], nil
+		for _ = 1, 40 do w:Run(0.05) local d = s.hand.cards[3] if d and d.c and s.hand.n == 3 and d.flip < 1 then T.ok(not s.v.text:find("10"), "Betrag zu früh") T.ok(not b.cap.title.text:find("10"), "Ansage zu früh") T.ok(see(c[1], "Stand: 0"), "Stand zu früh") elseif s.v.text:find("10") then done = true end end
+		T.ok(done) T.ok(s.v.text:find("10"), "Betrag bleibt stehen")
+	end,
+	["Blackjack: Der Knopf Halten verrät nichts, bevor die Karten offen sind"] = function(T)
+		local w, c, V, S, b = table_(T, 3, 2, function(p, h) return hard(h[2], p) and hard(h[3], p) end)
+		local function up() if b.own.n == 0 then return false end for i = 1, b.own.n do if b.own.cards[i].wait or b.own.cards[i].flip < 1 then return false end end return true end
+		for _ = 1, 40 do w:Run(0.05) if not up() then T.ok(not see(c[2], "Halten", true), "beim Geben") end end
+		wait(T, w, function() return V:Ready() end) T.ok(see(c[2], "Halten", true)) w.force = { 9 } c[2].ns.RoundCard() local n = 0
+		for _ = 1, 30 do w:Run(0.05) if b.own.n == 3 and not up() then T.ok(see(c[2], "Halten", true), "beim Ziehen") end if b.cap.title.text == "21!" then n = n + 1 end end
+		T.ok(n >= 12, "21! zu kurz: " .. n) T.ok(not see(c[2], "Halten", true))
+	end,
+	["Blackjack!: Die Ansage bleibt lang genug stehen"] = function(T)
+		local w, c, V, S, b = table_(T, 3, 2, function(p, h) return p(h[2]) == 21 and hard(h[3], p) end) local n = 0
+		for _ = 1, 80 do w:Run(0.05) if b.cap.title.text == "Blackjack!" then n = n + 1 end end T.ok(n >= 18, "nur " .. n * 0.05 .. " s")
+	end,
+	["Blackjack: Nach dem Öffnen steht wieder da, wer hält, verdoppelt oder Blackjack hat"] = function(T)
+		local w, c, V, S, b = table_(T, 5, 2, function(p, h) return hard(h[2], p) and hard(h[3], p) and p(h[4]) == 21 and p(h[5]) == 11 end)
+		wait(T, w, function() return V:Ready() end) c[3].ns.RoundStay() w:Run(1) c[2].ns.ClosePhone() w:Run(1) w.force = { 1, 9 } c[5].ns.RoundDouble() w:Run(1) c[2].ns.OpenPhone("runde") c[2].ns.UI.GoKey("runde") w:Run(0.5)
+		T.eq(b.hands[3].v.text, "hält") T.eq(b.hands[4].v.text, "Blackjack") T.eq(b.hands[5].v.text, "doppelt")
+	end,
+	["Blackjack: Wer rausfliegt, hat keine Karten und keinen Einsatz mehr vor sich"] = function(T)
+		local w, c, V, S, b = table_(T, 4, 2, function(p, h) return hard(h[2], p) and hard(h[3], p) and hard(h[4], p) end) w:Run(63) c[1].ns.RoundKickAll() w:Run(4) T.ok(S.gone[2]) T.eq(b.own.n, 0) T.ok(not see(c[2], "10 Gold", true))
+	end,
+	["Rennen: Der Schein um die Sieger bleibt, und im Pokal stehen die Punkte da"] = function(T)
+		local w, a, UI = one() local v = UI.RoundView local b = v.boards.rennen a.ns.RoundBots("rennen", "3") local lit = {}
+		for i, h in ipairs(b.heads) do local o = h.Halo h.Halo = function(s, on) lit[i] = on return o(s, on) end end
+		wait(T, w, function() return v:Ready() end) T.ok(not see(a, " Punkte")) mine(T, a, w) wait(T, w, function() return a.ns.round.S.nr == 2 and v:Ready() end) local S = a.ns.round.S
+		T.ok(see(a, "du " .. S.val[1]), "Punkte") mine(T, a, w) wait(T, w, function() return S.nr == 3 and v:Ready() end) mine(T, a, w)
+		wait(T, w, function() return v.result:IsShown() end) for _, i in ipairs(S.win) do T.ok(lit[i], "Sieger " .. i) end
 	end,
 }

@@ -22,12 +22,12 @@ function R.Parse(text)
 	for i, k in ipairs(order) do out[k] = got[i] end
 	return out[1], tonumber(out[2]), tonumber(out[3]), tonumber(out[4])
 end
--- Nach einem Ladebildschirm kommt alles Verpasste auf einmal an: Die Reihenfolge stimmt, die Uhrzeit nicht (late).
-local last, late = GetTime(), 0
-CreateFrame("Frame"):SetScript("OnUpdate", function() local now = GetTime() if now - last > 3 then late = now + 3 end last = now end)
+-- Nach einem Ladebildschirm kommt alles Verpasste auf einmal an: Die Reihenfolge stimmt, die Uhrzeit nicht. late: um so viele Sekunden kann sie falsch sein.
+local last, late, gap = GetTime(), 0, 0
+CreateFrame("Frame"):SetScript("OnUpdate", function() local now = GetTime() if now - last > 3 then late, gap = now + 3, now - last end last = now end)
 function R.Seen(who, v, max)
 	local now = GetTime()
-	R.log[#R.log + 1] = { who = who, v = v, max = max, t = now, late = now - last > 3 or now < late or nil }
+	R.log[#R.log + 1] = { who = who, v = v, max = max, t = now, late = now - last > 3 and now - last or now < late and gap or nil }
 	ns.Fire("ROLLSEEN", who)
 end
 ns.Event("CHAT_MSG_SYSTEM", function(text)

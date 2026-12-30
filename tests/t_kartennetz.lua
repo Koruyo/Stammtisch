@@ -118,4 +118,62 @@ return {
 			play(T, w, { a }) T.eq(a.ns.round.state, "over") T.eq(#w.rolls, rolls)
 		end
 	end,
+	["Zu zweit: Ein erfundenes Ergebnis vom anderen bucht niemand, solange die Runde läuft"] = function(T)
+		for _, g in ipairs({ { "rennen", "1", nil, "s2" }, { "black", "10", 300, "n-40.40" }, { "roulette", "10", 300, "n-300.300" } }) do
+			local w, c = group(2) start(T, w, c, g[1], g[2], 5, g[3]) local r = c[1].ns.round
+			if g[1] == "black" then c[1].ns.RoundDeal() elseif g[1] == "rennen" then c[1].ns.RoundRunner(1) end w:Run(62)
+			for _ = 1, 4 do c[2].ns.Tell("Anna", "QE", r.id, g[4]) w:Run(35) end
+			T.eq(stand(c[1], "Bert"), 0, g[1]) T.eq(r.state, "play", g[1])
+		end
+	end,
+	["Wer aus Blackjack oder Roulette geht, rechnet seinen Stand selbst aus"] = function(T)
+		for seed = 1, 12 do
+			math.randomseed(seed) local n = seed % 3 + 2 local w, c = group(n) local me = seed % 2 + 1
+			start(T, w, c, "black", "10", 5, 300) local r = c[me].ns.round local id = r.id
+			for _ = 1, 400 do if r.S.nr >= 3 and (seed % 4 < 2 or r.S.stage == "act") then break end for _, x in ipairs(c) do act(x) end w:Run(0.5) end
+			c[me].ns.RoundLeave() w:Run(1) local win = c[me].ns.Mine().rounds[id].win T.ok(win, "steht gleich fest")
+			local liar = c[3 - me] liar.ns.Tell(c[me].name, "QE", id, me == 1 and "n-40.40" .. (".0"):rep(n - 2) or "n40.-40" .. (".0"):rep(n - 2)) w:Run(2)
+			play(T, w, c) w:Run(100)
+			for i, x in ipairs(c) do if i ~= me then T.near(stand(c[me], x.name), -stand(x, c[me].name), 1e-6, "Saat " .. seed .. " " .. x.name) end end
+		end
+	end,
+	["Wer schon gegangen ist, gibt anderen keine unfertigen Stände weiter"] = function(T)
+		math.randomseed(4) local w, c = group(3) start(T, w, c, "black", "5", 10, 300) local id = c[1].ns.round.id
+		for _ = 1, 8 do for _, x in ipairs(c) do act(x) end w:Run(0.5) end c[2].ns.RoundLeave() w:Run(2) T.ok(c[2].ns.Mine().rounds[id].win)
+		local got local old = c[2].ns.Tell c[2].ns.Tell = function(n, k, ...) if k == "QE" then got = true end return old(n, k, ...) end c[2].ns.OnRound("Cora", "QF", id) T.eq(got, nil)
+	end,
+	["Fehlt beim Blackjack eine Zeile im Chat, wird nichts Falsches gebucht"] = function(T)
+		local late = 0
+		for seed = 1, 24 do
+			math.randomseed(seed) local w, c = group(5) start(T, w, c, "black", "3", 10, 300)
+			local at, miss = math.random(3, 14), nil local v = c[seed % 2 == 0 and 3 or 1] local ev, id = v.Event, c[2].ns.round.id
+			v.Event = function(self, e, a, ...) if miss and e == "CHAT_MSG_SYSTEM" and a:find("würfelt") then miss = nil return end return ev(self, e, a, ...) end
+			for k = 1, 500 do if k == at then miss = true end for _, x in ipairs(c) do act(x) end w:Run(0.5) if k % 10 == 0 then c[2].ns.RoundKickAll() end if c[2].ns.round.state == "over" then break end end
+			w:Run(200) local a, b = v.ns.Mine().rounds[id].win, c[2].ns.Mine().rounds[id].win T.ok(b) if not a then late = late + 1 else T.eq(a, b, "Saat " .. seed) end
+		end
+		T.ok(late < 3, late .. " ohne Ergebnis")
+	end,
+	["Kommt eine Karte erst nach dem zweiten Tippen an, zählt nur eine"] = function(T)
+		local n = 0
+		for seed = 1, 30 do
+			math.randomseed(seed) local w, c = group(3) start(T, w, c, "black", "3", 10, 300) c[1].ns.RoundDeal() w:Run(1)
+			local b, S = c[2], c[2].ns.round.S
+			if S.due[2] and S.Points(S.hand[2]) <= 10 then
+				local roll = w.Roll w.Roll = function(self, ...) local k = #self.mail roll(self, ...) for i = k + 1, #self.mail do self.mail[i].at = self.now + 6 end end
+				b.ns.RoundCard() w:Run(5.2) T.ok(b.ns.RoundCard()) w:Run(8) T.eq(#S.hand[2], 3) T.eq(#c[1].ns.round.S.hand[2], 3) n = n + 1 if n == 3 then break end
+			end
+		end
+		T.eq(n, 3)
+	end,
+	["Neu geladen und dann eine neue Runde: Die alte ist damit aufgegeben"] = function(T)
+		math.randomseed(2) local w, c = group(5) c[1].ns.RoundOpen("black", "5", 1000, 30000) w:Run(2)
+		for i = 2, 3 do c[i].ns.Accept((next(c[i].ns.incoming)), true) w:Run(0.3) end w:Run(9) c[1].ns.RoundStart() w:Run(8) local A = c[1].ns.round T.eq(A.state, "play")
+		c[3]:Reload() w:Run(6) T.ok(A.S.live[3]) c[4].ns.RoundOpen("black", "3", 1000, 30000) w:Run(3)
+		for id, v in pairs(c[3].ns.incoming) do if v.from == "Dora" then c[3].ns.Accept(id, true) end end w:Run(3) T.ok(not A.S.live[3]) T.ok(c[3].ns.round and c[3].ns.round.state ~= "play")
+	end,
+	["Zwei eröffnen gleichzeitig Blackjack: Keiner wird ungefragt vom Bankhalter zum Mitspieler"] = function(T)
+		local w, c = group(3) c[1].ns.RoundOpen("black", "10", 500, 4500) c[2].ns.RoundOpen("black", "10", 500, 4500) w:Run(6)
+		for i = 1, 2 do T.eq(#c[i].ns.round.seats, 1) T.eq(c[i].ns.round.me, 1) T.ok(next(c[i].ns.incoming), "Einladung zu sehen") end
+		c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(4) T.eq(#c[1].ns.round.seats, 2)
+	end,
 }

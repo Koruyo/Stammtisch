@@ -14,7 +14,7 @@ local function captions(over, key)
 	local time = 0
 	local o = { title = title, tip = tip }
 	function o:Say(text, sound)
-		title:SetText(text) UI.Fit(title, 240, 20, UI.DISPLAY)
+		title:SetText(text) UI.Fit(title, self.width or 240, self.size or 20, UI.DISPLAY)
 		shade:SetShown(text ~= "" and not o.plain)
 		UI.Stop(key)
 		if not sound then return end

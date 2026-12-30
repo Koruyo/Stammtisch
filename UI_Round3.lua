@@ -20,13 +20,15 @@ function UI.Badge3(f)
 end
 -- Große Ansage auf dunklem Schild
 local function plate(over, key, w)
-	local cap = UI.Captions(over, key) cap.game, cap.plain = "runde", true cap:Tip("")
+	local cap = UI.Captions(over, key) cap.game, cap.plain, cap.width, cap.size = "runde", true, w, 21 cap:Tip("")
 	local bg = UI.Frame(over, 100, 34) bg:SetPoint("CENTER", over, "TOP", 0, -28) bg:SetFrameLevel(math.max(0, over:GetFrameLevel() - 1)) bg:EnableMouse(false) bg:Hide()
 	UI.Slice(bg, 13, C.black, 0.78)
 	local say = cap.Say
 	function cap:Say(text, sound)
-		say(cap, text, sound) UI.Fit(cap.title, w, 21, UI.DISPLAY) cap.title:SetTextColor(SUN[1], SUN[2], SUN[3], 1)
-		bg:SetWidth(cap.title:GetStringWidth() + 30) bg:SetShown(text ~= "")
+		UI.Stop(key) cap.title:SetText(text) UI.Fit(cap.title, w, 21, UI.DISPLAY)
+		bg:SetWidth(math.min(w, cap.title:GetStringWidth()) + 30) bg:SetShown(text ~= "") -- messen, bevor die Schrift klein anfängt und aufspringt
+		say(cap, text, sound) cap.title:SetTextColor(SUN[1], SUN[2], SUN[3], 1)
+		if cap.told then cap.told(text) end
 	end
 	return cap
 end
@@ -102,7 +104,7 @@ function V.big.rennen(tab)
 		local shade = UI.Tex(f, "round", "BACKGROUND", 1, 0, 0, 0, 0.4) shade:SetSize(38, 9) shade:SetPoint("BOTTOM", 0, 2)
 		f.fire = UI.Tex(f, "gr_funke", "ARTWORK", 0) f.fire:SetBlendMode("ADD") f.fire:SetSize(34, 34) f.fire:SetPoint("CENTER", -23, -4)
 		f.pic = UI.Tex(f, "gr_gobbos", "ARTWORK", 1) f.pic:SetAllPoints()
-		f.tag = UI.Badge3(f)
+		f.tag = UI.Badge3(f) f.tag:SetFrameLevel(track:GetFrameLevel() + 16) -- vor allen Gobbos
 		-- wer auf ihn gesetzt hat: kleine Bilder am linken Rand seiner Bahn
 		local y = -CROWD - LANE * (g - 0.5)
 		f.fans = {}
@@ -112,7 +114,7 @@ function V.big.rennen(tab)
 	end
 	bd.runners = runners
 	local dust = UI.Flying(track, track:GetFrameLevel() + 8)
-	local over = UI.Frame(bd, PW, 60) over:SetPoint("TOP", 0, -76) over:SetFrameLevel(track:GetFrameLevel() + 20) over.ground = "dark"
+	local over = UI.Frame(bd, PW, 60) over:SetPoint("TOP", 0, -54) over:SetFrameLevel(track:GetFrameLevel() + 20) over.ground = "dark"
 	local cap = plate(over, "runderennen", 262)
 	bd.cap, bd.over = cap, over
 
@@ -139,7 +141,7 @@ function V.big.rennen(tab)
 			local l = {} for i = 1, #r.seats do if e.pick[i] == g then if i == r.me then table.insert(l, 1, i) else l[#l + 1] = i end end end
 			for k, a in ipairs(f.fans) do local s = r.seats[l[k] or 0] a:SetShown(s ~= nil) if s then a:Set(s.name, s.class, s.bot) end end
 			f.more:SetText(#l > 3 and "+" .. #l - 3 or "")
-			f.lit:SetShown(e.pick[r.me] == g) f.tag:Set(e.pick[r.me] == g and "Du" or "") f.fire:Hide() f.done = nil
+			f.lit:SetShown(e.pick[r.me] == g) f.tag:Set(e.pick[r.me] == g and "Du" or "") f.tag:ClearAllPoints() f.tag:SetPoint("BOTTOM", f, "TOP", 0, -7) f.fire:Hide() f.done = nil
 			cell(f.pic, g % 8, g - 1)
 		end
 	end
@@ -148,7 +150,7 @@ function V.big.rennen(tab)
 		UI.Stop("rennen") stage(false) dust:Clear() bd.bits:Clear()
 		layout(r) self:Mark() cap:Say("")
 	end
-	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "play" and s.due[i] == true) end end end
+	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(H.lit(s, i)) end end end
 	function bd:Idle(r)
 		if stale then stale = false stage(false) end
 		if r.S.phase ~= "play" then return end
@@ -158,7 +160,7 @@ function V.big.rennen(tab)
 	end
 	function bd:Line(r)
 		local S = r.S
-		local cup = tonumber(r.mode) > 1 and "Rennen " .. S.nr .. " von " .. r.mode .. ": " or ""
+		local cup = tonumber(r.mode) > 1 and "Rennen " .. S.nr .. " von " .. r.mode .. (S.nr > 1 and ", du " .. (S.val[r.me] or 0) .. " Punkte" or "") .. ": " or ""
 		if S.wait then return cup .. "gleich geht es los" end
 		if S.due[r.me] then return cup .. (cup == "" and "Auf wen setzt du?" or "auf wen setzt du?") end
 		return missing(r, "%s noch wählen")
@@ -192,7 +194,7 @@ function V.big.rennen(tab)
 				if s >= 1 then
 					if not f.done then
 						f.done = true
-						f.tag:Set(q.place .. ".") f.fire:Hide()
+						f.tag:Set(q.place .. ".") f.tag:ClearAllPoints() f.tag:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, 6) f.fire:Hide()
 						if q.place == 1 then
 							winner = g cap:Say(RUN[g][1] .. " gewinnt!", "gem") dust:Burst(f.x, y + 24, 26, FX.star) dust:Burst(0, 60, 24, FX.pop)
 							if e.pick[r.me] == g and show() then UI.Blaze() end
@@ -247,6 +249,7 @@ function V.big.black(tab)
 	local bd = UI.Frame(tab, W, 372) bd:SetPoint("TOP", 0, -70)
 	bd.big, bd.main, bd.seats, bd.hands = true, true, {}, {}
 	local run, held, stale, from = 0, false, false, nil
+	local seen -- der Stand, den der Tisch gerade zeigt. Er hinkt den Regeln nach, bis die Karten offen liegen.
 	local felt = UI.Frame(bd, 290, 372) felt:SetPoint("CENTER") felt.ground = "dark" felt:EnableMouse(false)
 	UI.Tex(felt, "gr_feld", "BACKGROUND", 0, 0.85, 0.62, 0.25, 1):SetAllPoints()
 	local cloth = UI.Tex(felt, "gr_filz", "BACKGROUND", 1) cloth:SetPoint("TOPLEFT", 2, -2) cloth:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -339,6 +342,8 @@ function V.big.black(tab)
 	local over = UI.Frame(bd, 290, 40) over:SetPoint("CENTER", 0, -4) over:SetFrameLevel(base + 36) over.ground = "dark" over:EnableMouse(false)
 	local cap = plate(over, "runderblack", 262)
 	bd.cap, bd.over = cap, over
+	-- Als Bank steht die Ansage dort, wo sonst Hand und Stand stehen
+	function cap.told(text) local r = ns.round local free = text == "" or not (r and r.game == "black" and r.me == K.Bank(r.S)) info:SetShown(free) net:SetShown(free) end
 
 	local function bank(r) return K.Bank(r.S) end
 	local function isBank(r) return r.me == bank(r) end
@@ -351,7 +356,7 @@ function V.big.black(tab)
 	end)
 	-- Hand von Platz i: der Bank, meine oder die eines anderen
 	local function handOf(r, i) if i == bank(r) then return dealer elseif i == r.me then return own end local s = bd.hands[i] return s and s.hand end
-	local function label(i, text, col) local s = bd.hands[i] if s then s.v:SetText(text) UI.Fit(s.v, 50, 11, UI.DISPLAY, 7) local c = col or SUN s.v:SetTextColor(c[1], c[2], c[3], 1) end end
+	local function label(i, text, col) local s = bd.hands[i] if s then s.v:SetText(text) UI.Fit(s.v, s.room or 50, 11, UI.DISPLAY, 7) local c = col or SUN s.v:SetTextColor(c[1], c[2], c[3], 1) end end
 	local function bet(n) for k, t in ipairs(chips) do t:SetShown(k <= n) end local r = ns.round wager:SetText(n > 0 and r and (r.stake and ns.StakeText(r.stake * n) or n == 2 and "doppelt" or "") or "") UI.Fit(wager, 62, 10.5, nil, 7) end
 	-- alles so hinlegen, wie es in s steht
 	local function lay(r, s)
@@ -361,7 +366,17 @@ function V.big.black(tab)
 		end
 		bet(s.bet and s.hand[r.me] and s.bet[r.me] or 0)
 	end
+	-- was unter Platz i steht, wenn man erst jetzt wieder hinsieht
+	local function state(S, i)
+		local l = S.hand and S.hand[i]
+		if not l then return "" end
+		local p = K.Points(l)
+		if K.Natural(l) then return "Blackjack" elseif p > 21 then return "über 21", C.red elseif S.bet[i] == 2 then return "doppelt" end
+		if S.due[i] or S.stage == "deal" then return "" end
+		return p == 21 and "21" or "hält", p < 21 and C.white or nil
+	end
 	function bd:Reset(r)
+		seen = nil
 		run = run + 1 grip:Cancel() held, stale, from = false, false, nil bits:Clear() carry:Hide()
 		local b, others = bank(r), {}
 		self.hands = {}
@@ -380,7 +395,7 @@ function V.big.black(tab)
 				local x, y = (col - (cnt - 1) / 2) * gap, big and 36 - row * 124 or 40
 				s.hand.w, s.hand.h, s.hand.step, s.hand.room = 26 * z, 36.4 * z, 11 * z, gap - 6
 				s.hand.x, s.hand.y = x, y
-				local q = big and 1.1 or 1 s:SetScale(q)
+				local q = big and 1.1 or 1 s:SetScale(q) s.room = gap / q - 2
 				s:SetPoint("CENTER", felt, "CENTER", x / q, (y - 18.2 * z - 14 * q) / q)
 				self.hands[i] = s
 				local p = r.seats[i] s.av:Set(p.name, p.class, p.bot) s.av:Halo(false)
@@ -395,6 +410,8 @@ function V.big.black(tab)
 	end
 	function bd:Strip(r, s)
 		if not s.net then return end
+		seen = s
+		if s.gone[r.me] then own:Clear() bet(0) end
 		for i, w in pairs(self.hands) do w:SetAlpha(s.gone[i] and 0.3 or 1) w.av:Halo(s.phase == "play" and s.due[i] == true) if s.gone[i] then w.hand:Clear() end end
 		boss:Halo(s.phase == "play" and s.due[bank(r)] == true) boss:SetAlpha(s.gone[bank(r)] and 0.3 or 1)
 		local left = r.S.opt.cap and isBank(r) and math.max(0, r.S.opt.cap * 2 + s.net[r.me]) / 2
@@ -402,7 +419,7 @@ function V.big.black(tab)
 		net:SetText(s.net[r.me] == 0 and "Stand: 0" or V.Amount(r, s.net[r.me])) UI.Fit(net, 110, 13, UI.DISPLAY)
 	end
 	function bd:Idle(r)
-		if stale then stale = false lay(r, r.S) for i, s in pairs(self.hands) do s.v:SetText(r.S.done and r.S.done[i] or "") end end
+		if stale then stale = false lay(r, r.S) for i in pairs(self.hands) do label(i, state(r.S, i)) end end
 		if r.S.phase ~= "play" then return end
 		if cap.title:GetText() ~= "" then cap:Say("") end
 	end
@@ -414,10 +431,10 @@ function V.big.black(tab)
 		return missing(r, "%s noch spielen")
 	end
 	function bd:Main(r)
-		if isBank(r) or not r.S.due[r.me] or r.S.bet[r.me] == 2 then return end
+		if isBank(r) or not (seen and seen.due[r.me] and seen.bet) or seen.bet[r.me] == 2 then return end
 		return "Halten", V:Ready() and not r.asked, function() if V:Ready() and ns.RoundStay() then ns.Sound("tap") end end
 	end
-	local function amount(r, v) return v == 0 and "gleich" or V.Amount(r, v) end
+	local function amount(r, v) return v == 0 and "gleich" or (V.Amount(r, v):gsub("Gold", "G"):gsub("Silber", "S"):gsub(" Chips?", "")) end
 	function bd:Play(r, e, done)
 		local id, i = run, e.i
 		if e.k == "hand" then
@@ -440,7 +457,8 @@ function V.big.black(tab)
 					label(k, "Blackjack")
 					if k == r.me then cap:Say("Blackjack!", "win") bits:Burst(0, -82, 30, FX.star) bits:Burst(0, -70, 16, FX.coin) if show() then UI.Blaze() end end
 				end end
-				done()
+				if not K.Natural(e.snap.hand[r.me] or {}) then done() return end
+				C_Timer.After(1.3, function() if id == run then done() end end)
 			end)
 			return
 		elseif e.k == "card" then
@@ -457,7 +475,11 @@ function V.big.black(tab)
 					bits:Burst(h.x, h.y, mine and 14 or 5, FX.dust)
 				elseif e.sum == 21 then label(i, "21") bits:Burst(h.x, h.y, mine and 18 or 6, FX.star) if mine then cap:Say("21!", "gem") end end
 			end)
-			return mine and (bust and 1.3 or 0.6) or 0
+			-- Nach der letzten Karte wird abgerechnet: erst muss sie offen liegen. Auch mein Knopf wartet, sonst verriete er sie.
+			local rest = mine and ((bust or e.sum == 21) and 1.4 or 0.6) or not next(e.snap.due) and 0.9
+			if not rest then return 0 end
+			C_Timer.After(rest, function() if id == run then done() end end)
+			return
 		elseif e.k == "stay" then label(i, "hält", C.white) return i == r.me and 0.2 or 0
 		elseif e.k == "double" then
 			label(i, "doppelt") if i == r.me then bet(2) cap:Say("Verdoppelt!", "gem") bits:Burst(-118, -88, 8, FX.star) end
