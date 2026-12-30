@@ -18,7 +18,8 @@ Kein Ziel: ein Reaktionsspiel (Schummeln wäre zu leicht), Karten, Leben, Ausrü
    - **Stehen**: nichts tun. Das gilt auch für jeden, der nicht rechtzeitig fertig ist.
 3. **Auflösen.** Sind alle fertig oder ist die Zeit um, läuft bei allen erst Schritt 1, dann Schritt 2. In jedem Schritt gilt: zuerst alle Schubser
    zugleich, dann alle Läufer. Wer geschubst wird, läuft in diesem Schritt nicht mehr. Wollen zwei auf dieselbe Platte, bleiben beide stehen.
-   Schubser aus zwei Richtungen zählen zusammen, genau gegeneinander heben sie sich auf.
+   Schubser aus zwei Richtungen zählen zusammen, genau gegeneinander heben sie sich auf. Jeder rutscht höchstens eine Platte je Schritt.
+   Würden zwei Geschubste auf derselben Platte landen, bleiben beide stehen.
 4. **Risse.** Vor jedem Zug glühen die Platten, die danach versinken, zuerst außen, dann nach innen (3, 4 oder 5 Platten je nach Feld). Alle sehen sie vorher.
 5. **Ende.** Wer auf keiner Platte steht, ist raus. Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt von ihnen, wer mehr Leute
    rausgeschubst hat. Ist auch das gleich, teilen sie.
@@ -39,9 +40,13 @@ Regeln mit Computerspielern durchgespielt (vorausdenkende, planlose, Eckensteher
 - In Echtzeit steuern: Der Addon-Chat erlaubt auf Dauer etwa eine Nachricht pro Sekunde, und um Gold wäre Schummeln zu leicht.
 
 ## Geheim und fair
-Mit „Fertig" schickt das Addon nur einen Fingerabdruck des Plans (SHA-256 mit geheimer Zahl). Erst wenn alle Fingerabdrücke da sind oder die Zeit um ist,
-deckt jeder auf. Passt beides nicht zusammen oder deckt einer nicht auf, steht er in diesem Zug still. Wer das zweimal in einer Runde tut, ist raus.
-Alle Addons rechnen dasselbe aus denselben Plänen aus. Weicht der Stand eines Mitspielers ab, bleibt die Runde stehen und es wird nichts gebucht.
+Nach der Prüfung am 30.12.2026 umgebaut: Alles Entscheidende steht im Server-Chat, den alle gleich sehen.
+- Mit „Fertig" setzt das Addon zwei Zahlen in den Chat. Beide folgen aus Plan, geheimem Schlüssel und Stand (SHA-256), die zweite auch aus dem Wurf der ersten.
+  Während der Planzeit lässt sich im Addon so kein zweiter Plan finden, der zu beiden passt.
+- Sind alle fertig oder ist die Zeit um, deckt jeder seinen Plan im Chat auf und schickt den Schlüssel an die Gruppe. Den Schlüssel kann jeder nachprüfen und weitergeben.
+- Deckt einer nicht auf, steht er still, beim zweiten Mal in Folge kann er rausgeworfen werden. Passt sein Schlüssel nicht oder fehlt er, ist er nach etwa 20 Sekunden raus.
+- Überspringen und Rauswerfen wegen eines fehlenden Schlüssels braucht mehr als eine Stimme, sobald drei Leute dabei sind.
+- Weicht der Stand eines Mitspielers von dem der anderen ab, hört er auf und gilt als gegangen. Das Ergebnis kommt von den anderen.
 Bei Verlust einer Nachricht wird sie wiederholt. Grenze: Abgesprochene Spieler können sich weiterhin gegenseitig helfen.
 
 ## Bedienung und Bild

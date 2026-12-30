@@ -24,12 +24,14 @@ Lava-Arena (2 bis 20): Schubst euch gegenseitig in die Lava. Kein Würfeln, es z
    Alle planen gleichzeitig und geheim zwei Schritte, dafür sind 15 Sekunden Zeit. Dann passiert alles auf einmal.
    Laufen: eine Platte weiter. Wollen zwei auf dieselbe Platte, bleiben beide stehen.
    Schubsen: Wer neben dir steht, fliegt eine Platte weiter. Steht dahinter noch jemand, rutscht die ganze Reihe. Schubsen kommt vor Laufen.
+   Jeder rutscht höchstens eine Platte je Schritt. Würden zwei auf derselben landen, bleiben beide stehen.
    Festhalten: Keiner kann dich schubsen, der Schubser prallt selbst eine Platte zurück. Geht nie zweimal hintereinander.
    Glühende Platten versinken nach dem Zug. Es geht von außen nach innen, und alle sehen es vorher.
    Bedienen: Zieh deine Figur auf eine Platte daneben zum Laufen oder auf einen Nachbarn zum Schubsen, antippen hält fest. Oder nimm die drei Knöpfe.
    Ein Tipp auf 2 löscht den zweiten Schritt, einer auf 1 beide. Erst "Fertig" schickt den Plan ab, danach steht er fest.
    Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt, wer mehr rausgeschubst hat, sonst teilen sie sich den Sieg.
    Um Gold zahlt jeder Verlierer einen Einsatz. Wer geht, verliert. Wer zweimal nacheinander nichts plant, kann rausgeworfen werden.
+   Wer aufdeckt, was er nicht verschlossen hat, fliegt nach etwa 20 Sekunden raus.
    Üben: gegen bis zu 19 Gobbos, leicht oder schwer, ohne Zeitdruck.
    Die Lava-Arena ersetzt den Lavaboden. Alle brauchen für die Arena Version 1.4.
    Pläne sind verschlossen, bis alle fertig sind. Im Chat stehen dabei Zeilen mit großen Zahlen, das Addon blendet sie während der Runde aus.
