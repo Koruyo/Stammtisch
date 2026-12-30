@@ -31,8 +31,8 @@ local function rnd(k) return math.random(2) == k end
 ---------------------------------------------------------------- Auswahl
 local function buildIdle(page)
 	local f = UI.Frame(page, W, UI.PAGE_H) f:SetPoint("TOPLEFT")
-	UI.Text(f, 12, "Bis zu 20 Leute aus deiner Gruppe", C.white):SetPoint("TOP", 0, -46)
-	UI.Text(f, 12, "Bis zu 5 Leute", C.white):SetPoint("TOP", 0, -136)
+	UI.Text(f, 12, "Bis zu 20 Leute aus deiner Gruppe", C.white):SetPoint("TOP", 0, -50)
+	UI.Text(f, 12, "Bis zu 5 Leute", C.white):SetPoint("TOP", 0, -137)
 	local cards, segs, sel = {}, {}, nil
 	local hint = UI.Text(f, 11.5, "", C.white) hint:SetPoint("TOP", 0, -210) hint:SetAlpha(0.85)
 	local row = UI.StakeRow(f, W - 32) row:SetPoint("TOP", 0, -264)
@@ -64,7 +64,7 @@ local function buildIdle(page)
 		local big = i <= 3
 		local w, h = big and 82 or 60, big and 66 or 52
 		local b = UI.Frame(f, w, h, "Button")
-		b:SetPoint("TOPLEFT", big and 16 + (i - 1) * 87 or 16 + (i - 4) * 65.3, big and -64 or -152)
+		b:SetPoint("TOPLEFT", big and 16 + (i - 1) * 87 or 16 + (i - 4) * 65.3, big and -67 or -153)
 		UI.Slice(b, 11, C.white, 1, "BACKGROUND", 1, 0, 0, 0, 0, "panel2")
 		b.on = UI.Tex(b, "glow", "BORDER", 0, C.gold, 0.55) b.on:SetBlendMode("ADD") b.on:SetSize(w + 24, h + 22) b.on:SetPoint("CENTER")
 		local list = UI.PROPS[g]
@@ -466,6 +466,7 @@ local function buildTable(page)
 		for g, b in pairs(V.boards) do b:SetShown(g == r.game) end
 		board = V.boards[r.game]
 		local big = ns.RoundBig(r.game)
+		f:SetAlpha(1)
 		status:SetPoint("CENTER", f, "TOP", 0, big and -57 or -133)
 		local n = #r.seats
 		local cw = math.min(72, 244 / n)
@@ -571,6 +572,7 @@ local function buildTable(page)
 		elseif r.state == "over" and not r.closed then
 			r.closed = true
 			V.result:Open(r)
+			if board.big then f:SetAlpha(0.3) end -- sonst scheint der volle Tisch durch die Liste
 			UI.Badges()
 		end
 		status:SetText(line(r)) UI.Fit(status, W - 24, 13, UI.DISPLAY)

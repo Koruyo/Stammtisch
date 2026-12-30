@@ -123,13 +123,13 @@ function ROLL.tod(s, i, v)
 end
 
 -- Eine Zeile aus dem Chat: Platz i hat v von 1 bis max. t ist die Uhrzeit dazu. Liefert true, wenn sie etwas bedeutet hat.
-function K:Entry(i, v, max, t)
+local function entry(self, i, v, max, t)
 	if self.phase == "over" or not i then return end
 	self.t = self.t or t
 	if max > LEAVE and max <= LEAVE + self.n then
 		local j = max - LEAVE
 		if j == i or self.gone[i] or not self.live[j] then return end
-		if not self.away[j] and (not self.due[j] or t - self.t < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
+		if not self.away[j] and (not self.due[j] or not self.soft and t - self.t < K.Idle(self.game) - (self.game == "kniffel" and 60 or 10)) then return end -- die Uhren laufen nicht ganz gleich, beim Kniffel kommen die Züge als Nachricht noch später an
 		self:Drop(j, "kick", t)
 		return true
 	end
@@ -162,6 +162,13 @@ function K:Entry(i, v, max, t)
 	push(self, "roll", i, { v = v, max = max, nr = #l, sum = self.val[i], full = self:Need(i) == self:Per() })
 	ROLL[self.game](self, i, v)
 	return true
+end
+-- late: kam erst nach einem Ladebildschirm an. Dann weiß ich nicht, wie lange der Nächste schon dran ist, und glaube den anderen einen Rauswurf.
+function K:Entry(i, v, max, t, late)
+	local was = self.t
+	local ok = entry(self, i, v, max, t)
+	if self.t ~= was then self.soft = late end
+	return ok
 end
 
 ---------------- Kniffel: Der Zug kommt als Nachricht, die Würfel stehen durch die Partie fest
@@ -465,7 +472,7 @@ local function pump()
 		r.at = r.at + 1
 		local e = ns.Roll.log[r.at]
 		if e.who == ns.me then r.asked = nil end
-		r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t)
+		r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late)
 	end
 	over(r)
 	fire()

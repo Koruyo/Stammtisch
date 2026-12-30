@@ -1,10 +1,13 @@
 -- Gemeinsames für Runden: Gruppe aufbauen und verlassen wie im Spiel, Würfe sieht nur die eigene Gruppe.
 -- Aufruf: local L = assert(loadfile("tests/gruppe.lua"))(W, Client)
 local W, Client = ...
+if W.gruppe then return W.gruppe end -- mehrere Testdateien laden das, eingerichtet wird nur einmal
 local L = { G = 10000, NAMES = { "Anna", "Bert", "Cora", "Dora", "Emil", "Fred", "Gina", "Hugo", "Ida", "Jörn", "Karl", "Lena", "Moritz", "Nele", "Otto", "Paula", "Quirin", "Rosa", "Sven", "Tilda" } }
 local function mate(w, a, b) if a == b then return true end local c = w.clients[a] for _, n in ipairs(c and c.group or {}) do if n == b then return true end end return false end
--- Wurf: nur die Gruppe des Werfers sieht ihn (wie im Spiel)
+-- Wurf: nur die Gruppe des Werfers sieht ihn (wie im Spiel). Welten ohne L.group bleiben, wie sie sind.
+local alone = W.Roll
 function W:Roll(from, lo, hi)
+	if not self.hold then return alone(self, from, lo, hi) end
 	local r = { who = from.name, v = self.force and table.remove(self.force, 1) or math.random(lo, hi), hi = hi, t = self.now }
 	if r.v > hi then r.v = hi end
 	self.rolls[#self.rolls + 1] = r
@@ -23,6 +26,7 @@ function Client:Update(d)
 	local w = self.world
 	local h = w.hold and w.hold[self.name]
 	if h and w.now >= h then w.hold[self.name] = nil local b = self.buf or {} self.buf = nil for _, x in ipairs(b) do ev(self, unpack(x)) end end
+	if h and w.now < h then return end -- kein Bild, solange geladen wird
 	return up(self, d)
 end
 function L.setgroup(w, list) for _, a in ipairs(list) do local c = w.clients[a] c.group = {} for _, b in ipairs(list) do if a ~= b then table.insert(c.group, b) end end end end
@@ -55,4 +59,5 @@ function L.start(w, c, ...)
 	for i = 1, #c do if not c[i].ns.round or c[i].ns.round.state ~= "play" then return false end end
 	return true
 end
+W.gruppe = L
 return L

@@ -177,6 +177,19 @@ return {
 		w:Run(25) c[1].ns.RoundKickAll() w:Run(4) local n = 0 for i = 1, 8 do if c[2].ns.round.S.out[i] == "kick" then n = n + 1 end end T.eq(n, 4)
 		play(T, w, { c[1], c[2], c[3], c[4] }) w:Run(40) T.ok(paid(T, c, 10) <= 4)
 	end,
+	["Im Ladebildschirm rausgeflogen: danach sehen es alle gleich"] = function(T)
+		local w, c = group(5)
+		start(T, w, c, "bombe", "5", 10)
+		local at = c[1].ns.round.S.turn
+		local x = at % 5 + 1
+		w.hold[c[x].name] = w.now + 47
+		w.force = { 1, 5 } c[at].ns.RoundPass(x) w:Run(43)
+		local k = at % 5 + 2 if k > 5 then k = 1 end
+		if k == x then k = k % 5 + 1 end
+		T.eq(c[k].ns.round.S.turn, x) c[k].ns.RoundKickAll() w:Run(6)
+		T.eq(c[k].ns.round.S.out[x], "kick") T.eq(c[x].ns.round.S.out[x], "kick")
+		play(T, w, c) w:Run(40) paid(T, c, 10)
+	end,
 	["Den Lavawurf macht einer, fällt er aus, der nächste"] = function(T)
 		local w, c = group(5)
 		start(T, w, c, "lava", "g")

@@ -1,4 +1,4 @@
-Stammtisch 1.1 für World of Warcraft: Forever (Interface 16001)
+Stammtisch 1.2 für World of Warcraft: Forever (Interface 16001)
 
 Installation
 1. Spiel beenden.
@@ -18,6 +18,17 @@ Befehle (/stammtisch geht auch)
 /handy reset   Position von Handy und Schwebeknopf zurücksetzen
 /handy wochentest   zeigt, was dein Client zur Wochenquest meldet
 /handy info    zeigt, mit wem die Verbindung steht. Bei Problemen diese Zeilen weitergeben.
+
+Neu in 1.2
+Große Runden: drei Spiele für bis zu zwanzig Leute aus deiner Gruppe oder deinem Schlachtzug, zum Spaß oder um Gold. Zu finden unter "Runde".
+Gobbo-Bombe (3 bis 20): Zieh die Bombe mit der Maus zu jemandem. Mit jedem Wurf geht sie leichter hoch, der Letzte gewinnt. Ab neun Leuten erwischt es auch die Nachbarn.
+Lavaboden (3 bis 20): Such dir eine Platte aus, dann versinken einige. Der Letzte gewinnt. Erwischt es alle auf einmal, bleiben alle drin.
+Roulette (2 bis 20): Wer eröffnet, ist die Bank und dreht. Zahl zahlt 35 zu 1, Dutzend und Reihe 2 zu 1, Rot, Schwarz und der Rest 1 zu 1.
+   Um Gold legt die Bank fest, wie viel sie höchstens verliert. Einsätze, die sie nicht mehr zahlen könnte, nimmt sie nicht an.
+   Wer vorher geht, behält seinen Stand mit der Bank. Geht die Bank, ist Schluss, und die Stände zählen.
+Bei Bombe und Lavaboden um Gold schulden alle dem Sieger ihren Einsatz. Wer 40 Sekunden nichts tut (Roulette: 60), kann rausgeworfen werden.
+Es entscheidet das /roll des Servers. Hilfszeilen dieser Spiele blendet das Addon im Chat aus, ohne Addon sieht man sie.
+Die drei brauchen bei allen Version 1.2.
 
 Neu in 1.1
 Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, loslassen zum Werfen. Ein kurzer Klick wirft auch.
