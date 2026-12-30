@@ -1,7 +1,7 @@
 -- Stammtisch – Core: Datenbank, Events, Hilfsfunktionen
 local ADDON, ns = ...
 
-ns.VERSION = "1.5.1"
+ns.VERSION = "1.6.0"
 ns.PATH = "Interface\\AddOns\\Stammtisch\\"
 ns.GAMES = { "ttt", "ssp", "vier", "dame", "murmel", "schub", "schach", "raub", "schiff", "kniffel", "flug" } -- neue Spiele nur hinten anhängen, die Reihenfolge steckt in der Bestenliste
 ns.PLAY = {} -- alles, was man spielen kann: dazu die Glücksspiele, die nicht für die Bestenliste zählen
@@ -37,6 +37,7 @@ ns.defaults = {
 	scale = 0.9, mode = {}, level = "e", style = "on", bg = "style", dim = 0.45, fx = true, dragons = true, dragonFrame = true, bigGames = false, gameScale = 1.2,
 	vol = 2, snd = {}, calls = "all", strangers = true, pic = 0,
 	askQuiet = true, weekShare = "both", weekRemind = true, lfgShow = "both", lfgTo = "both",
+	guildRounds = true, -- Einladungen zu Runden mit der Gilde
 	goldOn = true, goldMax = 100, goldTold = false, -- Spielen um Gold, Höchsteinsatz in Gold
 	srvRoll = false, -- Glücksspiele mit dem /roll des Servers
 }

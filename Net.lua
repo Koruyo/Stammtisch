@@ -1,7 +1,7 @@
 -- Stammtisch – Net: Nachrichten in der Gilde, Anwesenheit, Abgleich der Bestenliste
 local _, ns = ...
 
-local GAME, SYNC, CHAT = "GPHN4", "GPHN4S", "GPHN4C" -- getrennte Kanäle, damit nichts ein Spiel bremst
+local GAME, SYNC, CHAT, RUND = "GPHN4", "GPHN4S", "GPHN4C", "GPHN4R" -- getrennte Kanäle, damit nichts ein Spiel bremst
 ns.players = {} -- online mit Addon: [name] = { class, version }
 ns.roster = {}  -- Gildenliste
 ns.heard = {}   -- hat über den Gildenkanal gesendet, ist also sicher Mitglied
@@ -10,7 +10,7 @@ local token = string.format("%04x%04x", math.random(0, 65535), ns.Now() % 65536)
 
 ---------------------------------------------------------------- Sende-Warteschlange
 -- Der Server erlaubt pro Kanal kurz etwa 10 Nachrichten, danach etwa eine pro Sekunde.
-local CAP = { [GAME] = 8, [SYNC] = 6, [CHAT] = 8 }
+local CAP = { [GAME] = 8, [SYNC] = 6, [CHAT] = 8, [RUND] = 8 }
 local queues = {}
 for p, c in pairs(CAP) do queues[p] = { tokens = c, q = {} } end
 local ticker
@@ -87,6 +87,12 @@ function ns.TellGroup(...)
 	enqueue(GAME, { chan = "GROUP", build = function() return IsInGroup() and text or nil end })
 end
 
+-- Runden mit der Gilde ohne Gruppe, eigener Kanal. Ohne Bestätigung, Kette.lua und Round.lua fragen selbst nach.
+local whispered = {} -- wen wir gerade angeflüstert haben, für den Filter der Systemmeldung
+function ns.TellGuild(...) shout(RUND, ...) end
+function ns.TellOne(name, ...) whispered[name] = GetTime() enqueue(RUND, { chan = "WHISPER", to = name, text = table.concat({ ... }, ":") }) end
+function ns.RoundQueue() return #queues[RUND].q end
+
 ---------------------------------------------------------------- Zuverlässige Nachrichten an einen Spieler
 -- Jede Nachricht hat eine laufende Nummer und wird wiederholt, bis der andere sie bestätigt.
 -- Erst per Flüsternachricht, dann über den Gildenkanal mit Adresse, danach im Wechsel. Der Weg,
@@ -120,7 +126,6 @@ function ns.IsFriend(name) local f = ns.Mine().friends[name] return f ~= nil and
 -- der gespielte Gegner des Testmodus, siehe Probe.lua. Nachrichten an ihn gehen nie raus.
 function ns.IsTest(name) return ns.Probe2 ~= nil and ns.Probe2.ALL[name] == true end
 function ns.CanTalk(name) return ns.IsTest(name) and ns.Probe2.on or not ns.IsTest(name) and (ns.IsMember(name) or ns.IsFriend(name)) and not ns.Mine().block[name] end
-local whispered = {} -- wen wir gerade angeflüstert haben, für den Filter der Systemmeldung
 
 local function transmit(s, seq)
 	local e = s.wait[seq]
@@ -697,6 +702,7 @@ local function onMessage(prefix, text, chan, sender)
 		return
 	end
 	if ns.IsMe(sender) then return end
+	if prefix == RUND then if ns.IsMember(sender) then ns.OnGuildRound(sender, ns.Split(text, ":")) end return end
 	if cmd == "E:" then onEnvelope(prefix, chan, sender, text)
 	elseif cmd == "K:" then onAck(prefix, chan, sender, text)
 	elseif prefix == GAME and chan == "GUILD" then ns.OnGameMessage(chan, sender, ns.Split(text, ":"))
@@ -729,6 +735,7 @@ function ns.StartNet()
 	C_ChatInfo.RegisterAddonMessagePrefix(GAME)
 	C_ChatInfo.RegisterAddonMessagePrefix(SYNC)
 	C_ChatInfo.RegisterAddonMessagePrefix(CHAT)
+	C_ChatInfo.RegisterAddonMessagePrefix(RUND)
 	checkGuild()
 	ns.RequestRoster()
 	C_Timer.After(4, ns.GreetFriends)

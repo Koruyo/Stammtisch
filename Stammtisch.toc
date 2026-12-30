@@ -3,7 +3,7 @@
 ## Notes: Gilden-Messenger wie früher, mit zwanzig Spielen und Runden für bis zu zwanzig (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
 ## Notes-deDE: Gilden-Messenger wie früher, mit zwanzig Spielen und Runden für bis zu zwanzig (auf Wunsch um Gold), Gruppensuche und Wochenliste. /handy
 ## Author: Eure Gilde
-## Version: 1.5.1
+## Version: 1.6.0
 ## Category: Guild
 ## IconTexture: Interface\Icons\INV_Drink_05
 ## SavedVariables: StammtischDB
@@ -25,6 +25,7 @@ Rules2.lua
 Gamble.lua
 Roll.lua
 Match.lua
+Kette.lua
 Round.lua
 Round2.lua
 Round3.lua

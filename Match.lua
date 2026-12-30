@@ -464,7 +464,7 @@ function ns.Forgive(name) guard[name] = nil end
 function ns.Decline(id, quiet)
 	local i = ns.incoming[id]
 	if not i then return end
-	if i.big then ns.TellGroup("QN", id, quiet and "dnd" or "no")
+	if i.big and not i.guild then ns.TellGroup("QN", id, quiet and "dnd" or "no")
 	elseif not i.open then ns.Tell(i.from, i.round and "QN" or "D", id, quiet and "dnd" or "no") end
 	dropIncoming(id)
 	if quiet then return end
