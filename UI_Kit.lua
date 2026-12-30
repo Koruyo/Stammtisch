@@ -558,12 +558,14 @@ local function unitOf(name)
 	end
 	return u
 end
-local function look(only) -- wer ist in Sicht gekommen oder verschwunden? only: neues Gesicht für diese Einheit
+local function look() -- wer ist in Sicht gekommen oder verschwunden?
 	for f in pairs(faces) do
-		if f.who and f:IsVisible() and (only and f.unit == only or unitOf(f.who[1]) ~= f.unit) then f.unit = nil f:Set(unpack(f.who, 1, 3)) end
+		if f.who and f:IsVisible() and unitOf(f.who[1]) ~= f.unit then f.unit = nil f:Set(unpack(f.who, 1, 3)) end
 	end
 end
-ns.Event("UNIT_PORTRAIT_UPDATE", function(u) look(u) end)
+-- Auch wer gerade nicht zu sehen ist, braucht danach ein neues Gesicht
+ns.Event("UNIT_PORTRAIT_UPDATE", function(u) for f in pairs(faces) do if f.unit == u then f.unit = nil end end look() end)
+ns.Event("PORTRAITS_UPDATED", function() for f in pairs(faces) do f.unit = nil end look() end)
 ns.Event("GROUP_ROSTER_UPDATE", function() for f in pairs(faces) do f.unit = nil end for f in pairs(faces) do if f.who and f:IsVisible() then f:Set(unpack(f.who, 1, 3)) end end end)
 C_Timer.NewTicker(2, function() look() end)
 function UI.Avatar(parent, size)
@@ -588,7 +590,7 @@ function UI.Avatar(parent, size)
 		f.photo = UI.Tex(f, nil, "ARTWORK", 1) f.photo:SetAllPoints(f.pic) f.photo:Hide() -- eigenes Feld: Das Gesicht lädt später nach
 		UI.Round(f, f.photo, "mask")
 		for _, t in ipairs({ f.fill, f.pic }) do t:SetPoint("TOPLEFT", size * 0.1, -size * 0.1) t:SetPoint("BOTTOMRIGHT", -size * 0.1, size * 0.1) end
-		UI.OnStyle(function(s) f.band:SetShown(s.flat or false) f.edge:SetAlpha(s.flat and 0 or 1) if s.flat then f.photo:SetTexCoord(0.06, 0.94, 0.06, 0.94) else f.photo:SetTexCoord(0.16, 0.84, 0.16, 0.84) end end)
+		UI.OnStyle(function(s) f.band:SetShown(s.flat or false) f.edge:SetShown(not s.flat) if s.flat then f.photo:SetTexCoord(0.06, 0.94, 0.06, 0.94) else f.photo:SetTexCoord(0.16, 0.84, 0.16, 0.84) end end)
 		return f
 	end
 	-- bei „Dunkel" rund mit feinem Ring

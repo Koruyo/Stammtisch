@@ -33,6 +33,10 @@ return {
 		av:Set("Bert", "MAGE") local n = #calls av:Set("Bert", "MAGE") T.eq(#calls, n, "nicht jedes Mal neu") a:Event("UNIT_PORTRAIT_UPDATE", "party1") T.eq(#calls, n + 1)
 		a.group = { "Cora", "Bert" } a:Event("GROUP_ROSTER_UPDATE") T.eq(av.photo._face, "party2")
 	end,
+	["Porträt: Ändert sich ein Gesicht, während das Handy zu ist, stimmt es beim Öffnen"] = function(T)
+		local w, a, av, _, calls = group(3)
+		av:Set("Bert", "MAGE") av:Hide() local n = #calls a:Event("UNIT_PORTRAIT_UPDATE", "party1") av:Show() w:Run(3) T.eq(#calls, n + 1)
+	end,
 	["Porträt: In Chat und Listen bleibt das gewählte Profilbild"] = function(T)
 		local w, a, _, _, calls = group(3) local av = a.ns.UI.Avatar(a.env.UIParent, 30) av:Set("Bert", "MAGE") T.eq(#calls, 0) T.eq(av.letter.text, "B")
 	end,

@@ -262,7 +262,11 @@ local function others(r, fn) if not r.bots then for i, s in ipairs(r.seats) do i
 function ns.RoundLive() local r = ns.round return r ~= nil and r.state ~= "over" end
 -- Eine Runde mit anderen verträgt sich nicht mit einer Partie mit /roll, sonst zählte ein Wurf doppelt
 function ns.RoundRolls() return ns.RoundLive() and not ns.round.bots end
-function ns.RoundMine() local r = ns.round return r and r.state == "play" and r.S.due[r.me] or false end
+function ns.RoundMine()
+	local r = ns.round
+	if r and r.game == "arena" then return ns.RoundCanPlan() end -- aufdecken macht das Addon allein
+	return r and r.state == "play" and r.S.due[r.me] or false
+end
 
 local function names(r) local t = {} for i = 2, #r.seats do t[#t + 1] = r.seats[i].name end return table.concat(t, ",") end
 local function seated(host, list)

@@ -131,7 +131,7 @@ function V.big.arena(tab)
 	local over = UI.Frame(bd, PIT, 40) over:SetPoint("TOP", 0, 39) over:SetFrameLevel(L0 + 30)
 	local cap = UI.Captions(over, "rundearena") cap.game, cap.plain = "runde", true cap:Tip("")
 	local say = cap.Say
-	function cap:Say(text, sound) say(cap, text, sound) UI.Fit(cap.title, W - 24, 17, UI.DISPLAY) end
+	function cap:Say(text, sound) cap.at = text ~= "" and GetTime() or nil say(cap, text, sound) UI.Fit(cap.title, W - 24, 17, UI.DISPLAY) end
 	bd.cap, bd.over = cap, over
 
 	---------------- Planen
@@ -194,7 +194,9 @@ function V.big.arena(tab)
 				b:SetSize(z, z) b.pic:SetSize(z, z) b.glow:SetSize(z * 2, z * 2)
 				b.pic:SetTexture(ns.PATH .. "Textures\\" .. (d and "gr_pfeil" or "gr_schild")) b.pic:SetRotation(d and TURN[d] or 0)
 				b.pic:SetVertexColor(c[1], c[2], c[3], 1) b.glow:SetVertexColor(c[1], c[2], c[3], 0.6)
-				b:SetPoint("CENTER", pit, "CENTER", x + (d and DX[d] * cw * 0.52 or (k == 1 and -1 or 1) * cw * 0.32), y + (d and DY[d] * cw * 0.52 or cw * 0.3))
+				-- das Schild sitzt klein in der Ecke, sonst verdeckt es die Figur, die man gerade ziehen will
+				if not d then z = cw * 0.46 b:SetSize(z, z) b.pic:SetSize(z, z) b.glow:SetSize(z * 2, z * 2) end
+				b:SetPoint("CENTER", pit, "CENTER", x + (d and DX[d] * cw * 0.52 or (k == 1 and -1 or 1) * cw * 0.42), y + (d and DY[d] * cw * 0.52 or cw * 0.42))
 				b.dot:SetPoint("CENTER", d and -DX[d] * z * 0.42 or 0, d and -DY[d] * z * 0.42 or -z * 0.3)
 			end
 		end
@@ -207,9 +209,14 @@ function V.big.arena(tab)
 		local free = can()
 		bar:SetShown(free) info:SetShown(not free)
 		for k, b in pairs(self.tools) do b.lit:SetShown(tool == k) b:Enable2(#acts < 2 and (k ~= HOLD or r ~= nil and r.S.pos and not (acts[1] and acts[1][1] == HOLD or not acts[1] and r.S.grip[r.me]))) end
-		if r and r.S and r.S.score then
-			local s = r.S.score[r.me] or 0
-			info.t:SetText(r.S.live[r.me] and "Du: " .. s .. " rausgeschubst" or "Du bist raus, sieh den anderen zu. Rausgeschubst: " .. s) UI.Fit(info.t, W - 50, 13)
+		self:Info(r)
+	end
+	-- nur was schon gezeigt wurde, sonst verrät die Zeile das Ergebnis vor dem Zug
+	function bd:Info(r)
+		local v = r and (self.seen or r.S)
+		if v and v.score then
+			local s = v.score[r.me] or 0
+			info.t:SetText(v.live[r.me] and "Du: " .. s .. " rausgeschubst" or "Du bist raus, sieh den anderen zu. Rausgeschubst: " .. s) UI.Fit(info.t, W - 50, 13)
 		end
 	end
 	pit:SetScript("OnMouseDown", function(_, key)
@@ -219,14 +226,15 @@ function V.big.arena(tab)
 		local c = at(x, y)
 		if not c then return end
 		local here = stand(#acts, r)
-		if c ~= here and c == r.S.pos[r.me] and #acts > 0 then for k = 2, 1, -1 do acts[k] = nil end here = c bd:Plan() end -- von vorn
+		local a, b = K.ArenaXY(r.S, here)
+		local p, q = K.ArenaXY(r.S, c)
+		local near = math.abs(a - p) + math.abs(b - q) == 1
+		if c ~= here and c == r.S.pos[r.me] and #acts > 0 and not (tool and near and #acts < 2) then for k = 2, 1, -1 do acts[k] = nil end here = c bd:Plan() end -- von vorn
 		if c == here then
 			if #acts < 2 then grab = { x = x, y = y } end
 			return
 		end
-		local a, b = K.ArenaXY(r.S, here)
-		local p, q = K.ArenaXY(r.S, c)
-		if math.abs(a - p) + math.abs(b - q) == 1 then go(toward(p - a, b - q)) end
+		if near then go(toward(p - a, b - q)) end
 	end)
 	local function let()
 		if not grab then return end
@@ -237,6 +245,7 @@ function V.big.arena(tab)
 		if math.max(math.abs(dx), math.abs(dy)) < cw * 0.4 then if not tool then bd:Add(HOLD) end else go(toward(dx, dy)) end
 	end
 	pit:SetScript("OnMouseUp", let)
+	pit:SetScript("OnHide", function() grab = nil aim:Hide() end) -- Handy zu beim Ziehen: nichts planen
 	function bd:Main(r)
 		if not can() then return end
 		return #acts == 0 and "Stehen bleiben" or "Fertig", true, function()
@@ -279,11 +288,12 @@ function V.big.arena(tab)
 	function bd:Reset(r)
 		run, stale, nr, acts, tool, grab = run + 1, false, 0, {}, nil, nil
 		halt() aim:Hide()
-		layout(r) field(r) hot = {}
+		self.seen = nil layout(r) field(r) hot = {}
 		for _, m in ipairs(self.men) do m:Hide() end
 		self:Plan() cap:Say("")
 	end
 	function bd:Strip(r, s)
+		self.seen = s self:Info(r)
 		for i, a in ipairs(heads) do
 			if r.seats[i] then
 				a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "over" and lit(s, i))
@@ -292,13 +302,17 @@ function V.big.arena(tab)
 		end
 	end
 	function bd:Idle(r)
+		local new = stale
 		if stale then stale = false field(r) ground(r.S) people(r, r.S) end
 		if r.S.phase ~= "play" then return end
+		for i, m in ipairs(self.men) do if m:IsShown() and not r.S.pos[i] then m:Hide() end end -- gegangen
+		if cap.at and GetTime() - cap.at > 2 then cap:Say("") end
 		if nr ~= r.S.nr then nr, acts, tool, grab = r.S.nr, {}, nil, nil cap:Say("") self:Plan() end
-		if bar:IsShown() ~= can() then self:Plan() end
+		if new or bar:IsShown() ~= can() then self:Plan() end
 	end
 	function bd:Line(r)
 		local S = r.S
+		if cap.at then return "" end -- der Hinweis steht an derselben Stelle
 		if ns.RoundCanPlan() then
 			if r.bots then return "Plane zwei Schritte" end
 			return "Plane zwei Schritte: noch " .. math.max(0, math.min(K.PLANTIME, math.ceil(S:PlanLeft(GetTime())))) .. " s"
@@ -315,7 +329,7 @@ function V.big.arena(tab)
 			return
 		end
 		local mine = false for _, i in ipairs(f) do mine = mine or i == r.me end
-		local text = #f > 1 and H.out(r, f):gsub("raus", "in der Lava") or says(r, f[1], "fällst in die Lava!", "fällt in die Lava!")
+		local text = #f > 1 and H.out(r, f):gsub("raus(!?)$", "in der Lava%1") or says(r, f[1], "fällst in die Lava!", "fällt in die Lava!")
 		if #f == 1 then
 			for _, b in ipairs(x.by[f[1]] or {}) do
 				if b ~= f[1] and x.hit[b] and x.hit[b] ~= f[1] then text = "Domino! " .. text break
@@ -399,6 +413,7 @@ function V.big.arena(tab)
 			acts, tool, grab = {}, nil, nil
 			self:Plan() cap:Say("") aim:Hide()
 			for _, a in ipairs(heads) do a.ok:Hide() end
+			for i, m in ipairs(self.men) do if not e.start[i] then m:Hide() end end
 			for i, c in pairs(e.start) do dress(self.men[i], r, i) local x, y = place(c) put(self.men[i], x, y) self.men[i]:Show() end
 			walk(r, e, id, 1, function()
 				local function fin() if id == run then ground(e.snap) people(r, e.snap) self:Plan() done() end end

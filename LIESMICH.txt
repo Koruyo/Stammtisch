@@ -27,7 +27,7 @@ Lava-Arena (2 bis 20): Schubst euch gegenseitig in die Lava. Kein Würfeln, es z
    Festhalten: Keiner kann dich schubsen, der Schubser prallt selbst eine Platte zurück. Geht nie zweimal hintereinander.
    Glühende Platten versinken nach dem Zug. Es geht von außen nach innen, und alle sehen es vorher.
    Bedienen: Zieh deine Figur auf eine Platte daneben zum Laufen oder auf einen Nachbarn zum Schubsen, antippen hält fest. Oder nimm die drei Knöpfe.
-   Ein Tipp auf 1 oder 2 löscht den Schritt. Erst "Fertig" schickt den Plan ab, danach steht er fest.
+   Ein Tipp auf 2 löscht den zweiten Schritt, einer auf 1 beide. Erst "Fertig" schickt den Plan ab, danach steht er fest.
    Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt, wer mehr rausgeschubst hat, sonst teilen sie sich den Sieg.
    Um Gold zahlt jeder Verlierer einen Einsatz. Wer geht, verliert. Wer zweimal nacheinander nichts plant, kann rausgeworfen werden.
    Üben: gegen bis zu 19 Gobbos, leicht oder schwer, ohne Zeitdruck.

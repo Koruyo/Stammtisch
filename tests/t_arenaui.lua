@@ -70,6 +70,42 @@ return {
 		drag(a, w, b, z(3, 1), z(3, 0)) T.eq(b.Code(), 10)
 		local c = b.marks[1].pic._color or b.marks[1].pic.color T.ok(c == nil or c[1] > 0.9 and c[2] < 0.4, "rot")
 	end,
+	["Arenatisch: Nach Handy zu und auf ist der Plan noch zu sehen"] = function(T)
+		local w, a, v, r, S, b, z = table_(T)
+		drag(a, w, b, z(3, 3), z(3, 2)) drag(a, w, b, z(3, 2), z(4, 2)) a.ns.ClosePhone() b:Stop() w:Run(1) a.ns.OpenPhone("runde") a.ns.UI.GoKey("runde") w:Run(1)
+		T.eq(b.Code(), 12) T.ok(b.marks[1]:IsShown() and b.marks[2]:IsShown(), "Pfeile")
+	end,
+	["Arenatisch: Hinweise verschwinden wieder und stehen nicht über der Uhr"] = function(T)
+		local w, a, v, r, S, b, z = table_(T)
+		for _ = 1, 2 do drag(a, w, b, z(3, 3), z(3, 3)) end w:Run(0.1) T.ok(see(a, "Nicht zweimal")) T.ok(not see(a, "Plane zwei Schritte")) w:Run(3) T.ok(not see(a, "Nicht zweimal")) T.ok(see(a, "Plane zwei Schritte"))
+	end,
+	["Arenatisch: Wer geht, verschwindet vom Feld"] = function(T)
+		local w, a, v, r, S, b, z = table_(T)
+		T.ok(b.men[3]:IsShown()) S:Drop(3, "gone", a.env.GetTime()) w:Run(2.5) T.ok(not b.men[3]:IsShown())
+	end,
+	["Arenatisch: Die Zeile unten verrät das Ergebnis nicht vor dem Zug"] = function(T)
+		local w, a, v, r, S, b, z = table_(T) S.pos[1] = z(3, 1) b:Stop() w:Run(0.2)
+		drag(a, w, b, z(3, 1), z(3, 0)) click(T, a, "Fertig") for _ = 1, 400 do if not S.live[1] then break end w:Run(0.05) end w:Run(0.1) T.ok(not S.live[1], "gefallen") T.ok(see(a, "rausgeschubst"), "Zeile da") T.ok(not see(a, "Du bist raus"), "zu früh")
+		wait(T, w, function() return see(a, "Du bist raus") or v.result:IsShown() end)
+	end,
+	["Arenatisch: Handy zu mitten im Ziehen plant nichts"] = function(T)
+		local w, a, v, r, S, b, z = table_(T)
+		a.mx, a.my = b.At(z(3, 3)) a.down = true b:Hand():Fire("OnMouseDown", "LeftButton") w:Run(0.1) a.ns.ClosePhone() w:Run(0.5)
+		a.down = false a.mx, a.my = b.At(z(3, 2)) a.ns.OpenPhone("runde") a.ns.UI.GoKey("runde") w:Run(1) T.eq(b.Code(), 0)
+	end,
+	["Arenatisch: Mit „Laufen“ geht es auch zurück auf die eigene Platte"] = function(T)
+		local w, a, v, r, S, b, z = table_(T)
+		drag(a, w, b, z(3, 3), z(3, 2)) click(T, a, "Laufen") drag(a, w, b, z(3, 3), z(3, 3)) T.eq(b.Code(), 13)
+	end,
+	["Arenatisch: Namen mit „raus“ bleiben heil"] = function(T)
+		local w, a, v, r, S, b, z = table_(T) r.seats[2].name = "Kraus"
+		S.pos = { z(3, 3), z(1, 1), z(5, 1), z(1, 5), z(5, 5) } S.plan = {} b:Stop() w:Run(0.2)
+		for i = 2, 3 do S.due[i] = nil S.plan[i] = 11 end for i = 4, 5 do S.due[i] = nil S.plan[i] = 0 end
+		click(T, a, "Stehen bleiben") wait(T, w, function() return see(a, "in der Lava") end) T.ok(see(a, "Kraus"))
+	end,
+	["Arenatisch: „Du bist dran“ nur, solange ich noch planen kann"] = function(T)
+		local w, c = L.group(3) L.lobby(w, c, "arena", "n") w:Run(6) c[1].ns.RoundStart() wait(T, w, function() return c[1].ns.RoundCanPlan() end) T.ok(c[1].ns.RoundMine()) c[1].ns.RoundPlan(0) T.ok(not c[1].ns.RoundMine())
+	end,
 	["Arenatisch: Üben bis zum Ende, leicht und schwer, in jedem Style ohne Fehler"] = function(T)
 		for _, o in ipairs({ { "nd", { n = 1, hard = true } }, { "hl", { n = 7 } }, { "on", { n = 19 } } }) do
 			local w, a, v = one(o[1])
