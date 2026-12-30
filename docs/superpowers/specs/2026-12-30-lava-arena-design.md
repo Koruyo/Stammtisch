@@ -47,6 +47,7 @@ Addon-Nachrichten braucht ein Zug nicht. Es kann also keine verloren gehen, und 
 - Sind alle fertig oder ist die Zeit um, deckt jeder mit drei Zeilen Schlüssel und Plan auf. Mit der letzten Zeile geht es los.
 - Deckt einer nicht oder falsch auf, steht er still, beim zweiten Mal in Folge kann er rausgeworfen werden.
 - Überspringen braucht zwei verschiedene Stimmen, sobald außer dem Stummen noch zwei dabei sind. Meldet sich kein Zweiter, reicht nach langem Warten einer, der es dreimal sagt.
+  Wer gerade geladen hat, erkennt an den nächsten Zeilen des Abstimmenden, dass dessen Stimme gegolten hat, und zieht nach.
 - Nach einem Ladebildschirm rechnet das Addon die eigene Planzeit ab dem frühesten möglichen Beginn, damit die anderen nicht schon weiter sind.
 - Weicht der Stand eines Mitspielers von dem der anderen ab, hört er auf und gilt als gegangen. Das Ergebnis kommt von den anderen.
 Bei Verlust einer Nachricht wird sie wiederholt. Grenze: Abgesprochene Spieler können sich weiterhin gegenseitig helfen.

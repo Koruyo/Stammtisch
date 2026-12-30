@@ -498,13 +498,20 @@ local function low(r)
 	local e = r.S.net and ns.Mine().rounds[r.id]
 	if e and not e.win then e.low = r.S:Low(r.me) end
 end
+-- Eine Zeile aus dem Chat in die Regeln. Ohne Gruppe sehen die anderen den Wurf nicht, dann zählt er nicht.
+local function enter(r, e)
+	if e.solo then return end
+	local p = r.seats[e.max - LEAVE] -- „raus mit Platz n": Nach einem Ladebildschirm kennt die Liste der Gruppe den Abgang vielleicht noch nicht
+	if p and p.name ~= ns.me and not ns.Roll.Together(p.name) then r.S.away[e.max - LEAVE] = true end
+	r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late)
+end
 local trail = {} -- [Kennung] = Runde mit Bank, aus der ich gerade gehe: bis mein Zeichen im Chat steht, rechne ich mit
 local function trailing(id, now)
 	local r = trail[id]
 	while not r.S.gone[r.me] and r.S.phase ~= "over" and r.at < #ns.Roll.log do
 		r.at = r.at + 1
 		local e = ns.Roll.log[r.at]
-		if not e.solo then r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late) end -- ohne Gruppe sehen die anderen den Wurf nicht
+		enter(r, e)
 	end
 	if now and not r.S.gone[r.me] and r.S.phase ~= "over" then r.S:Drop(r.me, "gone", GetTime()) end
 	if not r.S.gone[r.me] and r.S.phase ~= "over" then return end
@@ -527,7 +534,7 @@ local function pump()
 		r.at = r.at + 1
 		local e = ns.Roll.log[r.at]
 		if e.who == ns.me then r.asked = nil end
-		if not e.solo then r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late) end
+		enter(r, e)
 	end
 	low(r)
 	over(r)

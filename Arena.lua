@@ -290,8 +290,23 @@ local function settled(s, t)
 	end
 	reveal(s, t)
 end
+-- Eine einzelne Stimme gilt erst nach langem Warten. Wer gerade geladen hat, weiß nicht, wie lange die anderen schon warten.
+-- Schickt der Abstimmende aber schon Zeichen aus dem nächsten Abschnitt, hat sie bei ihm gegolten. Dann gilt sie auch hier.
+local function follow(s, i, max, t)
+	local p, there = s.nr % 2, nil
+	local function within(from, n) return max > from and max <= from + n end
+	if s.stage == "plan" then there = within(OPEN + p * 3 * PART, 3 * PART) or within(SKIP + p * 40 + 20, 20)
+	else there = within(SEAL + (1 - p) * SPAN, SPAN) or within(SKIP + (1 - p) * 40, 20) end
+	if not there or s.gone[i] or t - s.t < limit(s) + 5 or not next(s.due) then return end
+	for j in pairs(s.due) do if j == i or ((s.asks[j] or {})[i] or 0) < 3 then return end end
+	for _, j in ipairs(living(s)) do if s.due[j] then s.plan[j], s.due[j] = NONE, nil end end
+	s.least = math.max(s.least, s.t + limit(s) + 5)
+	settled(s, t)
+end
 function A.entry(s, i, v, max, t)
 	if s.opt.open or s.broken then return end
+	follow(s, i, max, t)
+	if s.phase == "over" or s.broken then return end
 	if max > SKIP and max <= SKIP + 80 then
 		local j = max - s:SkipSign(0)
 		if j < 1 or j > s.n or not s.due[j] or s.gone[i] then return end -- auch Ausgeschiedene dürfen, sonst hängt es, wenn die Letzten weg sind

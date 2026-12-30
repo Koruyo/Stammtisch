@@ -140,6 +140,23 @@ return {
 			w:Run(200) local v = L.stand(c[1], "Bert") + L.stand(c[2], "Anna") T.near(v, 0, 0.001)
 		end end
 	end,
+	["Arenafunk: Einer schweigt, einer lädt, einer stimmt allein ab: Danach sind sich beide einig"] = function(T)
+		for _, load_ in ipairs({ 9, 12, 16, 22, 30, 45 }) do for _, how in ipairs({ "neu", "still", "lava" }) do
+			local w, c = start(T, 3, 10) for _, x in ipairs(c) do local s = S(x) for i, p in ipairs({ { 2, 2 }, { 4, 4 }, { 2, 4 } }) do s.pos[i] = p[2] * s.wide + p[1] + 1 end if how == "lava" then s.live[2], s.out[2], s.pos[2], s.due[2] = false, "lava", nil, nil end s.text = nil s:Stamp() end
+			plan(c, function() return 0 end) until_(T, w, function() return S(c[2]).stage == "open" or S(c[2]).nr == 2 end, 10)
+			w.hold.Anna = w.now + load_ if how == "neu" then w:Run(1) c[3]:Reload() end
+			for _ = 1, 1500 do w:Run(0.1)
+				for i = 1, how == "still" and S(c[2]) and S(c[2]).nr > 2 and 3 or 2 do local s = S(c[i]) if s and not (i == 1 and w.hold.Anna) and c[i].ns.RoundCanPlan() and w.now - s.t > 3 then c[i].ns.RoundPlan(0) end end
+				if S(c[2]) and S(c[2]).nr > 4 then break end
+			end
+			w:Run(4) T.ok(c[1].ns.round and c[2].ns.round, how .. " " .. load_ .. ": beide noch da") same(T, { c[1], c[2] }, how .. " " .. load_)
+		end end
+	end,
+	["Arenafunk: Wer beim Laden verpasst, dass einer die Gruppe verlässt, rechnet trotzdem wie die anderen"] = function(T)
+		local w, c = start(T, 4) mid(c) local s = S(c[1])
+		c[1].ns.Roll.Together = function(name) return name ~= c[4].name end
+		T.ok(not s.away[4]) c[2].env.RandomRoll(1, LEAVE + 4) w:Run(1) T.ok(not s.live[4], "Dora ist raus")
+	end,
 	["Arenafunk: Geht einer spät im Planen, haben die anderen trotzdem Zeit zum Aufdecken"] = function(T)
 		local w, c = start(T, 3) plan(c, function() return 0 end, 3) w:Run(16) local open = c[2].env.RandomRoll
 		c[2].env.RandomRoll = function(a, b) if b > 500000 then return end return open(a, b) end
