@@ -89,6 +89,24 @@ return {
 		c[1].ns.RoundPlan(60) c[2].ns.RoundPlan(0) until_(T, w, function() return c[1].ns.round.state == "over" end, 20) c[1].ns.RoundClose()
 		w:Run(15) T.eq(lost, 1) T.eq(S(c[2]):Result(), "s1") w:Run(40) booked(T, c) T.ok(math.abs(L.stand(c[1], "Bert") - 10) < 0.001)
 	end,
+	["Arenafunk: Deckt einer auf und ist dann weg, ohne dass sein Nachweis ankam, hängt keiner"] = function(T)
+		for _, n in ipairs({ 2, 4 }) do
+			local w, c = start(T, n, 10)
+			for i = 2, n do local on = c[i].ns.OnGroup c[i].ns.OnGroup = function(from, t) if t[1]:find("^Q[VKY]") and from:find("^Anna") then return end return on(from, t) end end
+			plan(c, function() return 0 end) until_(T, w, function() return S(c[1]).stage ~= "plan" end, 10) w:Run(1) c[1]:Reload()
+			local l = {} for i = 2, n do l[#l + 1] = c[i] end
+			until_(T, w, function() local s = S(c[2]) return s.phase == "over" or not s.live[1] end, 60, "ohne Anna weiter") if n > 2 then same(T, l) end
+		end
+	end,
+	["Arenafunk: Fehlt allen dasselbe, fragt nicht jeder, und die Antwort staut sich nicht"] = function(T)
+		local w, c = start(T, 16)
+		-- keiner hört, was Anna von sich aus schickt, erst ihre dritte Antwort kommt an
+		for i = 2, 16 do local on, n = c[i].ns.OnGroup, 0 c[i].ns.OnGroup = function(from, t) if t[1]:find("^Q[VKY]") and from:find("^Anna") then n = n + 1 if n <= 4 then return end end return on(from, t) end end
+		local n = #w.sent plan(c, function() return 0 end) until_(T, w, function() return S(c[1]).nr == 2 and S(c[9]).nr == 2 end, 60) w:Run(6)
+		local ask, tell = 0, 0
+		for k = n + 1, #w.sent do local x = w.sent[k].text if x:find("QW:") then ask = ask + 1 elseif x:find("Q[VKY]:") and w.sent[k].from == "Anna" then tell = tell + 1 end end
+		T.ok(ask <= 20, "gefragt: " .. ask) T.ok(tell <= 10, "geantwortet: " .. tell) same(T, c)
+	end,
 	["Arenafunk: Wer mehrere Züge zurückliegt, holt auf"] = function(T)
 		local w, c = start(T, 5) local on = c[3].ns.OnGroup
 		c[3].ns.OnGroup = function(from, t) if t[1]:find("^Q[KY]") then return end return on(from, t) end

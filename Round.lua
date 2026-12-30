@@ -1103,13 +1103,14 @@ tend = function(r)
 	if moved then over(r) fire() end
 	if r.state ~= "play" or r.left or not S.live[me] and not next(S.live) or ns.CommLocked() then return end
 	local v = r.vow and r.vow.nr == S.nr and r.vow
-	local lost = S:Missing()
+	local lost, open = S:Missing(), {} -- open: Von dem fehlt der Nachweis, und er hat noch nicht aufgedeckt
+	for _, i in ipairs(lost) do if S.due[i] then open[#open + 1] = i end end
 	-- eine Zeile in den Chat, nach fünf Sekunden noch einmal, falls sie nie ankam
 	local function line(max) if r.lined ~= max or now - r.linedAt > 5 then r.lined, r.linedAt = max, now pcall(RandomRoll, 1, max) end end
 	if S.due[me] then
 		if S.stage == "plan" then
 			if v then line(S:SealSign(S:Num(v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
-		elseif S.stage == "open" and v and #lost == 0 then -- erst wenn mir keiner seinen Plan noch passend machen kann
+		elseif S.stage == "open" and v and #open == 0 then -- erst wenn mir keiner seinen Plan noch passend machen kann
 			if not v.open then v.open = true S:SetKey(v.nr, me, v.key) ns.TellGroup("QK", r.id, v.nr, v.key) end
 			line(S:OpenSign(v.code))
 		end
@@ -1117,7 +1118,8 @@ tend = function(r)
 	if S.gone[me] then return end
 	if #lost > 0 then
 		if r.lack ~= S.nr then r.lack, r.lackAt, r.lacks = S.nr, now, 0 end
-		if now - r.lackAt > 2.5 then r.lackAt, r.lacks = now, r.lacks + 1 ns.TellGroup("QW", r.id, S.nr, r.lacks, table.concat(lost, ",")) end
+		-- Einer fragt für alle: Wer schon jemanden dasselbe fragen hörte, wartet (siehe QW)
+		if now - r.lackAt > 2.5 + (me - 1) * 0.15 then r.lackAt, r.lacks = now, r.lacks + 1 ns.TellGroup("QW", r.id, S.nr, r.lacks, table.concat(lost, ",")) end
 	end
 	-- der Reihe nach, damit es nicht alle zugleich tun
 	local rank = 0
@@ -1129,7 +1131,7 @@ tend = function(r)
 		if now - S.t > 20 + rank * 2 then for _, i in ipairs(lost) do if i ~= me then line(LEAVE + i) return end end end
 	elseif S:SkipIn(now) + rank * 1.5 < 0 then
 		local who = {}
-		if S.stage == "open" and #lost > 0 then who = lost else for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end end
+		if S.stage == "open" and #open > 0 then who = open else for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end end
 		if now - (r.skipAt or 0) > 5 then r.skipAt = now for _, i in ipairs(who) do pcall(RandomRoll, 1, S:SkipSign(i)) end end
 	end
 end
@@ -1154,13 +1156,21 @@ function grp.QW(from, id, nr, try, list)
 	local r, n = arenas[id], tonumber(nr)
 	local i = r and r.S and n and seatOf(r, from)
 	if not i or i == r.me then return end
+	if ns.round == r and r.state == "play" and n == r.S.nr then
+		local asked = {} for _, j in ipairs(ns.Split(list or "", ",")) do asked[tonumber(j) or 0] = true end
+		local all = true for _, j in ipairs(r.S:Missing()) do all = all and asked[j] end
+		if all then if r.lack ~= n then r.lack, r.lacks = n, 0 end r.lackAt, r.lacks = GetTime(), math.max(r.lacks, math.min(tonumber(try) or 0, r.lacks + 1)) end
+	end
 	r.sent = r.sent or {}
 	local rank = 0 for j = 1, r.me - 1 do if j ~= i and not r.S.gone[j] then rank = rank + 1 end end
 	for _, j in ipairs(ns.Split(list or "", ",")) do
 		j = tonumber(j)
 		local v = r.vows and r.vows[n]
 		if j == r.me then
-			if v and GetTime() - (v.again or 0) > 1.5 then v.again = GetTime() ns.TellGroup("QV", id, n, v.mark) if v.open then ns.TellGroup("QK", id, n, v.key) end end
+			if v and GetTime() - (v.again or 0) > 2 then
+				v.again = GetTime()
+				if v.open then ns.TellGroup("QY", id, n, j, v.mark, v.key) else ns.TellGroup("QV", id, n, v.mark) end
+			end
 		elseif j and tonumber(try) and tonumber(try) >= 2 then
 			C_Timer.After(rank * 0.6, function()
 				local m, k = r.S.marks[n] and r.S.marks[n][j], r.S.keys[n] and r.S.keys[n][j]
