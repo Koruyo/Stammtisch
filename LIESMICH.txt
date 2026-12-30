@@ -29,6 +29,8 @@ Roulette (2 bis 20): Wer eröffnet, ist die Bank und dreht. Zahl zahlt 35 zu 1, 
 Bei Bombe und Lavaboden um Gold schulden alle dem Sieger ihren Einsatz. Wer 40 Sekunden nichts tut (Roulette: 60), kann rausgeworfen werden.
 Es entscheidet das /roll des Servers. Hilfszeilen dieser Spiele blendet das Addon im Chat aus, ohne Addon sieht man sie.
 Die drei brauchen bei allen Version 1.2.
+Neue Bilder und Effekte in allen Spielen: Edelsteine, brennende Runen, Nachthimmel, Totenkopf, Explosionen und Funken.
+   Wer es ruhiger mag, schaltet sie in den Einstellungen mit "Funken und Feuer" aus.
 
 Neu in 1.1
 Würfel schütteln: Würfel anklicken und halten, mit der Maus schütteln, loslassen zum Werfen. Ein kurzer Klick wirft auch.

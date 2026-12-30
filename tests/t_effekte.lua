@@ -60,7 +60,7 @@ local TESTS = {
 	["Todeswurf: Totenkopf wird deutlicher, bei der 1 knallt es"] = function(T)
 		local seen, _, c, m = play(T, true, "tod", nil, 99)
 		T.eq(m.state, "over") T.ok(seen.boom > 0, "Explosion")
-		T.ok(c.ns.UI.GameView.tod.board.skull:GetAlpha() > 0.9)
+		local bd = c.ns.UI.GameView.tod.board T.ok(bd.skull:GetAlpha() > 0.9) T.ok(not bd.num:IsShown(), "die 1 liegt nicht auf dem Totenkopf") T.ok(not bd.who:IsShown())
 	end,
 	["Runde Todeswurf: gleicher Totenkopf, nach der 1 geht es normal weiter"] = function(T)
 		local w, c = one(true)
@@ -70,7 +70,7 @@ local TESTS = {
 		for _ = 1, 1500 do
 			local r = ns.round if not r or r.state ~= "play" then break end
 			if V:Ready() then ns.RoundThrow() end w:Run(0.1)
-			if bd.skull:GetAlpha() > 0.95 and bd.num:GetAlpha() == 0 then dead = true elseif dead and bd.num:GetAlpha() == 1 then back = true break end
+			if not bd.num:IsShown() then dead = true T.eq(bd.num.text, "1") elseif dead then back = true break end
 		end
 		T.ok(dead, "Totenkopf bei der 1") T.ok(back, "danach wieder die Zahl")
 	end,
@@ -90,6 +90,6 @@ local TESTS = {
 }
 for _, g in ipairs({ { "ttt", nil, 5 }, { "vier", nil, 6 }, { "dame", nil, 30 }, { "schach", nil, 24 }, { "raub", nil, 20 }, { "murmel", nil, 6 }, { "schub", nil, 40 }, { "schiff", "t", 20 }, { "ssp", nil, 2 }, { "flug", nil, 2 }, { "muenze", nil, 1 }, { "hoch", nil, 99 }, { "tod", nil, 6 } }) do
 	TESTS["Funken in " .. g[1]] = function(T) local s = play(T, true, g[1], g[2], g[3]) if g[1] ~= "tod" and g[1] ~= "flug" then T.ok(s.bits > 0, "Funken") end end
-	TESTS["ohne Effekte geht auch " .. g[1]] = function(T) play(T, false, g[1], g[2], g[3], "hl") end
+	TESTS["ohne Effekte geht auch " .. g[1]] = function(T) T.eq(play(T, false, g[1], g[2], g[3], "hl").boom, 0, "Explosionen") end
 end
 return TESTS

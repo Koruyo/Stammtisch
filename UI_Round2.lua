@@ -85,9 +85,18 @@ function V.big.bombe(tab)
 	local function put(x, y, k) spot = { x, y, k } bomb:SetScale(k) bomb:SetPoint("CENTER", bd, "CENTER", x / k, y / k) end
 	-- Platz der Bombe bei i: vor dem Bild, bei mir groß in der Mitte
 	local function home(r, i) if i == r.me then return 0, 0, 1.1 end return bd.at[i][1] * 0.56, bd.at[i][2] * 0.6, 0.62 end
+	local len = 1
+	-- um a gekippt: Kugel, Lunte und Funke zusammen
+	local function tilt(a)
+		local s, c = math.sin(a), math.cos(a)
+		body:SetRotation(a) glut:SetRotation(a)
+		for k, t in ipairs(fuse) do local x, y = link(k) t:SetPoint("CENTER", bomb, "CENTER", x * c - y * s, x * s + y * c) end
+		local x, y = link(len) x, y = x + 2, y + 2
+		fuseX, fuseY = x * c - y * s, x * s + y * c spark:SetPoint("CENTER", bomb, "CENTER", fuseX, fuseY) tip:SetPoint("CENTER", bomb, "CENTER", fuseX, fuseY)
+	end
 	local function rope(n)
 		for k, t in ipairs(fuse) do t:SetShown(k <= n) end
-		local x, y = link(math.max(1, n)) fuseX, fuseY = x + 2, y + 2 spark:SetPoint("CENTER", bomb, "CENTER", fuseX, fuseY) tip:SetPoint("CENTER", bomb, "CENTER", fuseX, fuseY)
+		len = math.max(1, n) tilt(0)
 		heat = 1 - (n - 1) / math.max(1, tonumber(ns.round and ns.round.mode) or 10)
 	end
 	-- Wem zieht die Hand sie zu? Zu nah an der Mitte: niemandem
@@ -155,12 +164,12 @@ function V.big.bombe(tab)
 				UI.Tween("bombeflug", 0.5, 0, 1, function(p) if id == run then put(x + math.sin(p * 40) * 3 * p, y, k * (1 + 0.35 * p)) end end, "linear", function()
 					if id ~= run then return end
 					bomb:Hide() up = false
-					boom:SetPoint("CENTER", bd, "CENTER", x, y) blast:Show() flash:Show() wave:Show()
+					boom:SetPoint("CENTER", bd, "CENTER", x, y)
+					if ns.db.opts.fx then UI.Frame16(blast, 0) wave:SetSize(40, 40) blast:Show() flash:Show() wave:Show() end
 					bits:Burst(x, y, 34, FX.blast) bits:Burst(x, y, 12, FX.smoke)
 					if show() then ns.Sound("fall") UI.Shake() end
 					UI.Tween("bombeknall", 0.9, 0, 1, function(p)
-						local k = math.min(15, math.floor(p * 16)) local u, v = k % 4 / 4, math.floor(k / 4) / 4
-						blast:SetTexCoord(u, u + 0.25, v, v + 0.25)
+						UI.Frame16(blast, p)
 						wave:SetSize(40 + 400 * p, 40 + 400 * p) wave:SetAlpha(math.max(0, 1 - p * 1.5)) flash:SetAlpha(math.max(0, 1 - p * 3))
 					end, "linear", function() for _, t in ipairs({ flash, wave, blast }) do t:Hide() end if id == run then done() end end)
 				end)
@@ -170,8 +179,8 @@ function V.big.bombe(tab)
 			local tx, ty, tk = home(r, e.to)
 			UI.Tween("bombeflug", 0.45, 0, 1, function(p)
 				if id ~= run then return end
-				put(x + (tx - x) * p, y + (ty - y) * p + math.sin(p * math.pi) * 26, k + (tk - k) * p) local a = math.sin(p * math.pi) * (e.i % 2 == 0 and 0.8 or -0.8) body:SetRotation(a) glut:SetRotation(a)
-			end, "inOut", function() if id ~= run then return end body:SetRotation(0) glut:SetRotation(0) rope(e.max - 1) done() end)
+				put(x + (tx - x) * p, y + (ty - y) * p + math.sin(p * math.pi) * 26, k + (tk - k) * p) tilt(math.sin(p * math.pi) * (e.i % 2 == 0 and 0.8 or -0.8))
+			end, "inOut", function() if id ~= run then return end rope(e.max - 1) done() end)
 			return
 		elseif e.k == "boom" then
 			local me = has(e.list, r.me)
@@ -180,7 +189,7 @@ function V.big.bombe(tab)
 		end
 	end
 	function bd:Win(r, i) self.seats[i].av:Halo(true) end
-	function bd:Stop() run = run + 1 up, held = false, false grip:Cancel() bomb:Hide() calm() end
+	function bd:Stop() run = run + 1 up, held = false, false grip:Cancel() bomb:Hide() tilt(0) calm() end
 	function bd:Hand() return grab end
 	function bd:Held() return held end
 	local time = 0
@@ -253,8 +262,9 @@ function V.big.lava(tab)
 		end
 	end
 	local function ground(s) for f in ipairs(bd.tiles) do bd.tiles[f]:SetShown(s.floor and s.floor[f] or false) stone(f, 0, 1, 1) end end
+	local stale = false -- es lief ohne Zuschauer weiter: Boden neu zeigen
 	function bd:Reset(r)
-		run, mine = run + 1, nil
+		run, mine, stale = run + 1, nil, false
 		UI.Stop("lava1") UI.Stop("lava2") UI.Stop("lava3")
 		local n = #r.seats
 		local per = n <= 10 and n or math.ceil(n / 2)
@@ -277,6 +287,7 @@ function V.big.lava(tab)
 	end
 	function bd:Strip(r, s) for i, a in ipairs(heads) do if r.seats[i] then a:SetAlpha(s.live[i] and 1 or 0.25) a:Halo(s.phase == "play" and s.due[i] == true) end end end
 	function bd:Idle(r)
+		if stale then stale = false ground(r.S) end
 		if r.S.phase ~= "play" then return end
 		if cap.title:GetText() ~= "" then cap:Say("") end
 		local f = r.S.pick[r.me]
@@ -325,7 +336,7 @@ function V.big.lava(tab)
 		end
 	end
 	function bd:Win(r, i) heads[i]:Halo(true) end
-	function bd:Stop() run = run + 1 for _, a in ipairs(tokens) do a:Hide() end bits:Clear() end
+	function bd:Stop() run = run + 1 stale = true for _, a in ipairs(tokens) do a:Hide() end bits:Clear() end
 	function bd:Hand() return pit end
 	function bd:Held() return false end
 	local time = 0
@@ -433,8 +444,9 @@ function V.big.roulette(tab)
 		if n then local c = n == 0 and GREENC or RED[n] and REDC or BLACKC plate:SetVertexColor(c[1], c[2], c[3], 1) end
 	end
 	local grip = UI.Grab(bowl, function() return V:Ready() and ns.RoundCanSpin() end, function(on) held = on end, function() if V:May() then ns.RoundSpin() end end)
+	local stale = false
 	function bd:Reset(r)
-		run = run + 1 grip:Cancel() held = false UI.Stop("kessel") party, spins = 0, false bits:Clear()
+		stale = false run = run + 1 grip:Cancel() held = false UI.Stop("kessel") party, spins = 0, false bits:Clear()
 		clear() chips(r) plateOf(nil) cap:Say("") roll(0.4, 57)
 		for _, b in pairs(self.cells) do b.hit:Hide() end
 		role:SetText(dealer(r) and "Du bist die Bank" or "") nr:SetText("") net:SetText("") bank:SetText("") limit:SetText("")
@@ -450,6 +462,7 @@ function V.big.roulette(tab)
 	end
 	function bd:Idle(r)
 		if r.S.phase ~= "play" then return end
+		if stale then stale = false chips(r, r.S.bets) plateOf(nil) for _, b in pairs(self.cells) do b.hit:Hide() end end
 		if cap.title:GetText() ~= "" then cap:Say("") end
 		if sel and not r.S.due[r.me] and not r.asked then clear() end
 	end
@@ -507,7 +520,7 @@ function V.big.roulette(tab)
 		end
 	end
 	function bd:Win() end
-	function bd:Stop() run = run + 1 held, spins = false, false grip:Cancel() UI.Stop("kessel") bits:Clear() for _, t in ipairs(ghosts) do t:Hide() end end
+	function bd:Stop() run = run + 1 stale = true held, spins = false, false grip:Cancel() UI.Stop("kessel") bits:Clear() for _, t in ipairs(ghosts) do t:Hide() end end
 	function bd:Hand() return bowl end
 	function bd:Held() return held end
 	local time = 0

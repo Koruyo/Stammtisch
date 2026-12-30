@@ -113,8 +113,9 @@ return {
 		local w, a, UI = one()
 		UI.GoKey("runde")
 		for _, g in ipairs({ "hoch", "tod", "ein" }) do
-			a.ns.RoundBots(g, g == "tod" and "100" or "1") w:Run(40)
+			a.ns.RoundBots(g, g == "tod" and "100" or "1") w:Run(1)
 			local S = a.ns.round.S
+			for _ = 1, 120 do if S.due[1] then break end w:Run(1) end w:Run(40) -- erst sind vielleicht Gobbos dran
 			T.eq(#(S.rolls[1] or {}), 0, g) T.ok(S.due[1], g .. ": ich bin dran") T.ok(UI.RoundView:Ready(), g)
 			a.ns.RoundLeave() w:Run(1)
 		end

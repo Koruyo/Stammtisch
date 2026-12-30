@@ -682,7 +682,7 @@ end
 -- Funken, Rauch, Münzen: fliegende Bilder aus einem Vorrat. Burst(x, y, Anzahl, o) wirft welche los, gemessen von der Mitte.
 -- o: tex, add (leuchtet), size, grow, speed, up, grav, life, spin, col, alpha
 function UI.Flying(parent, level)
-	local f = UI.Frame(parent, 10, 10) f:SetFrameLevel(level) f:EnableMouse(false)
+	local f = UI.Frame(parent, 10, 10) f:SetPoint("CENTER") f:SetFrameLevel(level) f:EnableMouse(false) -- ohne Platz zeichnet WoW nichts
 	local free, on = {}, {}
 	function f:Burst(x, y, n, o)
 		if not f:IsVisible() or not ns.db.opts.fx then return end
@@ -745,8 +745,9 @@ function UI.Boom(parent, level)
 	local key = "boom" .. UI.booms
 	function f:Stop() UI.Stop(key) for _, t in ipairs(l) do t:Hide() end end
 	function f:Fire(x, y, z)
+		if not f:IsVisible() or not ns.db.opts.fx then return end
+		UI.Frame16(fire, 0) fire:SetSize(z, z) wave:SetSize(z * 0.15, z * 0.15) flash:SetSize(z * 2.2, z * 2.2)
 		for _, t in ipairs(l) do t:SetPoint("CENTER", f, "CENTER", x, y) t:Show() end
-		fire:SetSize(z, z) flash:SetSize(z * 2.2, z * 2.2)
 		UI.Tween(key, 0.8, 0, 1, function(p)
 			UI.Frame16(fire, p) wave:SetSize(z * (0.15 + 1.2 * p), z * (0.15 + 1.2 * p))
 			wave:SetAlpha(math.max(0, 1 - p * 1.5)) flash:SetAlpha(math.max(0, 1 - p * 3))

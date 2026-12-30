@@ -84,6 +84,47 @@ return {
 			end
 		end
 	end,
+	["Funken und Explosionen hängen an einem Platz, sonst zeichnet WoW sie nicht"] = function(T)
+		for _, g in ipairs(ALL) do
+			local w, a, UI = one() a.ns.db.opts.fx = true
+			a.ns.RoundBots(g[1], g[2]) w:Run(1)
+			local v, seen = UI.RoundView, 0
+			for _ = 1, 150 do
+				if v.result:IsShown() then break end
+				if v:Ready() then mine(T, a, w) end w:Run(0.3)
+				for _, f in ipairs(a.frames) do
+					if f._kind == "tex" and type(f._tex) == "string" and (f._tex:find("p_ember") or f._tex:find("gr_funke") or f._tex:find("gr_rauch") or f._tex:find("gr_knall")) and f:IsVisible() then
+						local p = f.parent
+						while p and p.parent and p ~= UI.screen do T.ok(next(p._points), g[1] .. ": Rahmen ohne Platz um " .. f._tex) p = p.parent end
+						seen = seen + 1
+					end
+				end
+			end
+			T.ok(seen > 0, g[1])
+		end
+	end,
+	["Handy zu und wieder auf: Lava, Chips und Bombe zeigen den jetzigen Stand"] = function(T)
+		local function shut(w, a, sec) a.ns.ClosePhone() w:Run(sec) a.ns.OpenPhone("runde") a.ns.UI.GoKey("runde") w:Run(0.3) end
+		for s = 1, 4 do
+			math.randomseed(s)
+			local w, a, UI = one() a.ns.RoundBots("lava", "g") w:Run(1)
+			local v, r = UI.RoundView, a.ns.round wait(T, w, function() return v:Ready() end, "Lava")
+			mine(T, a, w) a.ns.ClosePhone() for _ = 1, 200 do w:Run(0.2) if r.state == "over" or r.S.due[1] and r.S.phase == "play" and not r.S.pick[1] then break end end
+			if r.state == "play" then shut(w, a, 0.1) for f = 1, 16 do T.eq(v.boards.lava.tiles[f]:IsShown(), r.S.floor[f] and true or false, "Platte " .. f) end end
+		end
+		local w, a, UI = one() a.ns.RoundBots("roulette", "3") w:Run(1)
+		local v, r = UI.RoundView, a.ns.round
+		wait(T, w, function() return v:Ready() end, "setzen") mine(T, a, w) wait(T, w, function() return r.S.nr >= 1 and #r.S.ev > 0 and r.S.ev[#r.S.ev].k ~= "bet" end, "dreht") a.ns.ClosePhone()
+		for _ = 1, 100 do w:Run(0.2) if r.state == "over" or next(r.S.bets or {}) and r.S.due[r.me] then break end end
+		if r.state == "play" then
+			shut(w, a, 0.1) local want = {} for _, s in pairs(r.S.bets) do want[s] = true end
+			for s, b in pairs(v.boards.roulette.cells) do T.eq(b.chip:IsShown(), want[s] or false, "Chip " .. s) T.ok(not b.hit:IsShown()) end
+		end
+		w, a, UI = one() a.ns.RoundBots("bombe", "10") w:Run(1) v, r = UI.RoundView, a.ns.round
+		local body for _, f in ipairs(a.frames) do if f._kind == "tex" and type(f._tex) == "string" and f._tex:find("gr_bombe") and f.parent.parent == v.boards.bombe then body = f end end T.ok(body, "Bombe gefunden")
+		for _ = 1, 400 do if v:Ready() then mine(T, a, w) end if (body._rot or 0) ~= 0 or r.state == "over" then break end w:Run(0.05) end
+		T.ok((body._rot or 0) ~= 0, "fliegt gekippt") shut(w, a, 0.4) T.eq(body._rot, 0, "wieder gerade")
+	end,
 	["Nichts geschieht ohne Hand"] = function(T)
 		local w, a, UI = one()
 		for _, g in ipairs(ALL) do

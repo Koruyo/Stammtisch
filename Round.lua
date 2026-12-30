@@ -258,6 +258,7 @@ end
 -- „bereit" im Chat: eine Zahl, die nur für diesen Startversuch gilt
 -- und nur, wenn alle dasselbe Spiel, denselben Einsatz und dieselbe Sitzordnung vor sich haben
 local function ready(r) return READY + 1 + ns.DiceSeed(table.concat({ r.id, r.try, r.game, r.mode, r.stake or 0, names(r) }, ".")) % 6000 end
+local chase -- siehe „die anderen fragen"
 local floor = 0 -- bis zu dieser Stelle im Protokoll gehört alles zu meiner letzten Runde
 local used = {} -- Kennungen, mit denen schon eine Runde lief
 -- Wer dazukommt, bekommt die Liste sofort, alle anderen gesammelt: WoW lässt nur etwa eine Nachricht je Sekunde durch
@@ -574,7 +575,7 @@ function ns.RoundLeave()
 	if not r.bots then
 		if r.state == "play" then
 			local e = ns.Mine().rounds[r.id]
-			if e then e.left = true end
+			if e then e.left = true if BIG[r.game] then chase(r.id, 8) end end
 			floor = #ns.Roll.log
 			-- Beim Kniffel reist der letzte Zug als Nachricht und kommt nach dem Chat an: erst abwarten, bis ihn alle haben
 			local function bye(n)
@@ -724,6 +725,14 @@ local function again(id, sec)
 		if not mine and (running[id] or 0) <= GetTime() + 1 then askRound(id, e) end
 		C_Timer.After(5, function() decide(id, true) end)
 		if mine and votes[id] then again(id, 30) end
+	end)
+end
+-- Wer aus einer großen Runde geht, fragt selbst nach: Geht er genau am Ende, sagt es ihm sonst keiner.
+chase = function(id, n)
+	C_Timer.After(n == 8 and 15 or 120, function()
+		local e = ns.Mine().rounds[id]
+		if not e or e.win or n == 0 then return end
+		again(id, 0) chase(id, n - 1)
 	end)
 end
 local due = {} -- [Kennung] = wann der Nächste gefragt wird: zu zwanzigst nacheinander, bis es feststeht

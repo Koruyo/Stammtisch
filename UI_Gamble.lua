@@ -174,7 +174,7 @@ function UI.Skull(bd)
 	-- v: Zahl, top: womit es losging
 	function f:Fear(v, top)
 		dead = v == 1 fear = dead and 1 or math.max(0, 1 - math.log(v) / math.log(math.max(2, top or 100)))
-		bd.num:SetAlpha(dead and 0 or 1) f:Zoom(1)
+		bd.num:SetShown(not dead) bd.who:SetShown(not dead) f:Zoom(1)
 	end
 	function f:Zoom(k) k = k * (dead and 176 or 200) f:SetSize(k, k) end
 	function f:Hit()

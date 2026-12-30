@@ -469,7 +469,8 @@ function UI.Boards.kniffel(tab, src)
 			C_Timer.After(0.5, function() if id == run then throw(2, info.dice, ALL, m.oppName .. " würfelt") end end)
 			C_Timer.After(2.3, function() if src.get() == m then ns.Fire("NOTICE", m.oppName .. ": " .. ns.CATS[info.cat] .. ", " .. info.pts .. " Punkte" .. (info.bonus and " und 35 Bonus" or "")) end end)
 		elseif info.bonus then ns.Fire("NOTICE", "Bonus: 35 Punkte extra!") end
-		if info.pts >= 25 then bits:Burst(0, 40, info.pts >= 40 and 34 or 16, UI.FX.star) end
+		local function stars() if info.pts >= 25 then bits:Burst(0, 40, info.pts >= 40 and 34 or 16, UI.FX.star) end end
+		if who == 1 then stars() else C_Timer.After(2.3, function() if src.get() == m then stars() end end) end
 		if info.pts >= 25 and UI.Visible(src.key) then ns.Sound("gem") elseif UI.Visible(src.key) then ns.Sound("place") end
 		refresh()
 	end

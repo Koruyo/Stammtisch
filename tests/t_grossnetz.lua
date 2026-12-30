@@ -155,6 +155,17 @@ return {
 		T.eq(c[1].ns.round.S.gone[c[2].ns.round.me], nil) play(T, w, c) w:Run(80)
 		local win = paid(T, c, 10) T.ok(win ~= 4 and win ~= 9 and win ~= 6)
 	end,
+	["Wer im Augenblick des Endes geht, dem sagt es keiner: Er fragt von selbst nach"] = function(T)
+		local w, c = group(8)
+		start(T, w, c, "bombe", "10", 10)
+		c[4].ns.RoundLeave() w:Run(1)
+		-- so sieht es aus, wenn die Runde bei den anderen einen Wimpernschlag vorher zu Ende war: Keiner meldet sich bei ihm
+		local quiet = true
+		for i, x in ipairs(c) do local tell = x.ns.Tell x.ns.Tell = function(to, cmd, ...) if not (quiet and cmd == "QE" and to == c[4].name) then return tell(to, cmd, ...) end end end
+		play(T, w, c) w:Run(2)
+		local id = c[1].ns.round.id T.ok(c[1].ns.Mine().rounds[id].win) T.eq(c[4].ns.Mine().rounds[id].win, nil)
+		quiet = false w:Run(200) paid(T, c, 10)
+	end,
 	["Neu geladen: das Ergebnis kommt nach, auch beim Roulette"] = function(T)
 		for _, g in ipairs({ { "lava", "g" }, { "roulette", "3" } }) do
 			local w, c = group(9)
