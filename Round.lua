@@ -338,15 +338,34 @@ local function beat(r)
 end
 local hosted = {} -- Runden, die ich eröffnet habe
 local function drop(text) ns.round = nil if text then note(text) end fire() end
--- Einer sitzt schon, hat die Liste aber nicht bekommen: noch einmal, nur für ihn
-local function again_(r, name) local l = parts(r) r.rev = (r.rev or 0) + 1 for k, s in ipairs(l) do ns.TellOne(name, "QS", r.id, r.rev, r.state == "lobby" and 0 or r.try, k, #l, s) end end
+-- Einer sitzt schon, hat die Liste aber nicht bekommen: noch einmal, nur für ihn. Fragen mehrere, abwechselnd für alle und geflüstert.
+-- Immer nur, wenn sonst nichts wartet: Zu zwanzigst kämen sonst die Würfe nicht mehr durch.
+local function again_(r, name)
+	r.knocks = r.knocks or {}
+	r.knocks[name] = true
+	if r.knocking then return end
+	r.knocking = true
+	local function answer()
+		if ns.round ~= r or r.state == "over" then return end
+		if ns.RoundQueue() > 0 then C_Timer.After(0.5, answer) return end
+		local l, names = parts(r), {}
+		for n in pairs(r.knocks) do if seatOf(r, n) then names[#names + 1] = n end end
+		table.sort(names)
+		r.rev, r.loud = (r.rev or 0) + 1, #names > 2 and not r.loud
+		local function list(n) for k, s in ipairs(l) do local try = r.state == "lobby" and 0 or r.try if n then ns.TellOne(n, "QS", r.id, r.rev, try, k, #l, s) else say(r, "QS", r.id, r.rev, try, k, #l, s) end end end
+		if r.loud then list() else for k = 1, math.min(3, #names) do list(names[k]) end end
+		r.knocks = {}
+		C_Timer.After(3, function() r.knocking = nil end)
+	end
+	C_Timer.After(0.5, answer)
+end
 -- Runde mit der Gilde: Solange sie nicht läuft, muss ich vom Gastgeber hören. Sonst frage ich nach, und irgendwann ist er weg.
 local function watch(r)
 	r.word = GetTime()
 	local t t = C_Timer.NewTicker(5, function()
 		if ns.round ~= r or r.state == "play" or r.state == "over" then t:Cancel() return end
 		local quiet = GetTime() - r.word
-		if quiet > 90 then t:Cancel() ns.RoundHostGone(r) elseif quiet > (r.state == "start" and 7 or 16) then ns.TellOne(r.seats[1].name, "QJ", r.id) end
+		if quiet > 90 then t:Cancel() ns.RoundHostGone(r) elseif quiet > 16 and GetTime() - (r.knocked or 0) > 9 then r.knocked = GetTime() ns.TellOne(r.seats[1].name, "QJ", r.id) end
 	end)
 end
 
@@ -1118,7 +1137,8 @@ function grp.QS(from, id, rev, try, p, n, list)
 	r.state, r.try = "start", try
 	if r.guild then ns.Kette.Join(r) end
 	roll(r, ready(r))
-	C_Timer.After(45, function() if ns.round == r and r.state == "start" and r.try == try then back(r) end end)
+	-- in der Gilde sagt der Gastgeber, wenn es nichts wird
+	C_Timer.After(45, function() if not r.guild and ns.round == r and r.state == "start" and r.try == try then back(r) end end)
 	pump()
 	fire()
 end

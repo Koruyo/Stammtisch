@@ -217,7 +217,7 @@ function on.KL(from, id, try, first, at, total, list)
 	local c = mine[id]
 	first, at, total = tonumber(first), num(at), tonumber(total)
 	if not c or c.host ~= from or c.try ~= tonumber(try) or not first or not at or not total or first < 1 then return end
-	c.quiet, c.total = 0, math.max(c.total, total)
+	c.quiet, c.total, c.r.word = 0, math.max(c.total, total), GetTime()
 	local h, k, new = at / 8, first - 1, false
 	for s in (list or ""):gmatch("[^,]+") do
 		local who, v, max, d = s:match("^(%u)(%w+)%.(%w+)%.?(%w*)$")

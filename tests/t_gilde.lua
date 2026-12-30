@@ -23,6 +23,12 @@ t["Gilde: Zu zwanzigst, einer lädt lange und einer schläft: Es meldet sie eine
 	local n = 0 for _, e in ipairs(log) do if e.max >= 2100 and e.max < 2200 then n = n + 1 end end
 	T.ok(n < 80, "Meldungen: " .. n)
 end
+t["Gilde: Fragen alle zugleich nach, geht eine Liste an alle, und die Würfe kommen weiter durch"] = function(T)
+	math.randomseed(12) local w, c = J.guild(20) J.lobby(w, c, "rallye", "n") w.loss = 0.5 c[1].ns.RoundStart() w:Run(3) w.loss = nil local from, n = w.now, 0
+	for _ = 1, 10 do for i = 2, 20 do c[i].ns.TellOne("Anna", "QJ", c[1].ns.round.id) end w:Run(2) end
+	for _, m in ipairs(w.sent) do if m.from == "Anna" and m.t > from and m.text:find("QS:", 1, true) then n = n + 1 end end
+	T.ok(n <= 24, "Listen: " .. n) for i, x in ipairs(c) do T.eq(x.ns.round and x.ns.round.state, "play", x.name) end
+end
 t["Gilde: Wer den Gildenkanal nicht hört, bekommt alles geflüstert"] = function(T)
 	math.randomseed(6) local w, c = J.guild(4) J.lobby(w, c, "arena", "n") w.deaf = { Cora = true } c[1].ns.RoundStart() w:Run(25) T.eq(c[3].ns.round.state, "play") J.play(T, w, c) J.agree(T, c)
 end
