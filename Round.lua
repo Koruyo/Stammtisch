@@ -257,7 +257,8 @@ local function seated(host, list)
 end
 -- „bereit" im Chat: eine Zahl, die nur für diesen Startversuch gilt
 -- und nur, wenn alle dasselbe Spiel, denselben Einsatz und dieselbe Sitzordnung vor sich haben
-local function ready(r) return READY + 1 + ns.DiceSeed(table.concat({ r.id, r.try, r.game, r.mode, r.stake or 0, names(r) }, ".")) % 6000 end
+-- (Grenze der Bank nur, wenn es eine gibt: Sonst passte die Zahl nicht mehr zu 1.1)
+local function ready(r) return READY + 1 + ns.DiceSeed(table.concat({ r.id, r.try, r.game, r.mode, r.stake or 0, names(r), r.cap }, ".")) % 6000 end
 local chase -- siehe „die anderen fragen"
 local floor = 0 -- bis zu dieser Stelle im Protokoll gehört alles zu meiner letzten Runde
 local used = {} -- Kennungen, mit denen schon eine Runde lief
@@ -486,7 +487,7 @@ local function erupt(r)
 	for i in ipairs(r.seats) do if r.S.live[i] and not r.S.away[i] then n = n + 1 if i < r.me then k = k + 1 end end end
 	local function try()
 		if ns.round ~= r or r.state ~= "play" or r.S.nr ~= nr or r.S.wait ~= "lava" then return end
-		if not ns.CommLocked() then pcall(RandomRoll, 1, K.LAVA) end
+		if not ns.CommLocked() and not r.left and IsInGroup() then pcall(RandomRoll, 1, K.LAVA) end -- allein sähe nur ich den Wurf
 		C_Timer.After(3 * math.max(n, 1), try)
 	end
 	C_Timer.After(0.3 + 3 * k, try)
@@ -693,9 +694,14 @@ local function decide(id, late)
 	if not e or e.win or not votes[id] then return end
 	local r = ns.round
 	local mine = r and r.id == id and r.state == "play" and r
-	local w = count(id, e, late and not mine)
+	local w = count(id, e, late and not mine or mine and BIG[e.game])
 	-- Läuft sie bei mir noch, entscheidet der Chat. Nur wenn sich eine Minute nichts rührt und alle anderen dasselbe melden, habe ich etwas verpasst.
-	if mine then for i in ipairs(e.seats) do if i ~= e.me and votes[id][i] ~= w then return end end end
+	-- In großen Runden reichen drei, wenn keiner widerspricht: Alle zu fragen dauert zu lange.
+	if mine then
+		local n = 0
+		for _, v in pairs(votes[id]) do if v ~= w then return end n = n + 1 end
+		if n < (BIG[e.game] and math.min(3, #e.seats - 1) or #e.seats - 1) then return end
+	end
 	if not w or mine and GetTime() - mine.S.t < 60 then return end
 	votes[id] = nil
 	if mine then r.S:Finish(w) over(r) fire() return end
@@ -735,6 +741,15 @@ chase = function(id, n)
 		again(id, 0) chase(id, n - 1)
 	end)
 end
+-- Eine große Runde um Gold klemmt bei mir: Mir fehlt wohl eine Zeile im Chat. Von selbst meldet sich dort keiner.
+ns.On("ROUNDSTART", function(r)
+	local e = ns.Mine().rounds[r.id]
+	if r.bots or not e or not BIG[r.game] then return end
+	local t t = C_Timer.NewTicker(30, function()
+		if ns.round ~= r or r.state ~= "play" then t:Cancel() return end
+		if GetTime() - r.S.t >= 60 then askRound(r.id, e) end
+	end)
+end)
 local due = {} -- [Kennung] = wann der Nächste gefragt wird: zu zwanzigst nacheinander, bis es feststeht
 local function inquire(name)
 	for id, e in pairs(ns.Mine().rounds) do
@@ -984,8 +999,9 @@ local function finishAs(r, w) r.S:Win({ w }) over(r) end
 -- Ich bin selbst gegangen: Ist nur noch einer übrig, hat er gewonnen, sonst melden es die anderen
 local function walked(r)
 	local e, l = ns.Mine().rounds[r.id], left_(r)
-	if e then e.left = true end
-	if #l == 1 and r.S.live[r.me] then finishAs(r, l[1]) fire() return end
+	if e then e.left = true if BIG[r.game] then chase(r.id, 8) end end
+	-- in großen Runden kann bis zum Zeichen im Chat noch eine Kugel rollen: dort sagen es immer die anderen
+	if #l == 1 and r.S.live[r.me] and not BIG[r.game] then finishAs(r, l[1]) fire() return end
 	drop(r.stake and "Du hast die Gruppe verlassen und bist raus aus der Runde. Das Ergebnis kommt nach." or "Du hast die Gruppe verlassen und bist raus aus der Runde.")
 end
 -- Einer ist nicht mehr in der Gruppe: Die anderen setzen das Zeichen dafür in den Chat, der Reihe nach, bis eines steht
@@ -1016,7 +1032,7 @@ local function regroup()
 			if r.left then walked(r) return end
 			if before == 2 and r.S.live[r.me] then finishAs(r, r.me) fire() return end -- alle anderen sind weg, die Gruppe hat sich aufgelöst
 			local e = ns.Mine().rounds[r.id]
-			if e then e.cut = true end
+			if e then e.cut = true if BIG[r.game] then chase(r.id, 8) end end
 			drop(r.stake and "Du bist nicht mehr in der Gruppe und raus aus der Runde. Das Ergebnis kommt nach." or "Du bist nicht mehr in der Gruppe und raus aus der Runde.")
 		end)
 	else

@@ -54,7 +54,11 @@ end
 
 local function enqueue(prefix, m, first)
 	if m.chan == "GUILD" and not IsInGuild() then return end
-	if first then table.insert(queues[prefix].q, 1, m) else table.insert(queues[prefix].q, m) end
+	local q = queues[prefix].q
+	if first or m.chan == "GROUP" then -- vor alles, was wartet, aber hinter die anderen an die Gruppe, auch Bestätigungen: Von neunzehn hören sie nie auf
+		local at = 1 for i, o in ipairs(q) do if o.chan == "GROUP" then at = i + 1 end end
+		table.insert(q, at, m)
+	else table.insert(q, m) end
 	pump(0)
 	if not ticker then ticker = C_Timer.NewTicker(0.25, function() pump(0.25) end) end
 end
@@ -76,7 +80,8 @@ function ns.Shout(...) shout(GAME, ...) end
 -- Ruf an die Gilde auf dem Chatkanal (Wochenliste, Gruppensuche). logged: enthält frei geschriebenen Text
 function ns.ShoutChat(text, logged) if guildTag then enqueue(CHAT, { chan = "GUILD", logged = logged, text = guildTag .. ":" .. text }) end end
 
--- An alle in der Gruppe, für große Runden: eine Nachricht statt neunzehn. Ohne Bestätigung, darum wiederholt Round.lua, was wichtig ist.
+-- An alle in der Gruppe, für große Runden: eine Nachricht statt neunzehn. Sie geht vor, sonst wartet nach einer Runde um Gold
+-- die nächste, bis alle Deckel verglichen sind. Ohne Bestätigung, darum wiederholt Round.lua, was wichtig ist.
 function ns.TellGroup(...)
 	local text = table.concat({ ... }, ":")
 	enqueue(GAME, { chan = "GROUP", build = function() return IsInGroup() and text or nil end })

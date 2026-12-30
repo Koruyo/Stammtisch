@@ -166,6 +166,70 @@ return {
 		local id = c[1].ns.round.id T.ok(c[1].ns.Mine().rounds[id].win) T.eq(c[4].ns.Mine().rounds[id].win, nil)
 		quiet = false w:Run(200) paid(T, c, 10)
 	end,
+	["Dieselbe Bank kann gleich die nächste Runde öffnen, auch während die Deckel verglichen werden"] = function(T)
+		math.randomseed(3)
+		local w, c = group(20)
+		start(T, w, c, "roulette", "3", 10, 400) play(T, w, c)
+		w:Run(14) for _, x in ipairs(c) do x.ns.RoundClose() end
+		start(T, w, c, "roulette", "3", 10, 400)
+	end,
+	["Nachrichten an die Gruppe bleiben in ihrer Reihenfolge, auch vor einer vollen Leitung"] = function(T)
+		local w, c = group(3)
+		for i = 1, 30 do c[1].ns.Tell(c[2].name, "XX", i) end
+		local n = #w.sent for i = 1, 4 do c[1].ns.TellGroup("YY", i) end w:Run(20)
+		local l = {} for i = n + 1, #w.sent do local k = w.sent[i].text:match("YY:(%d)") if k then l[#l + 1] = k end end
+		T.eq(table.concat(l), "1234")
+	end,
+	["Fehlt einem eine Zeile im Chat, fragt er nach und hängt nicht"] = function(T)
+		for _, g in ipairs({ { 12, "bombe", "5" }, { 12, "lava", "g" }, { 10, "roulette", "5", 400 } }) do
+			for seed = 1, 4 do
+				math.randomseed(seed)
+				local w, c = group(g[1]) start(T, w, c, g[2], g[3], 10, g[4])
+				local at, miss, event = math.random(3, 20), nil, c[3].Event
+				c[3].Event = function(self, e, a, ...) if miss and e == "CHAT_MSG_SYSTEM" and a:find("würfelt") then miss = nil return end return event(self, e, a, ...) end
+				for k = 1, 500 do
+					if k == at then miss = true end
+					for _, x in ipairs(c) do act(x) end w:Run(0.5)
+					if k % 10 == 0 then c[2].ns.RoundKickAll() end
+					if c[1].ns.round.state == "over" and c[2].ns.round.state == "over" then break end
+				end
+				w:Run(300)
+				T.eq(c[3].ns.round and c[3].ns.round.state, "over", g[2] .. " " .. seed)
+				for i = 1, #c do for j = i + 1, #c do T.near(stand(c[i], c[j].name) + stand(c[j], c[i].name), 0, 1e-6, g[2] .. " " .. seed .. " " .. c[i].name .. "/" .. c[j].name) end end
+			end
+		end
+	end,
+	["Wer geht, während die Lava kommt, würfelt nicht für sich allein weiter"] = function(T)
+		local tot = 0
+		for seed = 1, 12 do
+			math.randomseed(seed)
+			local w, c = group(5) start(T, w, c, "lava", "w", 10)
+			for _, x in ipairs(c) do act(x) end w:Run(0.2)
+			if c[1].ns.round.state == "play" and c[1].ns.round.S.wait == "lava" then
+				local id = c[1].ns.round.id
+				L.ungroup(w, c[1].name, "leave") tot = tot + 1
+				for _ = 1, 300 do for i = 2, 5 do act(c[i]) end w:Run(0.5) if c[2].ns.round.state == "over" then break end end w:Run(150)
+				T.eq(c[1].ns.Mine().rounds[id].win, c[2].ns.Mine().rounds[id].win, "Runde " .. seed)
+			end
+		end
+		T.ok(tot > 3)
+	end,
+	["Roulette zu zweit übrig: Wer mit offenem Einsatz die Gruppe verlässt, bucht dasselbe wie die Bank"] = function(T)
+		for seed = 1, 4 do
+			math.randomseed(seed)
+			local w, c = group(3) start(T, w, c, "roulette", "3", 10, 400)
+			c[2].ns.RoundLeave() w:Run(1) c[3].ns.RoundBet(39) w:Run(1) L.ungroup(w, c[3].name, "leave")
+			w:Run(1) c[1].ns.RoundSpin() w:Run(8) for _ = 1, 60 do act(c[1]) w:Run(0.5) end w:Run(200)
+			T.near(stand(c[1], c[3].name) + stand(c[3], c[1].name), 0, 1e-6, "Runde " .. seed)
+		end
+	end,
+	["Schickt der Gastgeber verschiedene Grenzen, startet die Runde nicht"] = function(T)
+		local w, c = group(4)
+		lobby(w, c, "roulette", "3", 10, 400) T.eq(#c[1].ns.round.seats, 4)
+		c[3].ns.round.cap = 90000 c[1].ns.RoundStart() w:Run(45)
+		local n = 0 for _, x in ipairs(c) do if x.ns.round and x.ns.round.state == "play" then n = n + 1 T.ok(x ~= c[3]) end end
+		T.ok(n ~= 4)
+	end,
 	["Neu geladen: das Ergebnis kommt nach, auch beim Roulette"] = function(T)
 		for _, g in ipairs({ { "lava", "g" }, { "roulette", "3" } }) do
 			local w, c = group(9)
