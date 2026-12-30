@@ -12,13 +12,21 @@ function H.begin(T, w, c, game, mode, stake)
 end
 function H.start(T, game, mode, n, stake) local w, c = H.group(n) H.begin(T, w, c, game, mode, stake) return w, c end
 local BRAIN = { arena = "ArenaPlan", spur = "SpurPlan", rallye = "RallyePlan" }
+-- Lügenbecher: ansagen oder rufen, was ein Gobbo täte
+function H.say(x)
+	local r = x.ns.round
+	local c, f = x.ns.RoundRules.BecherMove(r.S, r.me, true, x.ns.RoundDice() or {})
+	if c then return x.ns.RoundBid(c, f) end
+	return x.ns.RoundLiar()
+end
 -- alle, die können, planen f(i, S) oder das, was ein Gobbo täte
 function H.plan(c, f, skip)
 	for i, x in ipairs(c) do
 		if i ~= skip and x.ns.RoundCanPlan() then
 			local s, r = S(x), x.ns.round
-			local code = f and f(i, s) if not f then code = x.ns.RoundRules[BRAIN[r.game]](s, r.me) end
+			local code = f and f(i, s) if not f then code = r.game == "becher" and math.random(8000) - 1 or x.ns.RoundRules[BRAIN[r.game]](s, r.me) end
 			if code then x.ns.RoundPlan(code) end
+		elseif i ~= skip and x.ns.round and x.ns.round.game == "becher" and x.ns.RoundCanSay() then H.say(x)
 		end
 	end
 end

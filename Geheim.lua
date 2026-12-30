@@ -16,7 +16,7 @@ local living = K.Living
 -- [Spiel] = X. X.codes: Pläne sind die Zahlen 0 bis codes - 1. X.cut: So viele Schlüssel je Plan passen in den dritten Teil.
 -- X.time, X.first, X.show: Sekunden zum Planen, dazu im ersten Zug und danach zum Ansehen des letzten.
 -- X.begin(s), X.text(s, t): Stand als Liste, X.legal(s, i, code), X.resolve(s, t): Zug ausrechnen, X.gone(s, i)
--- Wer nach dem Verschließen noch etwas anderes macht (Lügenbecher): X.sealed(s, t), X.line(s, i, v, max, t), X.skip(s, j, t), X.span(s), X.later(s, max), X.left(s, t), X.sign(max)
+-- Wer nach dem Verschließen noch etwas anderes macht (Lügenbecher): X.sealed(s, t), X.line(s, i, v, max, t), X.skip(s, j, t), X.span: Sekunden dafür, X.later(s, i, max, within), X.left(s, t), X.sign(max)
 K.SEALED = {}
 local function rules(s) return K.SEALED[s.game] end
 
@@ -152,11 +152,11 @@ local function pass(s, j, t)
 	settled(s, t)
 end
 -- Steht dieses Zeichen für einen späteren Abschnitt als den, in dem ich bin?
-local function later(s, max)
+local function later(s, i, max)
 	local p = s.nr % 2
 	local function within(from, n) return max > from and max <= from + n end
 	local X = rules(s)
-	if X.later then return X.later(s, max, within) end
+	if X.later then return X.later(s, i, max, within) end
 	if s.stage == "plan" then return within(OPEN + p * 3 * PART, 3 * PART) or within(SKIP + p * 40 + 20, 20) end
 	return within(SEAL + (1 - p) * SPAN, SPAN) or within(SKIP + (1 - p) * 40, 20)
 end
@@ -164,7 +164,7 @@ K.SEALS = { SEAL = SEAL, SPAN = SPAN, OPEN = OPEN, PART = PART, SKIP = SKIP }
 -- Eine einzelne Stimme gilt erst nach langem Warten. Wer gerade geladen hat, weiß nicht, wie lange die anderen schon warten.
 -- Schickt der Abstimmende aber schon Zeichen aus dem nächsten Abschnitt, hat sie bei ihm gegolten. Dann gilt sie auch hier.
 local function follow(s, i, max, t)
-	if s.gone[i] or t - s.t < limit(s) + 5 or not next(s.due) or not later(s, max) then return end
+	if s.gone[i] or t - s.t < limit(s) + 5 or not next(s.due) or not later(s, i, max) then return end
 	for j in pairs(s.due) do if j == i or ((s.asks[j] or {})[i] or 0) < 3 then return end end
 	s.least = math.max(s.least, s.t + limit(s) + 5)
 	if s.stage ~= "plan" and s.stage ~= "open" then rules(s).skip(s, next(s.due), t) return end

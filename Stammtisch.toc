@@ -32,6 +32,7 @@ Geheim.lua
 Arena.lua
 Spur.lua
 Rallye.lua
+Becher.lua
 Trade.lua
 Probe.lua
 UI_Kit.lua

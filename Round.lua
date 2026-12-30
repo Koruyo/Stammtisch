@@ -206,11 +206,11 @@ function K:Move(i, mv, t)
 	return true
 end
 -- Kopie des Standes für die Anzeige, die den Ereignissen hinterherläuft
-local FLAT = { "size", "wide", "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage", "warn" }
+local FLAT = { "size", "wide", "phase", "turn", "cur", "moves", "first", "nr", "wait", "stage", "warn", "lead", "caller" }
 function K:Snap()
 	local o = {}
 	for _, k in ipairs(FLAT) do o[k] = self[k] end
-	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer", "pos", "crack", "score", "grip", "head", "hop", "dice", "deck", "turbo", "oil" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
+	for _, k in ipairs({ "live", "gone", "out", "due", "val", "held", "win", "heat", "floor", "pick", "bets", "net", "hand", "bet", "dealer", "pos", "crack", "score", "grip", "head", "hop", "dice", "deck", "turbo", "oil", "inn", "bid" }) do if self[k] then local t = {} for a, b in pairs(self[k]) do t[a] = b end o[k] = t end end
 	return o
 end
 
@@ -233,13 +233,13 @@ end
 ---------------------------------------------------------------- Ablauf: einladen, mitmachen, starten
 -- ns.round = { id, game, mode, stake, seats = { { name, class } }, me = mein Platz, state, S = Stand nach den Regeln, at = Stelle im Protokoll }
 -- state: "join" wartet auf die Zusage, "lobby", "start" alle bestätigen, "play", "over". Platz 1 ist der Gastgeber.
-local MAX, READY = { arena = 20, spur = 20, rallye = 20, kniffel = 4, bombe = 20, roulette = 20, rennen = 20, black = 7 }, 3000
+local MAX, READY = { becher = 8, arena = 20, spur = 20, rallye = 20, kniffel = 4, bombe = 20, roulette = 20, rennen = 20, black = 7 }, 3000
 local MIN = { bombe = 3 }
-ns.ROUNDS = { "arena", "spur", "rallye", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
+ns.ROUNDS = { "arena", "spur", "rallye", "becher", "bombe", "roulette", "rennen", "black", "hoch", "tod", "ein", "kniffel" }
 local PLAYS = {} for _, g in ipairs(ns.ROUNDS) do PLAYS[g] = true end
 -- Große Runden reden über den Gruppenkanal: eine Nachricht an alle, der Gastgeber wiederholt die Liste. Jeden einzeln anzuschreiben staut sich.
-local BIG = { arena = true, spur = true, rallye = true, bombe = true, roulette = true, rennen = true, black = true }
-local NEED = { arena = 4, spur = 5, rallye = 5, bombe = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
+local BIG = { becher = true, arena = true, spur = true, rallye = true, bombe = true, roulette = true, rennen = true, black = true }
+local NEED = { becher = 5, arena = 4, spur = 5, rallye = 5, bombe = 2, roulette = 2, rennen = 3, black = 3 } -- ab Stammtisch 1.x
 local ONE = "Mit /roll geht nur eine Partie auf einmal."
 local settle, settled -- Ergebnis buchen, steht weiter unten
 
@@ -265,6 +265,7 @@ function ns.RoundRolls() return ns.RoundLive() and not ns.round.bots end
 function ns.RoundMine()
 	local r = ns.round
 	if r and K.SEALED[r.game] and r.S and r.S.stage ~= "say" then return ns.RoundCanPlan() end -- aufdecken macht das Addon allein
+	if r and K.SEALED[r.game] and r.S then return ns.RoundCanSay() end
 	return r and r.state == "play" and r.S.due[r.me] or false
 end
 
@@ -1094,6 +1095,31 @@ function ns.RoundPlan(code)
 	fire()
 	return true
 end
+-- Lügenbecher. r.said = { at, max }: meine Ansage zu diesem Zeitpunkt, sie steht erst, wenn sie im Chat ankommt
+local function moment(S) return S.nr .. "." .. S.bids end
+function ns.RoundCanSay()
+	local r = ns.round
+	return r ~= nil and r.state == "play" and r.game == "becher" and r.S.phase == "play" and r.S.stage == "say" and r.S.due[r.me] == true and not (r.said and r.said.at == moment(r.S))
+end
+local function speak(max, fn)
+	local r = ns.round
+	if r.bots then fn(r.S) over(r) fire() return true end
+	if locked(r) or r.S:PlanLeft(GetTime()) <= 0 then return end
+	r.said = { at = moment(r.S), max = max }
+	tend(r)
+	fire()
+	return true
+end
+function ns.RoundBid(c, f) local r = ns.round if ns.RoundCanSay() and r.S:CanBid(r.me, c, f) then return speak(r.S:BidSign(c, f), function(S) S:Bid(r.me, c, f, GetTime()) end) end end
+function ns.RoundLiar() local r = ns.round if ns.RoundCanSay() and r.S.bid then return speak(r.S:LiarSign(), function(S) S:Liar(r.me, GetTime()) end) end end
+-- Meine Würfel in dieser Runde. Von den anderen weiß ich nichts, bis sie aufdecken.
+function ns.RoundDice()
+	local r = ns.round
+	local S = r and r.S
+	if not S or r.game ~= "becher" or not S.inn or not S.inn[r.me] or S.stage == "plan" then return end
+	local code = r.bots and S.plan[r.me] or r.vow and r.vow.nr == S.nr and r.vow.code
+	return code and K.BecherDice(S, r.me, code) or nil
+end
 -- Mein Stand passt nicht zu dem der anderen: aufhören. Wie es ausging, sagen sie mir.
 local function astray(r)
 	local e = ns.Mine().rounds[r.id]
@@ -1114,6 +1140,8 @@ tend = function(r)
 	if S.due[me] then
 		if S.stage == "plan" then
 			if v then line(S:SealSign(S.num[me] and S:Num(v.mark, S.salt[me]) or S:Num(v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
+		elseif S.stage == "say" then
+			if r.said and r.said.at == moment(S) then line(r.said.max) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
 		elseif v then
 			for k = 1, 3 do if not (S.part[me] and S.part[me][k]) then line(S:OpenSign(k, v.parts[k])) end end
 		else line(S:SkipSign(me)) end -- nach dem Neuladen weiß ich meinen Plan nicht mehr
@@ -1249,6 +1277,12 @@ local WISH = {} -- [Platz] = Lieblingsfeld beim Roulette
 local BRAIN = { arena = "ArenaPlan", spur = "SpurPlan", rallye = "RallyePlan" }
 local function think(r, i)
 	local S, now = r.S, GetTime()
+	if r.game == "becher" then
+		if S.stage == "plan" then S:Plan(i, math.random(8000) - 1, now, math.random(1000)) return end
+		local c, f = K.BecherMove(S, i, r.hard, K.BecherDice(S, i, S.plan[i]))
+		if c then S:Bid(i, c, f, now) else S:Liar(i, now) end
+		return
+	end
 	if BRAIN[r.game] then S:Plan(i, K[BRAIN[r.game]](S, i, r.hard), now, math.random(1000)) return end
 	if r.game == "bombe" then
 		local l = {} for j = 1, S.n do if j ~= i and S.live[j] then l[#l + 1] = j end end
