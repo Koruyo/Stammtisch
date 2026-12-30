@@ -194,7 +194,7 @@ function V.big.rennen(tab)
 				if s >= 1 then
 					if not f.done then
 						f.done = true
-						f.tag:Set(q.place .. ".") f.tag:ClearAllPoints() f.tag:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, 6) f.fire:Hide()
+						f.tag:Set(q.place .. ".") f.tag:ClearAllPoints() f.tag:SetPoint("BOTTOMRIGHT", track, "TOPRIGHT", -3, -CROWD - LANE * g + 4) f.fire:Hide()
 						if q.place == 1 then
 							winner = g cap:Say(RUN[g][1] .. " gewinnt!", "gem") dust:Burst(f.x, y + 24, 26, FX.star) dust:Burst(0, 60, 24, FX.pop)
 							if e.pick[r.me] == g and show() then UI.Blaze() end

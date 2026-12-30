@@ -176,4 +176,8 @@ return {
 		for i = 1, 2 do T.eq(#c[i].ns.round.seats, 1) T.eq(c[i].ns.round.me, 1) T.ok(next(c[i].ns.incoming), "Einladung zu sehen") end
 		c[2].ns.Accept((next(c[2].ns.incoming)), true) w:Run(4) T.eq(#c[1].ns.round.seats, 2)
 	end,
+	["Fliegt die Bank im Moment ihres Wurfs aus der Gruppe, zählt er nicht: Die anderen haben ihn nicht gesehen"] = function(T)
+		math.randomseed(4) local w, c = group(3) start(T, w, c, "black", "3", 10, 300) local S = c[1].ns.round.S
+		L.ungroup(w, "Anna") c[1].env.RandomRoll(1, S:Give()) w:Run(0.4) T.eq(S.stage, "deal") T.eq(c[2].ns.round.S.stage, "deal")
+	end,
 }

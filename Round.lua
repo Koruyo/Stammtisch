@@ -496,7 +496,7 @@ local function trailing(id, now)
 	while not r.S.gone[r.me] and r.S.phase ~= "over" and r.at < #ns.Roll.log do
 		r.at = r.at + 1
 		local e = ns.Roll.log[r.at]
-		r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late)
+		if not e.solo then r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late) end -- ohne Gruppe sehen die anderen den Wurf nicht
 	end
 	if now and not r.S.gone[r.me] and r.S.phase ~= "over" then r.S:Drop(r.me, "gone", GetTime()) end
 	if not r.S.gone[r.me] and r.S.phase ~= "over" then return end
@@ -519,7 +519,7 @@ local function pump()
 		r.at = r.at + 1
 		local e = ns.Roll.log[r.at]
 		if e.who == ns.me then r.asked = nil end
-		r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late)
+		if not e.solo then r.S:Entry(seatOf(r, e.who), e.v, e.max, e.t, e.late) end
 	end
 	low(r)
 	over(r)

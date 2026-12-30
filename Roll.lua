@@ -27,7 +27,7 @@ local last, late, gap = GetTime(), 0, 0
 CreateFrame("Frame"):SetScript("OnUpdate", function() local now = GetTime() if now - last > 3 then late, gap = now + 3, now - last end last = now end)
 function R.Seen(who, v, max)
 	local now = GetTime()
-	R.log[#R.log + 1] = { who = who, v = v, max = max, t = now, late = now - last > 3 and now - last or now < late and gap or nil }
+	R.log[#R.log + 1] = { who = who, v = v, max = max, t = now, solo = not IsInGroup() or nil, late = now - last > 3 and now - last or now < late and gap or nil }
 	ns.Fire("ROLLSEEN", who)
 end
 ns.Event("CHAT_MSG_SYSTEM", function(text)

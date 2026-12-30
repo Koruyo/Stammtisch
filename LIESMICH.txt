@@ -27,7 +27,10 @@ Blackjack (2 bis 7): Wer eröffnet, ist die Bank und gibt. Zieh die Karten mit d
    Näher an 21 als die Bank gewinnt. Blackjack zahlt 3 zu 2, die Bank zieht bis 17. Verdoppeln geht mit zwei Karten, Teilen nicht.
    Die Bank legt fest, wie viel sie höchstens verliert, mindestens neun Einsätze. Wer mitten in der Hand geht, verliert den Einsatz.
    Geht die Bank mittendrin, zahlt sie alle offenen Hände.
+Wer beim Rennen 40 Sekunden nichts tut (Blackjack: 60), kann rausgeworfen werden.
+Ohne Addon sieht man im Chat Würfe mit großen Zahlen: Darin steckt, welche Karte gemeint ist.
 Beide brauchen bei allen Version 1.3.
+Sicherer um Gold: Meldet ein einzelner Mitspieler ein Ergebnis zu seinem Vorteil, während die Runde bei dir noch läuft, bucht dein Addon es nicht.
 
 Neu in 1.2
 Große Runden: drei Spiele für bis zu zwanzig Leute aus deiner Gruppe oder deinem Schlachtzug, zum Spaß oder um Gold. Zu finden unter "Runde".
