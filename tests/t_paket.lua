@@ -7,7 +7,7 @@ return {
 		local v = read("Core.lua"):match('ns%.VERSION = "([%d%.]+)"')
 		T.eq(v, "1.6.0")
 		T.eq(read("Stammtisch.toc"):match("## Version: ([%d%.]+)"), v)
-		T.ok(read("LIESMICH.txt"):find("Stammtisch 1.5 ", 1, true), "LIESMICH")
+		T.ok(read("LIESMICH.txt"):find("Stammtisch 1.6 ", 1, true), "LIESMICH")
 	end,
 	["Anleitung nennt alle Spiele und Goldbefehle"] = function(T)
 		local t = read("LIESMICH.txt")

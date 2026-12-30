@@ -404,7 +404,7 @@ local function diceTable(tab)
 	function bd:Pick(r, i) if i ~= r.me then vm.pick = i look(r) own:Refresh() end end
 	function bd:Idle(r)
 		look(r)
-		local turn = r.S.due[r.me] and r.S.phase == "play" and 1 or 2
+		local turn = r.S.due[r.me] and r.S.phase == "play" and ns.RoundMine() and 1 or 2
 		if vm.turn ~= turn then vm.turn = turn if r.S.gone[r.me] then own:Reset(vm) else own:Refresh() end end
 	end
 	function bd:Shown() return vm.pick end

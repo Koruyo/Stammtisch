@@ -276,6 +276,7 @@ function ns.RoundMine()
 	local r = ns.round
 	if r and K.SEALED[r.game] and r.S and r.S.stage ~= "say" then return ns.RoundCanPlan() end -- aufdecken macht das Addon allein
 	if r and K.SEALED[r.game] and r.S then return ns.RoundCanSay() end
+	if r and r.zug and r.S and r.zug == r.S.moves then return false end -- mein Zug ist unterwegs
 	return r and r.state == "play" and r.S.due[r.me] or false
 end
 
@@ -486,6 +487,12 @@ function ns.RoundStart()
 		others(r, function(n) ns.Tell(n, "QR", r.id, try, names(r)) end)
 	end
 	r.asked = {}
+	-- Wer den Gildenkanal nicht hört, weiß noch nichts vom Start: ihm die Liste flüstern
+	if r.guild then for _, s in ipairs({ 3, 9, 16 }) do C_Timer.After(s, function()
+		if ns.round ~= r or r.state ~= "start" or r.try ~= try then return end
+		local told = 0
+		for i = 2, #r.seats do if told < 6 and r.chain.got[i] == 0 then told = told + 1 for k, t in ipairs(parts(r)) do ns.TellOne(r.seats[i].name, "QS", r.id, r.rev, try, k, #parts(r), t) end end end
+	end) end end
 	C_Timer.After(30, function() -- zu fünft um Gold stauen sich die Nachrichten, wenn gerade erst eine Runde zu Ende ging
 		if ns.round ~= r or r.state ~= "start" or r.try ~= try or r.drawn then return end
 		local l = {}
@@ -547,10 +554,16 @@ local function low(r)
 	if e and not e.win then e.low = r.S:Low(r.me) end
 end
 -- Eine Zeile aus dem Chat in die Regeln. Ohne Gruppe sehen die anderen den Wurf nicht, dann zählt er nicht.
+local zug -- aus einer Zeile der Liste einen Zug beim Kniffel lesen, siehe unten
 local function enter(r, e)
 	if r.guild then
 		if ns.Kette.Given(e.v, e.max) then r.S.away[e.max - LEAVE] = true end
-		r.S:Entry(e.i, e.v, e.max, ns.Kette.Time(r, e))
+		local mv = r.game == "kniffel" and zug(e.max)
+		if mv then r.S:Move(e.i, mv, ns.Kette.Time(r, e)) return end
+		local by = e.i
+		-- „ist weg" trägt der Gastgeber ein. Ist der, bei dem es steht, selbst schon raus, gilt es trotzdem.
+		if ns.Kette.Given(e.v, e.max) and r.S.gone[by] then for k = 1, r.S.n do if not r.S.gone[k] and k ~= e.max - LEAVE then by = k break end end end
+		r.S:Entry(by, e.v, e.max, ns.Kette.Time(r, e))
 		return
 	end
 	if e.solo then return end
@@ -688,8 +701,34 @@ local function moves(r)
 	over(r)
 	fire()
 end
+-- In der Gilde steht der Zug als Zahl in der Liste des Gastgebers: So kommt er bei allen an derselben Stelle an, auch wenn dazwischen einer geht
+local ZUG = 800000
+local function zugSign(mv)
+	local cat, holds = ns.DiceMove(mv)
+	local c = { 32, 32 }
+	for k, h in ipairs(holds) do c[k] = tonumber(h, 2) end
+	return ZUG + cat + 13 * (c[1] + 33 * c[2])
+end
+zug = function(max)
+	local n = max - ZUG - 1
+	if n < 0 or n >= 13 * 33 * 33 then return end
+	local mv = tostring(n % 13 + 1)
+	n = math.floor(n / 13)
+	for _, h in ipairs({ n % 33, math.floor(n / 33) }) do
+		if h < 32 then local s = "" for b = 4, 0, -1 do s = s .. math.floor(h / 2 ^ b) % 2 end mv = mv .. "." .. s end
+	end
+	return mv
+end
 function ns.RoundMove(mv)
 	local r = ns.round
+	if ns.RoundMine() and r.guild and r.game == "kniffel" then -- zählt erst, wenn er in der Liste steht
+		local cat = ns.DiceMove(mv)
+		if not cat or cat < 1 or cat > 13 or r.S.card[r.me][cat] then return end
+		r.zug = r.S.moves
+		roll(r, zugSign(mv))
+		fire()
+		return true
+	end
 	if not ns.RoundMine() or not r.S:Move(r.me, mv, GetTime()) then return end
 	others(r, function(n) ns.Tell(n, "QM", r.id, r.S.moves, mv) end)
 	moves(r)
@@ -937,13 +976,14 @@ local on = {}
 local WHY = { no = " macht nicht mit.", dnd = " möchte gerade nicht gestört werden.", busy = " spielt gerade.", nogold = " spielt nicht um Gold.", limit = ": Der Einsatz ist zu hoch.", cool = " möchte gerade keine Einladung." }
 -- Einladung prüfen und zeigen. tell(Grund): Absage. risk: so viel kann ich höchstens verlieren, cap: Grenze der Bank
 local function invited(from, id, game, mode, stake, cap, tell, guild)
-	if guild and not ns.db.opts.guildRounds then tell("no") return end
 	local mine, risk = lonely(), ns.RoundRisk(game, mode, stake)
+	local same = mine and mine.guild == guild and not ns.RoundBank(game) and mine.game == game and mine.mode == mode and mine.stake == stake
+	if guild and not ns.db.opts.guildRounds and not same then tell("no") return end
 	local why = ns.Refuse(from, risk) or not mine and (ns.RoundLive() or not guild and ns.Rolling()) and "busy" or not guild and not ns.Roll.Together(from) and "busy" or ns.TooMany(from) and "cool"
 	if why then tell(why) return end
 	local inv = { id = id, game = game, mode = mode, from = from, class = classOf(from), stake = stake, cap = cap, risk = risk, round = true, guild = guild, big = BIG[game], t = GetTime() }
 	-- Beide wollen dasselbe Spiel um denselben Einsatz: Der im Alphabet vordere bleibt Gastgeber, der andere kommt dazu. Mit Bank nicht: Da will jeder selbst entscheiden, ob er sie ist
-	if mine and mine.guild == guild and not ns.RoundBank(game) and mine.game == game and mine.mode == mode and mine.stake == stake then
+	if same then
 		if from < ns.me then ns.RoundJoin(inv) end
 		return
 	end
@@ -1030,7 +1070,7 @@ function on.QM(from, id, n, mv)
 	local r, i = ns.round, nil
 	if r and r.id == id then i = seatOf(r, from) end
 	n = tonumber(n)
-	if not i or not n or r.game ~= "kniffel" or r.state ~= "play" and r.state ~= "start" or r.S and n <= r.S.moves or n > 99 then return end
+	if not i or not n or r.guild or r.game ~= "kniffel" or r.state ~= "play" and r.state ~= "start" or r.S and n <= r.S.moves or n > 99 then return end
 	r.moves = r.moves or {}
 	r.moves[n] = { i = i, mv = mv }
 	if r.S then moves(r) end
@@ -1103,7 +1143,7 @@ end
 local ghost = 0
 function grp.QS(from, id, rev, try, p, n, list)
 	rev, try, p, n = tonumber(rev), tonumber(try), tonumber(p), tonumber(n)
-	if not rev or not try or not p or not n or p < 1 or p > n or n > 8 then return end
+	if not rev or not try or not p or not n or not (p >= 1 and p <= n and n <= 8 and p % 1 == 0) then return end
 	local r = waiting(from, id)
 	if not r then -- ich bin gegangen, stehe aber noch drauf
 		if not (ns.round and ns.round.id == id) and not used[id] and ("," .. (list or "") .. ","):find("," .. ns.me .. ",", 1, true) and GetTime() - ghost > 2 then ghost = GetTime() if origin then ns.Tell(from, "QL", id) else ns.TellGroup("QL", id) end end
@@ -1147,14 +1187,15 @@ function ns.OnGuildRound(from, t)
 	local fn = ns.Kette.on[t[1]] or t[1] == "QJ" and on.QJ or (t[1] == "QI" or t[1] == "QS" or t[1] == "QX") and grp[t[1]]
 	if not fn or not t[2] or not ns.CanTalk(from) then return end
 	origin = ns.guildKey
-	fn(from, unpack(t, 2, 8))
-	origin = nil
+	local ok, err = pcall(fn, from, unpack(t, 2, 8))
+	origin = nil -- auch nach einem Fehler, sonst hielte ich die nächste Nachricht aus der Gruppe für eine aus der Gilde
+	if not ok and geterrorhandler then geterrorhandler()(err) end
 end
 -- Der Gastgeber ist weg, oder ich höre nichts mehr von ihm
-function ns.RoundHostGone(r)
+function ns.RoundHostGone(r, text)
 	if ns.round ~= r or r.state == "over" then return end
 	ns.Kette.Close(r.id)
-	drop(ns.Short(r.seats[1].name) .. " ist weg. Ohne Gastgeber würfelt hier niemand, die Runde ist vorbei.")
+	drop(text or ns.Short(r.seats[1].name) .. " ist weg. Ohne Gastgeber würfelt hier niemand, die Runde ist vorbei.")
 end
 ns.On("RELOGGED", function(name)
 	local r = ns.round
@@ -1240,7 +1281,7 @@ tend = function(r)
 	-- der Reihe nach, damit es nicht alle zugleich tun. In der Gilde macht es der Gastgeber, bei den anderen dauert es, bis die Zeile da ist
 	local rank = 0
 	for i = 1, me - 1 do if not S.gone[i] and not S.away[i] and not S.due[i] then rank = rank + 1 end end
-	if S:SkipIn(now) + rank * (r.guild and 4 or 0.5) < 0 and now - (r.skipAt or 0) > 5 then
+	if S:SkipIn(now) + rank * (r.guild and 5 or 0.5) < 0 and not (r.guild and ns.Kette.Behind(r)) and now - (r.skipAt or 0) > 5 then
 		r.skipAt = now
 		local who = {} for i in pairs(S.due) do if i ~= me then who[#who + 1] = i end end
 		for _, i in ipairs(who) do local max = S:SkipSign(i) if not (r.guild and ns.Kette.Waits(r, max)) then roll(r, max) end end

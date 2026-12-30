@@ -19,15 +19,76 @@ t["Gilde: Zu zwanzigst in der Arena, der Gastgeber kommt mit"] = function(T)
 end
 t["Gilde: Zu zwanzigst, einer lädt lange und einer schläft: Es meldet sie einer, nicht alle"] = function(T)
 	math.randomseed(11) local w, c = J.guild(20) w.loss = 0.05 J.start(T, w, c, "rallye", "n") w:Run(2) w.hold[c[16].name] = w.now + 40
-	local log = c[1].ns.round.log J.play(T, w, c, { [9] = "schläft" }, nil, 900) J.agree(T, c, nil)
+	local log = c[1].ns.round.log J.play(T, w, c, { [9] = "schläft" }, nil, 900) w:Run(40) J.agree(T, c, nil)
 	local n = 0 for _, e in ipairs(log) do if e.max >= 2100 and e.max < 2200 then n = n + 1 end end
-	T.ok(n < 80, "Meldungen: " .. n)
+	local z = c[1].ns.round.S.nr T.ok(n <= z * 12, "Meldungen: " .. n .. " in " .. z .. " Zügen")
 end
 t["Gilde: Fragen alle zugleich nach, geht eine Liste an alle, und die Würfe kommen weiter durch"] = function(T)
 	math.randomseed(12) local w, c = J.guild(20) J.lobby(w, c, "rallye", "n") w.loss = 0.5 c[1].ns.RoundStart() w:Run(3) w.loss = nil local from, n = w.now, 0
 	for _ = 1, 10 do for i = 2, 20 do c[i].ns.TellOne("Anna", "QJ", c[1].ns.round.id) end w:Run(2) end
 	for _, m in ipairs(w.sent) do if m.from == "Anna" and m.t > from and m.text:find("QS:", 1, true) then n = n + 1 end end
 	T.ok(n <= 24, "Listen: " .. n) for i, x in ipairs(c) do T.eq(x.ns.round and x.ns.round.state, "play", x.name) end
+end
+t["Gilde: Kniffel, einer fliegt raus und der Zug danach ist schneller als die Meldung"] = function(T)
+	for seed = 1, 3 do math.randomseed(seed) local w, c = J.guild(4) J.start(T, w, c, "kniffel", "k") w:Run(3)
+		local i = c[1].ns.round.S.turn if i == 1 then J.act(c[1]) w:Run(3) i = c[1].ns.round.S.turn end
+		w.deaf = { [c[i % 4 + 1].name] = i % 4 ~= 0 or nil, [c[(i + 1) % 4 + 1].name] = (i + 1) % 4 ~= 0 or nil } w.off = { [c[i].name] = true } w:Run(120)
+		J.play(T, w, c, { [i] = true }) J.agree(T, c, { [i] = true }, "Saat " .. seed) end
+end
+t["Gilde: Mehrere hören den Gildenkanal nicht, zu zwanzigst: Alle starten und kommen ans Ende"] = function(T)
+	math.randomseed(13) local w, c = J.guild(20) J.lobby(w, c, "roulette", "3") w.deaf = { [c[4].name] = true, [c[7].name] = true, [c[11].name] = true, [c[15].name] = true, [c[19].name] = true } c[1].ns.RoundStart() w:Run(28)
+	for _, x in ipairs(c) do T.eq(x.ns.round and x.ns.round.state, "play", x.name) end J.play(T, w, c) J.agree(T, c)
+end
+-- x ist im Bosskampf: Er sendet nichts und bekommt nichts
+local function lock(w, x, on) w.off = w.off or {} w.off[x.name] = on or nil x.env.C_ChatInfo.InChatMessagingLockdown = function() return on or false end end
+t["Gilde: Der Gastgeber ist kurz im Bosskampf: Danach geht es mit allen weiter"] = function(T)
+	for _, sec in ipairs({ 60, 78, 85 }) do for _, g in ipairs({ { "arena", "n" }, { "tod", "100" } }) do
+		math.randomseed(3) local w, c = J.guild(4) J.start(T, w, c, g[1], g[2]) w:Run(20) lock(w, c[1], true) w:Run(sec) lock(w, c[1], false) w:Run(15)
+		for i = 1, 4 do local r = c[i].ns.round T.ok(r and not r.S.gone[1] and not r.S.gone[2] and not r.S.gone[3] and not r.S.gone[4], g[1] .. " " .. sec .. " " .. c[i].name) end
+		J.play(T, w, c) J.agree(T, c)
+	end end
+end
+t["Gilde: Der Gastgeber ist lange im Bosskampf: Die Runde endet für alle, keiner gewinnt"] = function(T)
+	local w, c = J.guild(3) J.start(T, w, c, "tod", "100") w:Run(5) lock(w, c[1], true) w:Run(140) lock(w, c[1], false) w:Run(15) for i = 1, 3 do T.eq(c[i].ns.round, nil, c[i].name) end T.ok(said(c[1], "zu lange"))
+end
+t["Gilde: Kommt der Gastgeber aus Kampf oder Ladebildschirm, zählen die Pläne der anderen"] = function(T)
+	for _, how in ipairs({ "kampf", "laden" }) do for _, g in ipairs({ { "becher", "5" }, { "arena", "n" } }) do
+		math.randomseed(4) local w, c = J.guild(4) J.start(T, w, c, g[1], g[2]) w:Run(1) local log = c[1].ns.round.log J.act(c[1]) w:Run(0.5)
+		if how == "laden" then w.hold.Anna = w.now + 40 else lock(w, c[1], true) end for i = 2, 4 do J.act(c[i]) end w:Run(40) if how == "kampf" then lock(w, c[1], false) end w:Run(8)
+		for _, e in ipairs(log) do T.ok(not (e.max > 2100 and e.max < 2200), how .. " " .. g[1] .. ": " .. e.who .. " überspringt") end
+		J.play(T, w, c) J.agree(T, c, nil, how)
+	end end
+end
+t["Gilde: Der Gastgeber wurde rausgeworfen, dann lädt einer neu: Er wird trotzdem ausgetragen"] = function(T)
+	math.randomseed(6) local w, c = J.guild(5) J.start(T, w, c, "bombe", "10")
+	for _ = 1, 600 do for i = 2, 5 do J.act(c[i]) c[i].ns.RoundKickAll() end w:Run(0.5) if c[2].ns.round.S.gone[1] or c[2].ns.round.state ~= "play" then break end end
+	local s = c[2].ns.round.S T.ok(s.gone[1] and c[2].ns.round.state == "play", "Aufbau") local x for i = 5, 2, -1 do if s.live[i] then x = i break end end
+	c[x]:Reload() w:Run(12) local see = x == 2 and 3 or 2 T.ok(c[see].ns.round.S.gone[x]) J.play(T, w, c, { true, [x] = true }) J.agree(T, c, { true, [x] = true })
+end
+t["Gilde: Geflüstertes kommt nicht an und eine Zeile fehlt: Sie kommt über die Gilde"] = function(T)
+	math.randomseed(2) local w, c = J.guild(4) J.start(T, w, c, "tod", "100") w:Run(2)
+	local send = w.Send w.Send = function(self, from, p, text, ch, to) if ch == "WHISPER" and to == "Cora" then return 12 end return send(self, from, p, text, ch, to) end
+	w.deaf = { Cora = true } for _ = 1, 2 do for i = 1, 4 do J.act(c[i]) end w:Run(2) end w.deaf = nil w:Run(45) T.eq(#c[3].ns.round.log, #c[1].ns.round.log) J.play(T, w, c) J.agree(T, c)
+end
+t["Gilde: Eine kaputte Nachricht lässt Einladungen aus der Gruppe in Ruhe"] = function(T)
+	local w, c = J.guild(3) J.lobby(w, c, "tod", "100") local id = c[1].ns.round.id w.off = { Anna = true }
+	T.ok(pcall(c[2].Event, c[2], "CHAT_MSG_ADDON", "GPHN4R", "QS:" .. id .. ":99:0:nan:1:Bert,Cora", "WHISPER", "Anna")) c[2].ns.RoundLeave() c[3].ns.RoundLeave() c[2].ns.db.opts.goldOn, c[3].ns.db.opts.goldOn = true, true
+	L.setgroup(w, { "Bert", "Cora" }) w:Run(1) T.ok(c[3].ns.RoundOpen("bombe", "5", 500)) w:Run(5) T.ok(c[2].ns.incoming[c[3].ns.round.id], "Einladung um Gold kommt an")
+end
+t["Gilde: Beide eröffnen dasselbe, einer will sonst keine Einladungen: Sie finden zusammen"] = function(T)
+	local w, c = J.guild(2) c[2].ns.db.opts.guildRounds = false c[2].ns.RoundOpen("hoch", "1", nil, nil, true) w:Run(0.05) c[1].ns.RoundOpen("hoch", "1", nil, nil, true) w:Run(12) T.eq(#c[1].ns.round.seats, 2) T.eq(#c[2].ns.round.seats, 2)
+end
+t["Gilde: Jeder hat eine andere Uhr, alle entscheiden gleich"] = function(T)
+	for k, g in ipairs({ { "becher", "3" }, { "arena", "n" }, { "tod", "100" } }) do math.randomseed(k)
+		local load, off = Client.Load, { Anna = 123.4567, Bert = 98765.4321, Cora = 5.0301, Dora = -800.777 }
+		Client.Load = function(self) load(self) local world, d = self.world, off[self.name] self.env.GetTime = function() return world.now + d end end
+		local w, c = J.guild(4) Client.Load = load w.loss = 0.05 J.start(T, w, c, g[1], g[2]) w.hold.Bert = w.now + 25 J.play(T, w, c) J.agree(T, c, nil, g[1]) end
+end
+t["Gilde: Kniffel, rausgeworfen im selben Moment wie der eigene Zug: Der Zug zählt für alle gleich nicht"] = function(T)
+	math.randomseed(1) local w, c = J.guild(3) J.start(T, w, c, "kniffel", "k") w:Run(3) local s = c[1].ns.round.S
+	while s.turn == 1 do J.act(c[1]) w:Run(3) end local x = s.turn w:Run(185) -- drei Minuten nichts
+	c[1].ns.RoundKickAll() J.act(c[x]) w:Run(6) for i = 1, 3 do T.eq(c[i].ns.round.S.moves, s.moves, c[i].name) T.ok(c[i].ns.round.S.gone[x]) end
+	J.play(T, w, c) J.agree(T, c)
 end
 t["Gilde: Wer den Gildenkanal nicht hört, bekommt alles geflüstert"] = function(T)
 	math.randomseed(6) local w, c = J.guild(4) J.lobby(w, c, "arena", "n") w.deaf = { Cora = true } c[1].ns.RoundStart() w:Run(25) T.eq(c[3].ns.round.state, "play") J.play(T, w, c) J.agree(T, c)

@@ -24,6 +24,7 @@ Runden mit der Gilde, ganz ohne Gruppe: Unter "Runde" gibt es jetzt "Meine Grupp
    Eingeladen wird, wer aus der Gilde gerade mit Stammtisch 1.6 online ist. Ihr könnt dabei überall auf der Welt sein.
    Nur zum Spaß, nie um Gold. Es gibt dort kein /roll: Das Addon von dem, der die Runde eröffnet, würfelt für alle.
    Lädt der Gastgeber neu oder loggt aus, ist die Runde für alle vorbei. Geht er nur aus der Runde, würfelt sein Addon für die anderen weiter.
+   Im Bosskampf sperrt WoW Addon-Nachrichten. Steckt der Gastgeber länger als etwa 90 Sekunden in einem, endet die Runde ebenfalls.
    Keine Einladungen aus der Gilde mehr? Einstellungen > Kontakt > "Einladungen zu Gildenrunden".
 Um Gold spielt ihr weiter mit der Gruppe und dem /roll des Servers.
 

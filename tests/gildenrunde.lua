@@ -19,6 +19,19 @@ if not W.lossy then
 		return res
 	end
 end
+-- Beim Laden steht der ganze Client still, auch seine Zeitgeber. Danach laufen sie los, noch vor den angestauten Nachrichten.
+if not W.stills then
+	W.stills = true
+	local after = W.After
+	function W:After(live, d, fn, every)
+		local w = self
+		return after(self, live, d, function(t)
+			local h = live.name and w.hold and w.hold[live.name]
+			if not h or w.now >= h - 1e-6 then return fn(t) end
+			if not every then after(w, live, h - w.now, function() if not t.dead then fn(t) end end) end
+		end, every)
+	end
+end
 function J.guild(n, o)
 	local w, c = L.group(n, o) w.limit = true
 	for _, x in ipairs(c) do x.group = nil x.env.RandomRoll = function() error("in der Gilde gibt es kein /roll") end end

@@ -68,17 +68,28 @@ local function serve(c, dt)
 		if c.still[i] <= SILENT and not c.left[i] and not c.off[i] then anyone = true end
 	end
 	if c.r.S and c.r.S.phase == "over" then c.done = (c.done or 0) + dt end
-	if not anyone and c.r.S or (c.done or 0) > SILENT then hosting[c.id] = nil return end
+	if (not anyone and c.r.S or (c.done or 0) > SILENT) and c.sent >= #c.log and not busy() then hosting[c.id] = nil return end
 	if busy() then return end
 	-- Nachfragen. Fragen viele auf einmal, bekommen es alle noch einmal, sonst nur der eine.
 	if next(c.asks) and now - c.asked > 0.7 then
-		local l, low = {}, #c.log
-		for i, a in pairs(c.asks) do if a.have < c.sent or a.quiet then l[#l + 1] = i low = math.min(low, a.have) end end
-		table.sort(l)
-		if #l > 2 and now - (c.again or -99) > 4 then c.sent, c.again = math.min(c.sent, low), now
-		else
+		local l, low, vain = {}, #c.log, false
+		for i, a in pairs(c.asks) do
+			if a.have >= c.sent and not a.quiet then c.asks[i] = nil
+			else l[#l + 1] = i low = math.min(low, a.have) if (c.vain[i] or 0) >= 2 and c.had[i] == a.have then vain = true end end
+		end
+		-- hat Flüstern zweimal nichts gebracht, dann auch über die Gilde
+		if (#l > 2 or vain) and now - (c.again or -99) > 4 and not c.wide then
+			for _, i in ipairs(l) do c.vain[i] = 0 end
+			c.sent, c.again, c.asks, c.wide = math.min(c.sent, low), now, {}, true
+		elseif l[1] then -- fragen danach noch welche, hören sie die Gilde vielleicht nicht: abwechselnd flüstern
+			c.wide = nil
+			-- reihum: zuerst, wer am längsten nichts bekommen hat
+			table.sort(l, function(a, b) local x, y = c.fed[a] or 0, c.fed[b] or 0 if x ~= y then return x < y end return a < b end)
 			for k = 1, math.min(3, #l) do
 				local from = c.asks[l[k]].have + 1
+				c.vain[l[k]] = c.had[l[k]] == from - 1 and (c.vain[l[k]] or 0) + 1 or 1
+				c.had[l[k]] = from - 1
+				c.asks[l[k]], c.fed[l[k]] = nil, now
 				for _ = 1, 2 do
 					local m, last = lines(c, from)
 					ns.TellOne(c.names[l[k]], unpack(m))
@@ -87,7 +98,7 @@ local function serve(c, dt)
 				end
 			end
 		end
-		c.asks, c.asked = {}, now
+		c.asked = now
 	end
 	if c.sent < #c.log then
 		local m, last = lines(c, c.sent + 1)
@@ -99,18 +110,30 @@ local function serve(c, dt)
 	end
 end
 local function run(c, step, list)
-	local last = GetTime()
+	c.last, c.back, c.away = GetTime(), -99, 0
 	local t t = C_Timer.NewTicker(0.25, function()
 		if list[c.id] ~= c then t:Cancel() return end
 		local now = GetTime()
-		step(c, math.min(1, now - last)) -- eigene Ladebildschirme zählen nicht als Schweigen der anderen
-		last = now
+		local dt = now - c.last
+		c.last = now
+		-- Eigene Ladebildschirme und Bosskämpfe (WoW sperrt dort Nachrichten) zählen nicht als Schweigen der anderen
+		if dt > 3 or ns.CommLocked() then
+			c.away, c.back = c.away + dt, now
+			for i, s in pairs(c.still or {}) do c.still[i] = math.min(s, SILENT - 40) end
+			if c.away > SILENT and not c.bye then -- so lange hat niemand auf mich gewartet
+				list[c.id] = nil
+				if ns.round == c.r then ns.RoundHostGone(c.r, "Du warst zu lange weg oder im Bosskampf. Die Runde ist für dich vorbei.") end
+				return
+			end
+			if ns.CommLocked() then return end
+		elseif now - c.back > 20 then c.away = 0 end
+		step(c, math.min(1, dt))
 	end)
 end
 -- Neuer Startversuch: Die Liste fängt von vorn an, die Sitzordnung steht fest
 function C.Host(r)
 	local now = GetTime()
-	local c = { id = r.id, try = r.try, r = r, names = {}, log = {}, sent = 0, age = 0, zero = eighth(now), beat = now, asked = 0, asks = {}, got = {}, mark = {}, still = {}, left = {}, off = {}, shift = 0 }
+	local c = { id = r.id, try = r.try, r = r, names = {}, log = {}, sent = 0, age = 0, zero = eighth(now), beat = now, asked = 0, asks = {}, got = {}, mark = {}, vain = {}, had = {}, fed = {}, still = {}, left = {}, off = {}, shift = 0 }
 	for i, s in ipairs(r.seats) do c.names[i], c.got[i], c.still[i] = s.name, 0, 0 end
 	hosting[r.id], r.chain, r.log, r.at = c, c, c.log, 0
 	run(c, serve, hosting)
@@ -174,6 +197,12 @@ function C.Roll(r, max)
 end
 -- Steht dieser Wunsch noch aus? Ohne max: irgendeiner
 function C.Waits(r, max) for _, q in ipairs(r.chain and r.chain.out or {}) do if not max or q == max then return true end end return false end
+-- Fehlen mir Zeilen oder höre ich gerade nichts? Dann weiß ich nicht, auf wen wirklich noch gewartet wird.
+-- Auch gleich nach einem Ladebildschirm oder Bosskampf nicht: Was die anderen inzwischen geschickt haben, kommt erst noch einmal.
+function C.Behind(r)
+	local c, now = r.chain, GetTime()
+	return c ~= nil and (now - c.last > 3 or now - c.back < 8 or mine[c.id] == c and (c.total > #c.log or c.quiet > 7))
+end
 function C.Time(r, e) return e.h + (r.chain.shift or 0) end
 -- Ich gehe. Als Gastgeber würfelt mein Addon für die anderen weiter.
 function C.Leave(r) local c = r.chain if c and mine[c.id] == c then c.bye = 30 end end
@@ -217,6 +246,7 @@ function on.KL(from, id, try, first, at, total, list)
 	local c = mine[id]
 	first, at, total = tonumber(first), num(at), tonumber(total)
 	if not c or c.host ~= from or c.try ~= tonumber(try) or not first or not at or not total or first < 1 then return end
+	if c.quiet > 7 then c.back = GetTime() end -- er war weg: erst einmal hören, was sich bei ihm angesammelt hat
 	c.quiet, c.total, c.r.word = 0, math.max(c.total, total), GetTime()
 	local h, k, new = at / 8, first - 1, false
 	for s in (list or ""):gmatch("[^,]+") do

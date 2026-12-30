@@ -166,7 +166,7 @@ end
 Client.rect, Client.scaleOf = rect, scaleOf
 
 function Client:Load()
-	local w, o, live = self.world, self.o, {}
+	local w, o, live = self.world, self.o, { name = self.name }
 	self.live, self.frames, self.said = live, {}, {}
 	local env = { SlashCmdList = {}, ERR_CHAT_PLAYER_NOT_FOUND_S = "Kein Spieler mit dem Namen '%s' ist online.",
 		ERR_TRADE_COMPLETE = "Handel abgeschlossen.", RANDOM_ROLL_RESULT = "%s würfelt. Ergebnis: %d (%d-%d)", WOW_PROJECT_ID = 18, StammtischDB = self.saved }
