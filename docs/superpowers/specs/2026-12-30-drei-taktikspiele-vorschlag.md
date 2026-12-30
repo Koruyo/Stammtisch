@@ -1,6 +1,6 @@
 # Vorschlag: drei Spiele mit Können oder Taktik (nach 1.4)
 
-Status: Vorschlag, vom Besitzer noch nicht freigegeben. Wunsch: „noch 3 weitere spiele die skill benötigen oder taktik, sprich es soll kein reines glückspiel sein".
+Status: am 30.12.2026 freigegeben („Alle drei"), Einzelheiten im Entwurf 2026-12-30-drei-taktikspiele-design.md. Wunsch: „noch 3 weitere spiele die skill benötigen oder taktik, sprich es soll kein reines glückspiel sein".
 
 ## Was für alle gilt
 - Runde mit der Gruppe, zum Spaß oder um Gold, Üben gegen Gobbos (leicht und schwer), alle drei Styles.
