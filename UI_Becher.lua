@@ -168,7 +168,7 @@ function V.big.becher(tab)
 		if not canSay() then return end
 		local lo, hi = lowest(r.S, face), r.S:BecherTotal()
 		local v = math.max(lo, math.min(hi, cnt + d))
-		if v == cnt then cap:Say(d < 0 and "Weniger ist nicht höher als die letzte Ansage" or "Mehr Würfel sind nicht im Spiel") return end
+		if v == cnt then cap:Say(d < 0 and (r.S.bid and "Weniger ist nicht höher als die letzte Ansage" or "Einer muss es mindestens sein") or "Mehr Würfel sind nicht im Spiel") return end
 		cnt = v ns.Sound("tap") self:Plan()
 	end
 	function bd:Face(f)

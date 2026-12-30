@@ -27,9 +27,9 @@ Drachenspur (2 bis 20): Euer Drache zieht eine Feuerspur. Wer hineinfliegt, ist 
    Sprung: einmal je Runde über ein Feld hinweg, auch über Feuer. Treffen sich zwei auf einem Feld, sind beide raus.
    Ab dem vierten Zug verbrennt der Rand, Ring für Ring. Vorher glüht er.
    Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt, in wessen Spur mehr andere geflogen sind, sonst teilen sie.
-Gobbo-Rallye (2 bis 20): Wer als Erster über Feld 24 fährt, gewinnt. Alle haben dieselben neun Karten und legen zugleich eine verdeckt.
+Gobbo-Rallye (2 bis 20): Wer zuerst Feld 24 erreicht, gewinnt. Alle haben dieselben neun Karten und legen zugleich eine verdeckt.
    Tempo 1 bis 6: so viele Felder. Haben zwei das gleiche Tempo, krachen sie zusammen und fahren nur eins (ab 8 Leuten erst drei Gleiche, ab 14 vier).
-   Rempler: Alle auf dem nächsten Feld vor dir rutschen zwei zurück. Ölfass: Wer später über dein Feld fährt, bleibt dort stehen.
+   Rempler: Alle auf dem nächsten Feld vor dir rutschen zwei zurück. Ölfass: Wer später über dein Feld fährt, bleibt dort stehen (am Start bringt es nichts).
    Bei beiden fährst du selbst ein Feld. Turbo: Du stehst, dafür zählt deine nächste Tempokarte doppelt.
    Sind alle neun Karten gespielt, gibt es sie neu. Unter jeder Karte steht, wie viele Gegner sie noch haben. Tipp auf eine Bahn zeigt es genau.
    Kommen mehrere zugleich ins Ziel, gewinnt der Weiteste. Wer nichts legt, bleibt stehen.

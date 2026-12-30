@@ -107,7 +107,7 @@ function V.big.rallye(tab)
 	local cap = H.caption(over, "runderallye")
 	bd.cap, bd.over = cap, over
 
-	local HELP = { [BUMP] = "Rempler: Der Nächste vor dir rutscht zwei Felder zurück, du fährst eins", [OIL] = "Ölfass: Wer später über dein Feld fährt, rutscht aus. Du fährst eins", [TURBO] = "Turbo: Du stehst, deine nächste Tempokarte zählt doppelt" }
+	local HELP = { [BUMP] = "Rempler: Alle auf dem nächsten Feld vor dir rutschen zwei zurück, du fährst eins", [OIL] = "Ölfass: Wer später über dein Feld fährt, rutscht aus. Du fährst eins", [TURBO] = "Turbo: Du stehst, deine nächste Tempokarte zählt doppelt" }
 	local function can() return V:Ready() and ns.RoundCanPlan() end
 	function bd:Can(c) local r = ns.round return can() and r.S:Legal(r.me, c - 1) end
 	function bd:Pick(c)
@@ -146,7 +146,7 @@ function V.big.rallye(tab)
 		elseif not s.pos[me] then text = "Du bist raus, sieh den anderen zu"
 		elseif chosen then
 			local d = chosen < BUMP and chosen * (s.turbo[me] and 2 or 1)
-			text = HELP[chosen] or (d == 1 and "Fährt sicher ein Feld" or "Fährt " .. d .. " Felder" .. (s.turbo[me] and " mit Turbo" or "") .. ". Ab " .. K.RallyeLimit(r.S.phase == "play" and #K.Living(r.S) or #r.seats) .. " Gleichen kracht es")
+			text = chosen == OIL and s.pos[me] == 0 and "Am Start bringt das Ölfass nichts, du fährst nur ein Feld" or HELP[chosen] or (d == 1 and "Fährt sicher ein Feld" or "Fährt " .. d .. " Felder" .. (s.turbo[me] and " mit Turbo" or "") .. ". Ab " .. K.RallyeLimit(r.S.phase == "play" and #K.Living(r.S) or #r.seats) .. " Gleichen kracht es")
 		elseif s.turbo[me] then text = "Turbo ist an: Deine nächste Tempokarte zählt doppelt"
 		else text = "Feld " .. s.pos[me] .. " von " .. K.GOAL .. ". Zahl unter der Karte: so viele Gegner haben sie noch" end
 		info:SetText(text) UI.Fit(info, W - 28, 12.5, nil, 8)

@@ -14,6 +14,9 @@ return {
 		b.hand[2]:Fire("OnClick") w:Run(0.2) T.eq(b:Chosen(), 2) click(T, a, "Fertig") wait(T, w, function() return S.nr == 2 end) T.ok(not a.ns.RoundRules.RallyeHas(S.deck[1], 2)) T.ok(a.ns.RoundRules.RallyeHas(S.deck[1], 4))
 		wait(T, w, function() return v:Ready() end) w:Run(0.3) T.eq(b:Chosen(), nil) b.hand[2]:Fire("OnClick") T.eq(b:Chosen(), nil, "schon gelegt") T.ok(b.cars[1].x == b.At(1, S.pos[1]))
 	end,
+	["Rallyetisch: Am Start sagt das Ölfass, dass es dort nichts bringt"] = function(T)
+		local w, a, _, _, b = table_(T) b.hand[8]:Fire("OnClick") w:Run(0.2) T.ok(see(a, "Am Start")) b.hand[7]:Fire("OnClick") w:Run(0.2) T.ok(see(a, "Alle auf dem nächsten Feld"))
+	end,
 	["Rallyetisch: Karte auf die Piste ziehen wählt sie, daneben losgelassen nicht"] = function(T)
 		local w, a, _, _, b = table_(T)
 		local function drag(c, x, y) a.mx, a.my, a.down = 0, -100, true b.hand[c]:Fire("OnMouseDown", "LeftButton") w:Run(0.1) T.ok(b:Held()) a.mx, a.my = x, y w:Run(0.1) a.down = false w:Run(0.1) T.ok(not b:Held()) end

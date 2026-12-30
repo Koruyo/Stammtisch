@@ -106,6 +106,9 @@ function V.big.spur(tab)
 	local function put(m, x, y, rot, k, a, high)
 		k, high = (k or 1) * (1 + 0.35 * (high or 0)), high or 0
 		m.x, m.y, m.rot = x, y, rot
+		-- das Schild bleibt im Feld
+		local edge = PIT / 2 - m.tag:GetWidth() / 2 - 2
+		m.tag:SetPoint("BOTTOM", m, "TOP", (math.max(-edge, math.min(edge, x)) - x) / k, m.tag.up or 0)
 		m:SetScale(k) m:SetPoint("CENTER", pit, "CENTER", x / k, (y + high * cw * 0.35) / k) m:SetAlpha(a or 1)
 		m.pic:SetRotation(rot) m.shade:SetRotation(rot) m.shade:SetPoint("CENTER", m, "CENTER", 2 + high * 5, -3 - high * 12)
 	end
@@ -117,7 +120,7 @@ function V.big.spur(tab)
 		m.glow:SetSize(z * 1.7, z * 1.7) m.glow:SetVertexColor(a, b, c, i == r.me and 0.9 or 0.45) m.glow:Show()
 		m.tag.t:SetText(nameOf(r, i)) UI.Fit(m.tag.t, 44, 9, nil, 7)
 		local g = i == r.me and SUN or C.white m.tag.t:SetTextColor(g[1], g[2], g[3], 1)
-		m.tag:SetWidth(math.min(52, m.tag.t:GetStringWidth() + 8)) m.tag:SetPoint("BOTTOM", m, "TOP", 0, -z * 0.16) m.tag:SetShown(n <= 8 or i == r.me)
+		m.tag:SetWidth(math.min(52, m.tag.t:GetStringWidth() + 8)) m.tag.up = -z * 0.16 m.tag:SetShown(n <= 8 or i == r.me)
 	end
 
 	---------------- Plan

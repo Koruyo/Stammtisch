@@ -9,7 +9,7 @@ ns.MODES.arena = { { id = "n", name = "Zwei Schritte" } }
 -- Ein Plan ist eine Zahl: erster Schritt mal zehn plus zweiter. 0 stehen, 1 bis 4 laufen (oben, rechts, unten, links), 5 bis 8 schubsen, 9 festhalten
 local HOLD, NONE = 9, K.NONE
 K.HOLD = HOLD
-local X = { codes = 100, cut = 792, time = 15, first = 3, show = 6 } -- siehe Geheim.lua
+local X = { codes = 100, cut = 792, time = 15, first = 3, show = 6, seals = 2 } -- siehe Geheim.lua
 K.Sealed("arena", X)
 local DX, DY = { 0, 1, 0, -1 }, { -1, 0, 1, 0 }
 local living = K.Living

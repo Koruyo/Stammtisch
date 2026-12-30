@@ -600,8 +600,8 @@ local function buildTable(page)
 		if snap <= #ev then snap = #ev + 0.5 strip(r, r.S:Snap()) end
 		if r.state == "play" then
 			board:Idle(r, true)
-			local at = r.game ~= "becher" and sly(r.game) and r.S.nr or #ev -- dort planen alle zugleich, einmal je Zug melden reicht
-			if r.S.due[r.me] and r.told ~= at then r.told = at ns.Fire("YOURTURN", { game = "runde" }) UI.Badges() end
+			local at = r.game == "becher" and ns.RoundMoment() or sly(r.game) and r.S.nr or #ev -- dort planen alle zugleich, einmal je Zug melden reicht
+			if r.S.due[r.me] and (r.game ~= "becher" or ns.RoundMine()) and r.told ~= at then r.told = at ns.Fire("YOURTURN", { game = "runde" }) UI.Badges() end
 		elseif r.state == "over" and not r.closed then
 			r.closed = true
 			V.result:Open(r)

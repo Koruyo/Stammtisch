@@ -1095,8 +1095,9 @@ function ns.RoundPlan(code)
 	fire()
 	return true
 end
--- Lügenbecher. r.said = { at, max }: meine Ansage zu diesem Zeitpunkt, sie steht erst, wenn sie im Chat ankommt
+-- Lügenbecher. ns.RoundMoment: ändert sich mit jeder neuen Aufgabe. r.said = { at, max }: meine Ansage zu diesem Zeitpunkt, sie steht erst, wenn sie im Chat ankommt
 local function moment(S) return S.nr .. "." .. S.bids end
+function ns.RoundMoment() local S = ns.round.S return moment(S) .. S.stage end
 function ns.RoundCanSay()
 	local r = ns.round
 	return r ~= nil and r.state == "play" and r.game == "becher" and r.S.phase == "play" and r.S.stage == "say" and r.S.due[r.me] == true and not (r.said and r.said.at == moment(r.S))
@@ -1139,7 +1140,7 @@ tend = function(r)
 	local function line(max) if now - (r.lined[max] or -9) > 5 then r.lined[max] = now pcall(RandomRoll, 1, max) end end
 	if S.due[me] then
 		if S.stage == "plan" then
-			if v then line(S:SealSign(S.num[me] and S:Num(v.mark, S.salt[me]) or S:Num(v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
+			if v then line(S:SealSign(S:NextNum(me, v.mark))) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
 		elseif S.stage == "say" then
 			if r.said and r.said.at == moment(S) then line(r.said.max) elseif S:PlanLeft(now) < 0 then line(S:SkipSign(me)) end
 		elseif v then

@@ -1,7 +1,8 @@
 -- Stammtisch – Geheim: Spiele, in denen alle zugleich geheim planen. Hier steht nur das Verschließen und Aufdecken, die Regeln stehen in
 -- Arena.lua, Spur.lua, Rallye.lua und Becher.lua.
--- 1. plan: Jeder versiegelt seinen Plan mit zwei Zahlen im Chat. Beide folgen aus Plan, geheimem Schlüssel und Stand, die zweite auch aus dem Wurf
--- der ersten. So lässt sich kein zweiter Plan finden, der auch passt. 2. open: Stehen alle, deckt jeder mit drei Zeilen Schlüssel und Plan auf.
+-- 1. plan: Jeder versiegelt seinen Plan mit drei Zahlen im Chat (Lava-Arena zwei, damit 1.4 noch mitspielen kann). Alle folgen aus Plan, geheimem
+-- Schlüssel und Stand, jede weitere auch aus den Würfen der vorigen. Einen zweiten Plan, der zu allen dreien passt, findet in der Zeit auch ein
+-- schneller Rechner nicht. Bei zweien wäre das mit einem Programm außerhalb des Spiels denkbar. 2. open: Stehen alle, deckt jeder mit drei Zeilen Schlüssel und Plan auf.
 -- Steht die letzte, geht es los. Passt der Schlüssel nicht, zählt der Plan nicht.
 -- Alles, was zählt, steht im Chat. Den sehen alle gleich und in derselben Reihenfolge, darum kommen auch alle zum selben Ergebnis.
 local _, ns = ...
@@ -14,6 +15,7 @@ local SEAL, SPAN, OPEN, PART, SKIP = 100000, 200000, 500000, 80000, 2100
 local living = K.Living
 
 -- [Spiel] = X. X.codes: Pläne sind die Zahlen 0 bis codes - 1. X.cut: So viele Schlüssel je Plan passen in den dritten Teil.
+-- X.seals: wie viele Siegelzeilen, ohne Angabe drei.
 -- X.time, X.first, X.show: Sekunden zum Planen, dazu im ersten Zug und danach zum Ansehen des letzten.
 -- X.begin(s), X.text(s, t): Stand als Liste, X.legal(s, i, code), X.resolve(s, t): Zug ausrechnen, X.gone(s, i)
 -- Wer nach dem Verschließen noch etwas anderes macht (Lügenbecher): X.sealed(s, t), X.line(s, i, v, max, t), X.skip(s, j, t), X.span: Sekunden dafür, X.later(s, i, max, within), X.left(s, t), X.sign(max)
@@ -78,7 +80,13 @@ function K:Plan(i, code, t, v)
 end
 
 ---------------------------------------------------------------- Zeichen
-function K:Num(mark, salt) return tonumber(ns.Fair.Sha(mark .. base(self) .. (salt or "")):sub(1, 8), 16) % SPAN + 1 end
+-- k-te Siegelzahl von Platz i. s.num[i]: seine bisherigen, s.salt[i]: was der Server dazu gewürfelt hat
+function K:Num(i, mark, k)
+	local salt = table.concat(self.salt[i] or {}, ":", 1, k - 1)
+	return tonumber(ns.Fair.Sha(mark .. base(self) .. salt):sub(1, 8), 16) % SPAN + 1
+end
+-- die nächste, die noch fehlt
+function K:NextNum(i, mark) return self:Num(i, mark, #(self.num[i] or {}) + 1) end
 function K:SealSign(num) return SEAL + self.nr % 2 * SPAN + num end
 function K:OpenSign(k, q) return OPEN + (self.nr % 2 * 3 + k - 1) * PART + q end
 -- plan, dann in der Mitte (nur Lügenbecher, höchstens acht), dann open
@@ -98,15 +106,17 @@ end
 local function proves(s, i)
 	if s.opt.open then return true end
 	local m = K.SealMark(s.id, s.nr, i, s.part[i])
-	return s:Num(m) == s.num[i] and s:Num(m, s.salt[i]) == s.seal[i]
+	for k, q in ipairs(s.num[i]) do if s:Num(i, m, k) ~= q then return false end end
+	return true
 end
 
 ---------------------------------------------------------------- Uhr und Stimmen
 -- So lange hat jeder selbst Zeit
 local function span(s) local X = rules(s) return s.stage ~= "plan" and X.span or X.time + (s.nr == 1 and X.first or X.show) end
 function K:PlanTime() return self.stage ~= "plan" and rules(self).span or rules(self).time end
--- Sekunden, bis die eigene Zeit um ist
-function K:PlanLeft(t) return self.stage ~= "open" and span(self) - (t - self.t) or 0 end
+-- Sekunden, bis die eigene Zeit um ist. Wer gerade geladen hat, bekommt noch zehn: Die anderen warten auch länger.
+local BACK = 10
+function K:PlanLeft(t) return self.stage ~= "open" and math.max(span(self) - (t - self.t), math.min(span(self), BACK) - (t - self.seen)) or 0 end
 -- So lange darf ein Abschnitt dauern, dann machen die anderen für einen Stummen weiter
 local function limit(s) return s.stage ~= "open" and span(s) + GRACE or SHUT end
 function K:SkipIn(t) return limit(self) - (t - math.max(self.seen, self.shut or 0)) end
@@ -186,10 +196,13 @@ local function entry(s, i, v, max, t)
 	if s.stage == "plan" then
 		local q = max - s:SealSign(0)
 		if q < 1 or q > SPAN then return end
-		if q == s.num[i] then return end -- dieselbe Zeile noch einmal
+		local l, z = s.num[i] or {}, s.salt[i] or {}
+		for _, old in ipairs(l) do if q == old then return end end -- dieselbe Zeile noch einmal
 		stir(s, v)
-		if not s.num[i] then s.num[i], s.salt[i] = q, v return true end
-		s.seal[i], s.due[i] = q, nil
+		s.num[i], s.salt[i] = l, z
+		l[#l + 1], z[#z + 1] = q, v
+		if #l < (rules(s).seals or 3) then return true end
+		s.seal[i], s.due[i] = true, nil
 		s:Push("ready", i)
 	elseif s.stage == "open" then
 		local X = rules(s)
@@ -215,7 +228,7 @@ function K.Sealed(game, X)
 		kick = function(s, j) return (s.idle[j] or 0) >= 2 end,
 		gone = function(s, i)
 			X.gone(s, i)
-			s.num[i], s.seal[i], s.part[i], s.plan[i] = nil, nil, nil, nil
+			s.num[i], s.salt[i], s.seal[i], s.part[i], s.plan[i] = nil, nil, nil, nil, nil
 			if K.Last(s) or s.phase ~= "play" then return end
 			local t = s.opt.open and s.t or s.clock or s.t
 			if X.left and s.stage ~= "plan" then X.left(s, t) return end

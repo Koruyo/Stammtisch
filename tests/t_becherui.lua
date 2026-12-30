@@ -49,6 +49,12 @@ return {
 	["Bechertisch: Beim Üben sind Würfelzahl und Stärke wählbar, höchstens sieben Gobbos"] = function(T)
 		local w, a, v = U.one() a.ns.db.opts.arenaBots = 19 click(T, a, "Lügenbecher") w:Run(0.3) T.ok(see(a, "7 Gobbos", true)) T.ok(see(a, "Drei Würfel", true)) click(T, a, "leicht") T.ok(a.ns.db.opts.arenaHard) T.ok(see(a, "schwer", true)) click(T, a, "Drei Würfel") click(T, a, "7 Gobbos") w:Run(1) T.eq(a.ns.round.mode, "3") T.eq(#a.ns.round.seats, 8) T.ok(a.ns.round.hard) T.ok(v)
 	end,
+	["Bechertisch: Du bist dran meldet sich einmal je Aufgabe, beim Aufdecken nicht"] = function(T)
+		local w, c = L.group(4, { { ui = true } }) local a, n = c[1], 0 a.ns.db.opts.welcomed = true if a.env.StammtischWelcome then a.env.StammtischWelcome:Hide() end a.ns.OpenPhone("runde") a.ns.On("YOURTURN", function() n = n + 1 end)
+		L.lobby(w, c, "becher", "5") w:Run(8) a.ns.RoundStart() wait(T, w, function() return a.ns.RoundCanPlan() end) w:Run(2) for i = 2, 4 do c[i].ns.RoundPlan(i) w:Run(1.5) end T.eq(n, 1, "Schütteln")
+		a.ns.RoundPlan(1) wait(T, w, function() return a.ns.round.S.stage == "say" end) w:Run(2) for _ = 1, 4 do local s = a.ns.round.S local i = s.turn n = 0 w:Run(3) T.ok(n <= 1) c[i].ns.RoundBid((s.bid and s.bid.c or 0) + 1, 1) w:Run(2) end
+		local s = a.ns.round.S n = 0 w.hold.Bert = w.now + 5 for i = 1, 4 do if s.turn == i then c[i].ns.RoundLiar() break end end w:Run(4) T.eq(s.stage, "open") T.eq(n, 0, "Aufdecken")
+	end,
 	["Bechertisch: In der Gruppe mit Uhr, Haken und fremder Ansage"] = function(T)
 		local w, c = L.group(3, { { ui = true } }) local a = c[1] a.ns.db.opts.welcomed = true if a.env.StammtischWelcome then a.env.StammtischWelcome:Hide() end a.ns.OpenPhone("runde")
 		L.lobby(w, c, "becher", "5") w:Run(8) a.ns.RoundStart() local v = a.ns.UI.RoundView wait(T, w, function() return a.ns.RoundCanPlan() and v:Ready() end) w:Run(0.3) T.ok(see(a, "schüttle: noch")) local b = v.boards.becher
