@@ -160,7 +160,7 @@ function P.Start()
 	if P.on then return end
 	P.on, P.mood, session, his = true, "play", {}, 0
 	P.tab, P.chat = {}, { log = {}, unread = 0 }
-	ns.players[P.NAME] = { class = "WARRIOR", version = "1.4.0", uid = "test", status = "on", text = "Nur zum Testen", pic = 0, test = true }
+	ns.players[P.NAME] = { class = "WARRIOR", version = "1.5.0", uid = "test", status = "on", text = "Nur zum Testen", pic = 0, test = true }
 	ticker = C_Timer.NewTicker(0.25, tick)
 	ns.Fire("PLAYERS")
 	ns.Fire("DECKEL", P.NAME)

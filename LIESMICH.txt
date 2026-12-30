@@ -1,4 +1,4 @@
-Stammtisch 1.4 für World of Warcraft: Forever (Interface 16001)
+Stammtisch 1.5 für World of Warcraft: Forever (Interface 16001)
 
 Installation
 1. Spiel beenden.
@@ -18,6 +18,28 @@ Befehle (/stammtisch geht auch)
 /handy reset   Position von Handy und Schwebeknopf zurücksetzen
 /handy wochentest   zeigt, was dein Client zur Wochenquest meldet
 /handy info    zeigt, mit wem die Verbindung steht. Bei Problemen diese Zeilen weitergeben.
+
+Neu in 1.5
+Drei neue Spiele für die Gruppe, bei denen Können zählt, zum Spaß oder um Gold. Alle brauchen dafür Version 1.5. Zu finden unter "Runde".
+Drachenspur (2 bis 20): Euer Drache zieht eine Feuerspur. Wer hineinfliegt, ist raus. Schneidet den anderen den Weg ab!
+   Alle planen gleichzeitig und geheim drei Felder, dafür sind 12 Sekunden Zeit. Wer nichts plant, fliegt geradeaus.
+   Bedienen: Zieh mit der Maus vom Drachen aus den Weg, zurück löscht. Oder nimm Links, Gerade, Rechts. Erst "Fertig" schickt ab.
+   Sprung: einmal je Runde über ein Feld hinweg, auch über Feuer. Treffen sich zwei auf einem Feld, sind beide raus.
+   Ab dem vierten Zug verbrennt der Rand, Ring für Ring. Vorher glüht er.
+   Der Letzte gewinnt. Fallen die Letzten zugleich, gewinnt, in wessen Spur mehr andere geflogen sind, sonst teilen sie.
+Gobbo-Rallye (2 bis 20): Wer als Erster über Feld 24 fährt, gewinnt. Alle haben dieselben neun Karten und legen zugleich eine verdeckt.
+   Tempo 1 bis 6: so viele Felder. Haben zwei das gleiche Tempo, krachen sie zusammen und fahren nur eins (ab 8 Leuten erst drei Gleiche, ab 14 vier).
+   Rempler: Alle auf dem nächsten Feld vor dir rutschen zwei zurück. Ölfass: Wer später über dein Feld fährt, bleibt dort stehen.
+   Bei beiden fährst du selbst ein Feld. Turbo: Du stehst, dafür zählt deine nächste Tempokarte doppelt.
+   Sind alle neun Karten gespielt, gibt es sie neu. Unter jeder Karte steht, wie viele Gegner sie noch haben. Tipp auf eine Bahn zeigt es genau.
+   Kommen mehrere zugleich ins Ziel, gewinnt der Weiteste. Wer nichts legt, bleibt stehen.
+Lügenbecher (2 bis 8): Nimm den Becher mit der Maus, schüttle ihn und lass los. Nur du siehst deine Würfel.
+   Reihum sagt ihr an, wie oft eine Zahl unter allen Bechern liegt, jeder höher als der vorige. Oder du rufst "Lügner!".
+   Dann wird aufgedeckt. Sind es weniger als angesagt, verliert der Ansager einen Würfel, sonst der Rufer. Der Verlierer beginnt die nächste Runde.
+   Wer als Letzter Würfel hat, gewinnt. Mit fünf oder drei Würfeln. Zeit: 20 Sekunden zum Schütteln, 30 zum Ansagen.
+   Wer nicht schüttelt, nichts ansagt oder nicht aufdeckt, verliert selbst einen Würfel.
+Alle drei kannst du allein gegen Gobbos üben, leicht oder schwer, ohne Zeitdruck. Pläne und Würfel sind verschlossen, bis alle fertig sind.
+Um Gold zahlt jeder Verlierer einen Einsatz, mehrere Sieger teilen. Wer geht, verliert.
 
 Neu in 1.4
 Lava-Arena (2 bis 20): Schubst euch gegenseitig in die Lava. Kein Würfeln, es zählt, wer die anderen besser einschätzt.
