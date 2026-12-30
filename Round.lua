@@ -1294,10 +1294,11 @@ ns.Event("PLAYER_LOGIN", function()
 end)
 
 ---------------------------------------------------------------- Üben gegen gespielte Mitspieler
-local PLAYER = { "Gobbo", "Gobbi", "Gobbine", "Gobbel", "Gobbert", "Gobbela", "Gobbold" }
+local PLAYER = { "Gobbo", "Gobbi", "Gobbine", "Gobbel", "Gobbert", "Gobbela", "Gobbold", "Gobbika", "Gobbinchen", "Gobbart", "Gobbolin", "Gobbette", "Gobbrian", "Gobbine II", "Gobbax", "Gobbeline", "Gobbur", "Gobbilla", "Gobbster" }
 local WISH = {} -- [Platz] = Lieblingsfeld beim Roulette
 local function think(r, i)
 	local S, now = r.S, GetTime()
+	if r.game == "arena" then S:Plan(i, K.ArenaPlan(S, i, r.hard), now, math.random(1000)) return end
 	if r.game == "bombe" then
 		local l = {} for j = 1, S.n do if j ~= i and S.live[j] then l[#l + 1] = j end end
 		S:Entry(i, 1, K.AT + l[math.random(#l)], now)
@@ -1339,14 +1340,17 @@ local function think(r, i)
 	for _ = 1, S:Need(i) do S:Entry(i, math.random(max), max, GetTime()) end
 end
 -- r.wait: so lange zeigt der Tisch noch den letzten Wurf, bis dahin warten sie
-function ns.RoundBots(game, mode, stake)
+-- o: { n = wie viele, hard = denken sie voraus }, nur Lava-Arena
+function ns.RoundBotsMax() return ns.Probe2.on and #ns.Probe2.NAMES or #PLAYER end
+function ns.RoundBots(game, mode, stake, o)
 	if not valid(game, mode) then return end
 	if ns.RoundLive() then note("Du bist schon in einer Runde.") return end
 	stake = ns.Probe2.on and game ~= "kniffel" and ns.ParseStake(stake) or nil
 	local r = { id = ns.NewId(), game = game, mode = mode, stake = stake, bots = true, state = "start", me = 1, try = 0, seats = { { name = ns.me, class = ns.myClass } } }
 	-- in Spielen mit Bank ist es einer von ihnen
 	if ns.RoundBank(game) then r.bank, r.cap = 2, stake and stake * 100 or nil end
-	for i = 1, BIG[game] and game ~= "black" and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
+	r.opt, r.hard = o, o and o.hard
+	for i = 1, o and o.n and math.min(o.n, ns.RoundBotsMax()) or BIG[game] and game ~= "black" and 7 or 3 do r.seats[i + 1] = { name = ns.Probe2.on and ns.Probe2.NAMES[i] or PLAYER[i], class = ns.Probe2.on and "WARRIOR" or nil, bot = true } end
 	ns.round = r
 	local tick
 	local due, lava = {}, nil

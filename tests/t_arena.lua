@@ -83,6 +83,37 @@ return {
 		s:Plan(1, 100, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2001, 9))
 		s:Plan(1, 100, 1, 1) s:Plan(2, 0, 1, 1) s:Plan(3, 0, 1, 1) T.ok(not s:Entry(2, 1, 2003, 9)) T.ok(s:Entry(2, 1, 2001, 9)) T.ok(not s.live[1])
 	end,
+	["Gobbos: Leichte laufen nie von selbst in die Lava, solange es anders geht"] = function(T)
+		local K = rules()
+		for k = 1, 40 do
+			local s = new(K, 7, 1, "l" .. k)
+			for i = 1, 7 do
+				local c = K.ArenaPlan(s, i) T.ok(s:Legal(i, c))
+				local p = { [i] = s.pos[i] }
+				for q = 1, 2 do p = K.ArenaStep(p, { [i] = q == 1 and math.floor(c / 10) or c % 10 }, s.floor, s.wide, 7, 1) T.ok(s.floor[p[i]], "steht noch") end
+				T.ok(not s.crack[p[i]], "nicht auf einer glühenden Platte")
+			end
+		end
+	end,
+	["Gobbos: Schwere schlagen leichte klar"] = function(T)
+		local K = rules() local won, n = 0, 40
+		for k = 1, n do
+			local s = new(K, 5, 1, "s" .. k)
+			while s.phase == "play" do for i = 1, 5 do if s.due[i] then s:Plan(i, K.ArenaPlan(s, i, i == 1), 1, math.random(1000)) end end end
+			for _, i in ipairs(s.win) do if i == 1 then won = won + 1 / #s.win end end
+		end
+		T.ok(won > n * 0.5, won .. " von " .. n) -- Glück wären 8
+	end,
+	["Gobbos: Üben mit gewählter Zahl und Stärke, ohne Uhr, bis zum Ende"] = function(T)
+		for _, o in ipairs({ { n = 1, hard = true }, { n = 4 }, { n = 19 } }) do
+			local w = W.New() local a = Client.New(w, "Anna", {}) w:Run(2)
+			T.ok(a.ns.RoundBots("arena", "n", nil, o)) T.eq(#a.ns.round.seats, o.n + 1) w:Run(3)
+			local s = a.ns.round.S T.eq(s.stage, "plan") w:Run(60) T.eq(s.nr, 1, "wartet auf mich") T.ok(a.ns.RoundCanPlan())
+			local seen = {} for _, p in ipairs(a.ns.round.seats) do T.ok(p.name and not seen[p.name]) seen[p.name] = true end
+			for _ = 1, 400 do if a.ns.round.state == "over" then break end if a.ns.RoundCanPlan() then a.ns.RoundPlan(0) end w:Run(0.5) end
+			T.eq(a.ns.round.state, "over")
+		end
+	end,
 	["Arena: Jede Runde endet, höchstens zehn Züge, auch mit zwanzig"] = function(T)
 		local K = rules()
 		for _, n in ipairs({ 2, 5, 6, 10, 11, 20 }) do for k = 1, 12 do

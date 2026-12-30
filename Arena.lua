@@ -295,3 +295,54 @@ function A.gone(s, i)
 	if K.Last(s) or s.phase ~= "play" then return end
 	if s.opt.open then if not next(s.due) then resolve(s, s.t) end else settled(s, s.t) end
 end
+
+---------------------------------------------------------------- Gobbos zum Üben
+local function plans(s, i)
+	local l = {}
+	for c = 0, 99 do if s:Legal(i, c) then l[#l + 1] = c end end
+	return l
+end
+-- läuft nicht von selbst in die Lava und bleibt nicht auf einer glühenden Platte
+local function calm(s, i)
+	local D, l, d = { -s.wide, 1, s.wide, -1 }, {}, {}
+	for _, c in ipairs(plans(s, i)) do
+		local p, ok = s.pos[i], true
+		for k = 1, 2 do
+			local a = k == 1 and math.floor(c / 10) or c % 10
+			if a >= 1 and a <= 4 then p = p + D[a] ok = ok and s.floor[p] end
+		end
+		if ok then d[#d + 1] = c if not s.crack[p] then l[#l + 1] = c end end
+	end
+	return #l > 0 and l or #d > 0 and d or { 0 }
+end
+-- hard: probiert jeden eigenen Plan gegen ein paar mögliche Pläne der Nachbarn aus und nimmt den besten.
+-- Er sieht dabei nur, was jeder sieht, nie die echten Pläne.
+function K.ArenaPlan(s, i, hard)
+	local mine = calm(s, i)
+	if not hard then return mine[math.random(#mine)] end
+	local x, y = XY(s, s.pos[i])
+	local near, all = {}, {}
+	for j, c in pairs(s.pos) do local a, b = XY(s, c) if math.abs(a - x) + math.abs(b - y) <= 4 then near[j] = c if j ~= i then all[j] = calm(s, j) end end end
+	local tries = {}
+	for k = 1, 7 do tries[k] = {} for j, l in pairs(all) do tries[k][j] = l[math.random(#l)] end end
+	local best, top
+	for _, c in ipairs(mine) do
+		local v = math.random() * 0.05
+		for _, t in ipairs(tries) do
+			local p = near
+			for k = 1, 2 do
+				local act = {}
+				for j in pairs(p) do local q = j == i and c or t[j] act[j] = k == 1 and math.floor(q / 10) or q % 10 end
+				local new, by = step(p, act, s.floor, s.wide, s.n, 1)
+				p = {}
+				for j, z in pairs(new) do
+					if s.floor[z] then p[j] = z elseif j ~= i then for _, b in ipairs(by[j] or {}) do if b == i then v = v + 1.2 break end end end
+				end
+			end
+			if not p[i] or s.crack[p[i]] then v = v - 10 else v = v - ring(s, p[i]) * 0.25 end
+			for j, z in pairs(p) do if j ~= i and s.crack[z] then v = v + 0.8 end end
+		end
+		if not top or v > top then best, top = c, v end
+	end
+	return best
+end
