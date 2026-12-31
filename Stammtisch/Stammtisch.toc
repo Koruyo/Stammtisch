@@ -1,0 +1,55 @@
+## Interface: 16001
+## Title: |cffffc845Stammtisch|r
+## Notes: Gilden-Messenger wie früher, mit elf Spielen zu zweit, sechs für die Gruppe, Gruppensuche und Wochenliste. /handy
+## Notes-deDE: Gilden-Messenger wie früher, mit elf Spielen zu zweit, sechs für die Gruppe, Gruppensuche und Wochenliste. /handy
+## Author: Eure Gilde
+## Version: 2.0.0
+## Category: Guild
+## IconTexture: Interface\Icons\INV_Drink_05
+## SavedVariables: StammtischDB
+## AddonCompartmentFunc: Stammtisch_Toggle
+
+Core.lua
+Net.lua
+Chat.lua
+Friends.lua
+Call.lua
+Week.lua
+Search.lua
+Style.lua
+Rules.lua
+Rules2.lua
+Match.lua
+UI_Kit.lua
+UI_Drop.lua
+UI_Art.lua
+UI_Glas.lua
+P_Kern.lua
+P_Sha.lua
+P_Regeln.lua
+P_Spiele1.lua
+P_Spiele2.lua
+P_Spiele3.lua
+P_Gobbos.lua
+P_Runde.lua
+P_Kit.lua
+P_Bild.lua
+P_Seiten.lua
+P_Tisch.lua
+P_Tische1.lua
+P_Tische2.lua
+UI_Phone.lua
+UI_Case.lua
+UI_More.lua
+UI_Call.lua
+UI_Games.lua
+UI_Dice.lua
+UI_Becher.lua
+UI_Boards.lua
+UI_Boards2.lua
+UI_Chat.lua
+UI_Window.lua
+UI_Test.lua
+UI_Welcome.lua
+UI_Lists.lua
+UI_Apps.lua

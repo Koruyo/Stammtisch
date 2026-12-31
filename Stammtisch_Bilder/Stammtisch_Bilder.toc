@@ -1,0 +1,4 @@
+## Interface: 16001
+## Title: |cffffc845Stammtisch|r Bilder
+## Notes: Platz für eigene Hintergründe. Dieser Ordner bleibt bei Updates unberührt.
+## Version: 1.0.0

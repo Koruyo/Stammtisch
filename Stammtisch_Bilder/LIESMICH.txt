@@ -1,0 +1,8 @@
+Eigene Hintergründe für Stammtisch
+
+bild1.jpg bis bild10.jpg, genau 512 x 1024 Punkte
+Am einfachsten: Zuschneiden.html doppelklicken, Bild hineinziehen, Ausschnitt wählen, speichern.
+Die gespeicherte Datei in diesen Ordner legen.
+
+Danach WoW einmal ganz beenden und neu starten, /reload reicht für neue Dateien nicht.
+Auswählen im Handy: Zahnrad > Look > Hintergrund.

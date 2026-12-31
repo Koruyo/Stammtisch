@@ -1,0 +1,35 @@
+Stammtisch 2.0 für World of Warcraft: Forever (Interface 16001)
+
+Installation
+1. Spiel beenden.
+2. Beide Ordner aus der ZIP nach World of Warcraft\_forever_\Interface\AddOns\ kopieren:
+   Stammtisch          das Addon
+   Stammtisch_Bilder   Platz für eigene Hintergründe (bei späteren Updates behalten)
+3. Spiel starten. In der Charakterauswahl unter "AddOns" muss Stammtisch angehakt sein.
+
+Öffnen: Knopf an der Minimap, /handy oder eine Taste unter Optionen > Tastenbelegung
+
+Befehle (/stammtisch geht auch)
+/handy chat    direkt zu einer Seite: apps, chat, spiele, gruppenspiele, gruppe, woche, rank, ttt, ssp, vier, dame, murmel, schub, schach, raub, schiff, kniffel, flug
+/handy start   Einführung und Style-Auswahl noch einmal zeigen
+/handy test    Grafik-Test: zeigt, welche WoW-Grafiken dein Client hat
+/handy reset   Position von Handy und Schwebeknopf zurücksetzen
+/handy wochentest   zeigt, was dein Client zur Wochenquest meldet
+/handy info    zeigt, mit wem die Verbindung steht. Bei Problemen diese Zeilen weitergeben.
+
+Gut zu wissen
+Üben gegen Gobbo: Vor jeder Partie wählst du Leicht oder Schwer. Übungsspiele zählen nicht für die Bestenliste.
+Gruppenspiele (Deathroll, Meiern, Lava-Arena, Drachenspur, Gobbo-Rallye, Roulette) laufen in Gruppe oder Schlachtzug. Alle Mitspieler brauchen Stammtisch 2.0.
+Sie würfeln mit dem /roll des Spiels. Die technischen Würfe blendet Stammtisch im eigenen Chat aus, Leute ohne Addon in der Gruppe sehen sie.
+Würfeln: Becher mit der Maus nehmen, schwingen, loslassen. Ein kurzer Klick geht auch. Das Schwingen ist nur Anzeige, die Zahl kommt vom Spiel.
+Drachenspur: Mit der Maus lenken, Linksklick fliegt los, Rechtsklick springt (einmal je Runde).
+Roulette: Die Bank schwingt den Kessel mit der Maus an.
+Roulette läuft nur um Chips, Gold spielt keine Rolle.
+Das einzelne Addon "Gruppenspiele" brauchst du nicht mehr, du kannst den Ordner löschen.
+Jede Gilde hat automatisch ihren eigenen Chat und ihre eigene Bestenliste.
+Freunde aus anderen Gilden fügst du mit Nummer und Charakternamen hinzu.
+Die Wochenliste zeigt nur Leute mit Addon, die seit dem Reset online waren. Wer deinen Stand sieht, stellst du unter Einstellungen > Kontakt ein.
+Testkonten (Trial, Veteran) dürfen in Forever keine Addon-Nachrichten senden.
+In manchen Kämpfen hält WoW Addon-Nachrichten an. Züge und Chats kommen danach von selbst an.
+
+Schriften: Cinzel und Alegreya Sans (Fonts\LICENSE.txt), im iPhone-Look eine angepasste Inter Tight (Fonts\LIZENZ_Glas.txt), alle SIL Open Font License

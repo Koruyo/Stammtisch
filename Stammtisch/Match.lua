@@ -1,0 +1,731 @@
+-- Stammtisch – Match: Einladungen, Spielregeln, Trainingsbot, Wertung
+local _, ns = ...
+
+ns.matches = {}  -- [spiel] = laufende Partie (je Spiel eine, beide gleichzeitig möglich)
+ns.pending = {}  -- [spiel] = eigene Einladung, die noch offen ist
+ns.accepting = {} -- [spiel] = angenommen, warte auf Start
+ns.incoming = {} -- [id] = eingehende Einladung
+local done = {}  -- beendete Partien
+local INVITE_TIME = 90
+ns.INVITE_TIME = INVITE_TIME
+
+local function newId() return string.format("%x%x", math.random(4096, 65535), math.random(4096, 65535)) end
+
+local function validMode(game, mode)
+	for _, m in ipairs(ns.MODES[game] or {}) do if m.id == mode then return true end end
+end
+function ns.ModeName(game, mode)
+	for _, m in ipairs(ns.MODES[game]) do if m.id == mode then return m.name end end
+	return ""
+end
+
+---------------------------------------------------------------- Wertung (Elo)
+local function elo(mine, theirs, res)
+	local expected = 1 / (1 + 10 ^ ((theirs - mine) / 400))
+	local score = (res + 1) / 2
+	local d = 28 * (score - expected)
+	d = (d >= 0) and math.floor(d + 0.5) or -math.floor(-d + 0.5)
+	if res > 0 and d < 1 then d = 1 end
+	return d
+end
+
+local function finish(m, res, reason)
+	if m.state == "over" then return end
+	m.state, m.result, m.reason = "over", res, reason
+	m.overAt = GetTime()
+	done[m.id] = true
+	if not m.bot and res then ns.AddDuel(m.opp, m.game, res, m.oppClass) end
+	-- Bestenliste: nur Partien innerhalb derselben Gilde
+	if m.rated and res and m.guild == ns.guildKey then
+		local rec = ns.MyRecord()
+		local s = rec[m.game]
+		m.delta = elo(m.myRating, m.oppRating, res)
+		m.delta = math.max(m.delta, 100 - s.r)
+		s.r = s.r + m.delta
+		if res > 0 then
+			s.w, s.s = s.w + 1, s.s + 1
+			if s.s > s.b then s.b = s.s end
+		elseif res < 0 then s.l, s.s = s.l + 1, 0
+		else s.d = s.d + 1 end
+		rec.v = math.max(ns.Now(), rec.v + 1)
+		m.streak = s.s
+		ns.BroadcastMyRecord()
+		ns.Fire("RECORDS")
+	end
+	ns.Fire("OVER", m)
+	ns.Fire("MATCH", m.game)
+end
+
+function ns.CloseMatch(game)
+	local m = ns.matches[game]
+	if m and m.state == "over" then
+		ns.matches[game] = nil
+		ns.Fire("MATCH", game)
+	end
+end
+
+---------------------------------------------------------------- Auswürfeln, wer anfängt (nur gegen echte Spieler)
+-- Wer beginnt, wird beim Start ausgelost und steht in m.beg. Die Augen entstehen auf beiden Seiten aus der
+-- Nummer der Partie, deshalb sehen beide dieselben Würfel und müssen nichts abgleichen. Es wird nur
+-- mitgeteilt, wer schon geklickt hat.
+local ROLL_TIME, SHOW_TIME = 1.65, 1.7
+ns.AUTO_ROLL = 12 -- wer nicht klickt, hält den anderen nicht auf
+local later = {}
+local function pips(m)
+	local h = 7
+	for i = 1, #m.id do h = (h * 31 + m.id:byte(i)) % 1000003 end
+	local function pick(n) h = (h * 1103 + 12345) % 1000003 return math.floor(h / 7) % n end
+	local rounds = {}
+	if pick(6) == 0 then local t = pick(6) + 1 rounds[1] = { t, t } end
+	local lo = pick(5) + 1
+	local hi = lo + 1 + pick(6 - lo)
+	rounds[#rounds + 1] = m.beg == 1 and { hi, lo } or { lo, hi }
+	return rounds
+end
+local function endRoll(m)
+	if m.roll ~= nil and m.state == "play" then
+		m.roll, m.wait, m.lastAction = nil, 0, GetTime()
+		ns.Fire("ROLLEND", m)
+		ns.Fire("MATCH", m.game)
+		if m.early then later.moves(m) elseif m.turn == 1 then ns.Fire("YOURTURN", m) end
+	end
+end
+local thrown
+local function both(m, n)
+	local r = m.roll
+	if r[1] < n or r[2] < n or r.done == n then return end
+	r.done = n
+	C_Timer.After(math.max(0, r.busy - GetTime()), function()
+		if m.roll ~= r or m.state ~= "play" then return end
+		if n < #r.dice then
+			ns.Fire("ROLLTIE", m)
+			C_Timer.After(1.1, function() if m.roll == r and m.state == "play" then later.round(m, n + 1) end end)
+		else
+			ns.Fire("ROLLED", m)
+			C_Timer.After(SHOW_TIME, function() if m.roll == r then endRoll(m) end end)
+		end
+	end)
+end
+thrown = function(m, who)
+	local r = m.roll
+	r.fell[who] = r.round
+	r.busy = GetTime() + ROLL_TIME
+	ns.Fire("THROW", m, who, r.dice[r.round][who])
+	both(m, r.round)
+end
+later.round = function(m, n)
+	local r = m.roll
+	r.round = n
+	ns.Fire("ROLLROUND", m)
+	if r[2] >= n then thrown(m, 2) end
+	C_Timer.After(ns.AUTO_ROLL + 3, function() if m.roll == r and r.round == n and r[2] < n then r[2] = n thrown(m, 2) end end)
+	C_Timer.After(ns.AUTO_ROLL, function() if m.roll == r and r.round == n then ns.Throw(m) end end)
+end
+function ns.RollOff(m)
+	m.wait = math.huge -- bis dahin zieht niemand
+	m.roll = { 0, 0, dice = pips(m), round = 1, fell = { 0, 0 }, busy = 0 }
+	C_Timer.After(0.05, function() if m.roll and m.state == "play" then later.round(m, 1) end end)
+end
+function ns.Throw(m)
+	local r = m.roll
+	if not r or m.state ~= "play" or r[1] >= r.round then return end
+	r[1] = r.round
+	ns.Tell(m.opp, "W", m.id, r.round)
+	thrown(m, 1)
+	return true
+end
+
+---------------------------------------------------------------- Partie starten
+local function start(game, mode, id, opp, iBegin, myRating, oppRating, class, level)
+	local m = {
+		id = id, game = game, mode = mode, state = "play", opp = opp, bot = (opp == "BOT"), level = opp == "BOT" and (level or "h") or nil,
+		oppName = opp == "BOT" and "Gobbo" or ns.Short(opp),
+		oppClass = class, myRating = myRating or 1000, oppRating = oppRating or 1000,
+		rated = opp ~= "BOT" and ns.IsMember(opp), guild = ns.guildKey, moves = 0, startedAt = GetTime(), lastAction = GetTime(),
+	}
+	if game ~= "ssp" then
+		m.turn = iBegin and 1 or 2
+		m.beg = m.turn
+		m.myMark, m.oppMark = iBegin and "x" or "o", iBegin and "o" or "x"
+		ns.Rules[game].init(m)
+	else
+		m.round, m.score, m.phase = 1, { 0, 0 }, "pick"
+		m.hashes, m.reveals, m.history = {}, {}, {}
+		m.target = tonumber(mode)
+	end
+	ns.matches[game] = m
+	ns.pending[game], ns.accepting[game] = nil, nil
+	if not m.bot and game ~= "ssp" then ns.RollOff(m) end
+	ns.Fire("START", m)
+	ns.Fire("MATCH", game)
+	if m.bot then ns.BotThink(m) end
+	return m
+end
+
+ns.LEVELS = { e = "Leicht", h = "Schwer" }
+function ns.StartBot(game, level)
+	if ns.matches[game] and ns.matches[game].state == "play" then return end
+	if ns.pending[game] then ns.CancelInvite(game) end
+	start(game, ns.db.opts.mode[game], newId(), "BOT", math.random(2) == 1, nil, nil, nil, level)
+end
+
+---------------------------------------------------------------- Einladungen
+function ns.Busy(game)
+	local m = ns.matches[game]
+	return (m and m.state == "play") or ns.accepting[game] ~= nil
+end
+
+local paused = {} -- [Name] oder "*" für alle: bis wann nicht wieder fragen
+-- to = nil: offene Herausforderung an alle, wer zuerst annimmt, spielt
+function ns.Invite(game, to, mode)
+	if not to and not ns.guildKey then
+		ns.Fire("NOTICE", "Du bist in keiner Gilde. Lade einen Freund ein oder übe gegen den Bot.")
+		return
+	end
+	if to and not ns.CanTalk(to) then
+		ns.Fire("NOTICE", ns.Short(to) .. " ist nicht in deiner Gilde. Füge ihn als Freund hinzu.")
+		return
+	end
+	if ns.Busy(game) then
+		ns.Fire("NOTICE", "Beende erst deine laufende Partie.")
+		return
+	end
+	-- auch die eigene Seite bremst, damit niemand aus Versehen nervt
+	local wait = (to and (paused[to] or 0) or (paused["*"] or 0)) - GetTime()
+	if wait > 0 then
+		ns.Fire("NOTICE", to and ns.Short(to) .. " hat abgelehnt. Frag in " .. math.ceil(wait / 60) .. " Min. wieder." or "Du kannst in " .. math.ceil(wait) .. " Sekunden wieder alle fragen.")
+		return
+	end
+	if ns.CommLocked() then
+		ns.Fire("NOTICE", "WoW sperrt in diesem Kampf Nachrichten. Die Einladung geht danach raus.")
+	end
+	if ns.pending[game] then ns.CancelInvite(game) end
+	mode = mode or ns.db.opts.mode[game]
+	if to then ns.Forgive(to) end -- wer selbst fragt, will auch eine Antwort
+	local p = { id = newId(), game = game, mode = mode, to = to, t = GetTime() }
+	ns.pending[game] = p
+	local rating = ns.MyRecord()[game].r
+	if to then
+		ns.Tell(to, "I", p.id, game, mode, rating, ns.myClass)
+		ns.AddLine(to, { d = 0, x = "Du forderst " .. ns.Short(to) .. ": " .. ns.GAME_NAME[game], g = game })
+	else
+		-- Ruf an die ganze Gilde, dazu einzeln und mit Bestätigung an alle, die gerade online sind
+		ns.Shout("O", p.id, game, mode, rating, ns.myClass)
+		p.asked = {}
+		for _, q in ipairs(ns.OnlinePlayers()) do
+			if q.member and #p.asked < 15 then
+				p.asked[#p.asked + 1] = q.name
+				ns.Tell(q.name, "O", p.id, game, mode, rating, ns.myClass)
+			end
+		end
+	end
+	C_Timer.After(INVITE_TIME, function()
+		if ns.pending[game] == p then
+			ns.pending[game] = nil
+			ns.Fire("NOTICE", to and (ns.Short(to) .. " hat nicht geantwortet.") or "Gerade hat niemand Zeit. Versuch es später nochmal.")
+			ns.Fire("MATCH", game)
+		end
+	end)
+	ns.Fire("MATCH", game)
+end
+
+function ns.CloseOpen(p, except)
+	ns.Shout("X", p.id)
+	for _, name in ipairs(p.asked or {}) do if name ~= except then ns.Tell(name, "X", p.id) end end
+end
+
+function ns.CancelInvite(game)
+	local p = ns.pending[game]
+	if not p then return end
+	ns.pending[game] = nil
+	if p.to then ns.Tell(p.to, "X", p.id) else ns.CloseOpen(p) paused["*"] = GetTime() + 20 end
+	ns.Fire("MATCH", game)
+end
+
+local function dropIncoming(id)
+	if ns.incoming[id] then
+		ns.incoming[id] = nil
+		ns.Fire("INVITES", id)
+	end
+end
+
+function ns.Accept(id)
+	local i = ns.incoming[id]
+	if not i then return end
+	if ns.Busy(i.game) then
+		ns.Fire("NOTICE", "Beende erst deine laufende Partie " .. ns.GAME_NAME[i.game] .. ".")
+		return
+	end
+	if ns.pending[i.game] then ns.CancelInvite(i.game) end
+	dropIncoming(id)
+	ns.Forgive(i.from)
+	local a = { id = id, from = i.from, game = i.game, mode = i.mode, class = i.class }
+	ns.accepting[i.game] = a
+	ns.Tell(i.from, "A", id, ns.MyRecord()[i.game].r, ns.myClass)
+	C_Timer.After(75, function()
+		if ns.accepting[a.game] == a then
+			ns.accepting[a.game] = nil
+			-- Falls der Start doch noch unterwegs ist, soll der andere nicht ins Leere spielen
+			ns.Tell(a.from, "G", a.id)
+			ns.Fire("NOTICE", ns.Short(a.from) .. " ist nicht mehr bereit.")
+			ns.Fire("MATCH", a.game)
+		end
+	end)
+	ns.Fire("MATCH", i.game)
+	return true
+end
+
+---------------------------------------------------------------- Schutz vor Dauereinladungen
+-- Geprüft wird beim Eingeladenen, der Absender kann es also nicht umgehen.
+-- Abgelehnt: 5 Minuten Pause für diese Person, ab dem zweiten Mal 30 Minuten.
+-- Nicht beantwortet: höchstens drei Einladungen in 5 Minuten.
+local guard = {} -- [Name] = { till, no, t = Zeiten offener Einladungen }
+local function guardOf(name) local g = guard[name] if not g then g = { till = 0, no = 0, t = {} } guard[name] = g end return g end
+local function tooMany(name)
+	local g, now = guardOf(name), GetTime()
+	if now < g.till then return true end
+	while g.t[1] and now - g.t[1] > 300 do table.remove(g.t, 1) end
+	if #g.t >= 3 then return true end
+	g.t[#g.t + 1] = now
+end
+-- wer spielt oder zusagt, ist kein Störer
+function ns.Forgive(name) guard[name] = nil end
+
+function ns.Decline(id, quiet)
+	local i = ns.incoming[id]
+	if not i then return end
+	if not i.open then ns.Tell(i.from, "D", id, quiet and "dnd" or "no") end
+	dropIncoming(id)
+	if quiet then return end
+	local g = guardOf(i.from)
+	if g.last and GetTime() - g.last > 3600 then g.no = 0 end
+	g.last = GetTime()
+	if not i.open then g.no = g.no + 1 end
+	g.till = GetTime() + (g.no >= 2 and 1800 or 300)
+	ns.Fire("DECLINED", i.from)
+end
+-- Nicht stören ist an: alles, was gerade noch fragt, leise ablehnen
+function ns.DeclineAll()
+	local l = {}
+	for id in pairs(ns.incoming) do l[#l + 1] = id end
+	for _, id in ipairs(l) do ns.Decline(id, true) end
+end
+
+function ns.FindInvite(game, from)
+	for id, i in pairs(ns.incoming) do
+		if i.game == game and i.from == from then return id end
+	end
+end
+
+function ns.Rematch(game)
+	local m = ns.matches[game]
+	if not m or m.state ~= "over" then return end
+	if m.bot then
+		start(game, m.mode, newId(), "BOT", m.beg == 2, nil, nil, nil, m.level)
+		return
+	end
+	local id = ns.FindInvite(game, m.opp)
+	if id then ns.Accept(id) elseif not ns.pending[game] then ns.Invite(game, m.opp, m.mode) end
+end
+
+---------------------------------------------------------------- Brettspiele (Regeln stehen in Rules.lua)
+local function play(m, who, mv)
+	m.moves = m.moves + 1
+	m.sum = nil
+	local info, res = ns.Rules[m.game].apply(m, who, mv)
+	m.lastAction = GetTime()
+	m.turn = info.again and not res and who or 3 - who
+	if who == 1 and not m.bot then ns.Tell(m.opp, "M", m.id, m.moves, mv, m.sum or "") end
+	m.wait = GetTime() + (info.time or 0.3) -- so lange läuft die Animation
+	ns.Fire("PLACED", m, who, info)
+	if res then
+		if who == 2 then res = -res end
+		m.hold = info.time
+		finish(m, res, m.why)
+	else
+		ns.Fire("MATCH", m.game)
+		if m.turn == 1 then if who == 2 then ns.Fire("YOURTURN", m) end elseif m.bot then ns.BotThink(m) end
+	end
+end
+
+function ns.Play(game, mv)
+	local m = ns.matches[game]
+	if not m or m.state ~= "play" or m.turn ~= 1 or GetTime() < (m.wait or 0) then return end
+	if not ns.Rules[game].check(m, 1, mv) then return end
+	play(m, 1, mv)
+	return true
+end
+
+---------------------------------------------------------------- Schere Stein Papier
+-- Damit niemand schummeln kann: erst tauschen beide einen Fingerabdruck ihrer Wahl aus,
+-- die Wahl selbst wird erst verraten, wenn beide sich festgelegt haben.
+local BEATS = { r = "s", s = "p", p = "r" }
+local function hash(s)
+	local a, b = 5381, 7
+	for i = 1, #s do
+		local c = s:byte(i)
+		a = (a * 33 + c) % 4294967296
+		b = (b * 131 + c * i) % 4294967296
+	end
+	return string.format("%.0f.%.0f", a, b)
+end
+local function salt()
+	local t = {}
+	for i = 1, 16 do t[i] = string.char(math.random(97, 122)) end
+	return table.concat(t)
+end
+local function commitment(id, round, pick, s) return hash(s .. id .. round .. pick .. s) end
+
+local advance
+local function resolve(m)
+	local r = m.reveals[m.round]
+	if not (r and m.myPick) or m.phase ~= "pick" then return end
+	m.phase = "reveal"
+	m.oppPick = r
+	local res = 0
+	if BEATS[m.myPick] == r then res = 1 elseif BEATS[r] == m.myPick then res = -1 end
+	m.roundResult = res
+	if res == 1 then m.score[1] = m.score[1] + 1 elseif res == -1 then m.score[2] = m.score[2] + 1 end
+	m.moves = m.moves + 1
+	m.lastAction = GetTime()
+	table.insert(m.history, m.myPick)
+	ns.Fire("REVEAL", m)
+	ns.Fire("MATCH", m.game)
+	C_Timer.After(3.1, function()
+		if m.state ~= "play" then return end
+		if m.score[1] >= m.target then finish(m, 1)
+		elseif m.score[2] >= m.target then finish(m, -1)
+		else
+			m.round, m.phase = m.round + 1, "pick"
+			m.myPick, m.mySalt, m.oppPick, m.sentReveal = nil, nil, nil, nil
+			ns.Fire("NEXTROUND", m)
+			ns.Fire("MATCH", m.game)
+			if m.bot then ns.BotThink(m) else ns.Fire("YOURTURN", m) end
+			advance(m)
+		end
+	end)
+end
+
+advance = function(m)
+	if m.phase == "pick" and m.myPick and m.hashes[m.round] and not m.sentReveal and not m.bot then
+		m.sentReveal = true
+		ns.Tell(m.opp, "V", m.id, m.round, m.myPick, m.mySalt)
+	end
+	resolve(m)
+end
+
+function ns.Pick(pick)
+	local m = ns.matches.ssp
+	if not m or m.state ~= "play" or m.phase ~= "pick" or m.myPick or not BEATS[pick] then return end
+	m.myPick, m.mySalt = pick, salt()
+	m.lastAction = GetTime()
+	if not m.bot then ns.Tell(m.opp, "C", m.id, m.round, commitment(m.id, m.round, pick, m.mySalt)) end
+	ns.Fire("MATCH", m.game)
+	advance(m)
+	return true
+end
+
+function ns.OppReady(m) return m.hashes[m.round] ~= nil end
+
+---------------------------------------------------------------- Trainingsbot
+function ns.BotThink(m)
+	if m.game ~= "ssp" then
+		if m.turn ~= 2 then return end
+		local pause = math.max(0, (m.wait or 0) - GetTime()) + 0.6 + math.random() * 0.8
+		C_Timer.After(pause, function()
+			if m.state == "play" and m.turn == 2 then play(m, 2, tostring(ns.Rules[m.game].bot(m))) end
+		end)
+	else
+		local round = m.round
+		C_Timer.After(0.6 + math.random() * 1.2, function()
+			if m.state ~= "play" or m.round ~= round then return end
+			local opts = { "r", "p", "s" }
+			local pick = opts[math.random(3)]
+			-- merkt sich die letzte Wahl des Spielers und kontert sie manchmal
+			local last = m.history[#m.history]
+			if m.level == "e" then
+				-- leicht: verrät sich, weil Gobbo gern bei seiner letzten Wahl bleibt
+				local mine = m.reveals[round - 1]
+				if mine and math.random() < 0.55 then pick = mine end
+			elseif last and math.random() < 0.3 then
+				for k, v in pairs(BEATS) do if v == last then pick = k end end
+			end
+			m.hashes[round], m.reveals[round] = "bot", pick
+			ns.Fire("MATCH", m.game)
+			advance(m)
+		end)
+	end
+end
+
+---------------------------------------------------------------- Aufgeben, Anstupsen, Sprüche
+function ns.Forfeit(game)
+	local m = ns.matches[game]
+	if not m or m.state ~= "play" then return end
+	local rated = m.moves > 0
+	if not m.bot then ns.Tell(m.opp, "F", m.id, rated and 1 or 0) end
+	if rated then finish(m, -1, "Du hast aufgegeben.") else finish(m, nil, "Partie abgebrochen.") end
+end
+
+function ns.MyTurn(m)
+	if m.state ~= "play" or m.roll then return false end
+	if m.game ~= "ssp" then return m.turn == 1 end
+	return m.phase == "pick" and not m.myPick
+end
+
+-- Nach 3 Minuten ohne Reaktion darf man ohne Punktverlust gehen
+function ns.CanLeave(m)
+	return not m.bot and m.state == "play" and not ns.MyTurn(m) and GetTime() - m.lastAction > 180
+end
+function ns.LeaveIdle(game)
+	local m = ns.matches[game]
+	if m and ns.CanLeave(m) then
+		ns.Tell(m.opp, "G", m.id)
+		finish(m, nil, "Ohne Wertung beendet.")
+	end
+end
+
+function ns.Nudge(game)
+	local m = ns.matches[game]
+	if not m or m.bot or m.state ~= "play" or ns.MyTurn(m) then return end
+	if GetTime() - (m.lastNudge or -99) < 15 then
+		ns.Fire("NOTICE", "Einmal alle 15 Sekunden reicht.")
+		return
+	end
+	m.lastNudge = GetTime()
+	ns.Tell(m.opp, "N", m.id)
+	ns.Fire("NOTICE", m.oppName .. " wurde angestupst.")
+end
+
+function ns.Emote(game, n)
+	local m = ns.matches[game]
+	if not m or not ns.EMOTES[n] or GetTime() - (m.lastEmote or -99) < 2.5 then return end
+	m.lastEmote = GetTime()
+	ns.Fire("EMOTE", m, 1, ns.EMOTES[n])
+	if m.bot then
+		C_Timer.After(1.2, function() ns.Fire("EMOTE", m, 2, ns.EMOTES[math.random(#ns.EMOTES)]) end)
+	else ns.Tell(m.opp, "E", m.id, n) end
+end
+
+---------------------------------------------------------------- Nachrichten der Mitspieler
+local function byId(id, sender)
+	for _, g in ipairs(ns.GAMES) do
+		local m = ns.matches[g]
+		if m and m.id == id and m.opp == sender then return m end
+	end
+end
+local function rating(v)
+	v = tonumber(v) or 1000
+	if v ~= v then v = 1000 end
+	return math.max(100, math.min(4000, math.floor(v)))
+end
+
+local on, handled = {}, {}
+
+function on.I(sender, chan, id, game, mode, rate, class)
+	if not ns.MODES[game] or not validMode(game, mode) or handled[id] then return end
+	handled[id] = true -- dieselbe Einladung kann auf zwei Wegen ankommen
+	local open = chan == "OPEN"
+	local p = ns.pending[game]
+	if not open and p and p.to == sender then
+		-- Beide haben sich gleichzeitig eingeladen: eine der Einladungen gewinnt
+		if ns.me < sender then return end
+		ns.pending[game] = nil
+		ns.incoming[id] = { id = id, game = game, mode = mode, from = sender, rating = rating(rate), class = class, t = GetTime() }
+		ns.Accept(id)
+		return
+	end
+	if ns.db.opts.status == "dnd" or ns.Busy(game) then
+		if not open then ns.Tell(sender, "D", id, ns.db.opts.status == "dnd" and "dnd" or "busy") end
+		return
+	end
+	if open and p then return end
+	if tooMany(sender) then
+		if not open then ns.Tell(sender, "D", id, "cool") end
+		return
+	end
+	local old = ns.FindInvite(game, sender)
+	if old then dropIncoming(old) end
+	local inv = { id = id, game = game, mode = mode, from = sender, rating = rating(rate), class = class, open = open, t = GetTime() }
+	ns.incoming[id] = inv
+	C_Timer.After(INVITE_TIME, function() if ns.incoming[id] == inv then dropIncoming(id) end end)
+	if not open then ns.AddLine(sender, { d = 0, x = ns.Short(sender) .. " fordert dich: " .. ns.GAME_NAME[game], g = game, inv = id }) end
+	ns.Fire("INVITED", inv)
+	ns.Fire("MATCH", game)
+end
+function on.O(sender, _, ...) on.I(sender, "OPEN", ...) end
+
+function on.A(sender, _, id, rate, class)
+	for _, g in ipairs(ns.GAMES) do
+		local p = ns.pending[g]
+		if p and p.id == id and (not p.to or p.to == sender) then
+			local iBegin = math.random(2) == 1
+			local mine = ns.MyRecord()[g].r
+			ns.Tell(sender, "S", id, iBegin and 2 or 1, mine)
+			if not p.to then ns.CloseOpen(p, sender) end
+			ns.Forgive(sender)
+			start(g, p.mode, id, sender, iBegin, mine, rating(rate), class)
+			return
+		end
+	end
+	ns.Tell(sender, "D", id, "taken")
+end
+
+function on.S(sender, _, id, first, rate)
+	for _, g in ipairs(ns.GAMES) do
+		local a = ns.accepting[g]
+		if a and a.id == id and a.from == sender then
+			start(g, a.mode, id, sender, first == "1", ns.MyRecord()[g].r, rating(rate), a.class)
+			return
+		end
+	end
+	ns.Tell(sender, "G", id)
+end
+
+function on.D(sender, _, id, why)
+	for _, g in ipairs(ns.GAMES) do
+		local p, a = ns.pending[g], ns.accepting[g]
+		if p and p.id == id and p.to == sender then
+			ns.pending[g] = nil
+			if why == "no" or why == "cool" then paused[sender] = GetTime() + 300 end
+			local t = { busy = " spielt gerade schon.", dnd = " möchte nicht gestört werden.", cool = " möchte gerade nicht. Versuch es später wieder.", no = " hat gerade keine Zeit." }
+			ns.Fire("NOTICE", ns.Short(sender) .. (t[why] or t.no))
+			ns.Fire("MATCH", g)
+		elseif a and a.id == id and a.from == sender then
+			ns.accepting[g] = nil
+			ns.Fire("NOTICE", "Da war jemand schneller.")
+			ns.Fire("MATCH", g)
+		end
+	end
+end
+
+function on.X(sender, _, id)
+	handled[id] = true
+	local i = ns.incoming[id]
+	if i and i.from == sender then dropIncoming(id); ns.Fire("MATCH", i.game) end
+end
+
+function on.M(sender, m, _, n, mv, sum)
+	-- er ist schon fertig mit Würfeln und zieht: merken, bis der Würfel hier auch liegt
+	if m.roll or m.early then
+		m.early = m.early or {}
+		if #m.early < 20 then table.insert(m.early, { n, mv, sum }) end
+		return
+	end
+	if m.game == "ssp" or m.state ~= "play" or m.turn ~= 2 or tonumber(n) ~= m.moves + 1 or not mv then return end
+	if not ns.Rules[m.game].check(m, 2, mv) then return end
+	play(m, 2, mv)
+	if m.sum and m.sum ~= sum and m.state == "play" then
+		ns.Tell(m.opp, "G", m.id)
+		finish(m, nil, "Nicht mehr synchron, ohne Wertung.")
+	end
+end
+
+function on.C(sender, m, _, round, h)
+	round = tonumber(round)
+	if m.game ~= "ssp" or m.state ~= "play" or not round or not h or m.hashes[round] then return end
+	if round ~= m.round and round ~= m.round + 1 then return end
+	m.hashes[round] = h
+	if round == m.round then
+		m.lastAction = GetTime()
+		ns.Fire("MATCH", m.game)
+	end
+	advance(m)
+end
+
+function on.V(sender, m, _, round, pick, s)
+	round = tonumber(round)
+	if m.game ~= "ssp" or m.state ~= "play" or round ~= m.round or m.reveals[round] then return end
+	if not m.myPick or not BEATS[pick] or not s then return end
+	if commitment(m.id, round, pick, s) ~= m.hashes[round] then
+		ns.Tell(m.opp, "G", m.id)
+		finish(m, nil, "Unstimmige Wahl, Partie ohne Wertung.")
+		return
+	end
+	m.reveals[round] = pick
+	advance(m)
+end
+
+function on.F(sender, m, _, rated)
+	if m.state ~= "play" then return end
+	if rated == "1" then finish(m, 1, m.oppName .. " hat aufgegeben.")
+	else finish(m, nil, m.oppName .. " hat abgebrochen.") end
+end
+later.moves = function(m)
+	local list = m.early
+	m.early = nil
+	local e = list and table.remove(list, 1)
+	if not e or m.state ~= "play" then return end
+	on.M(m.opp, m, nil, e[1], e[2], e[3])
+	if #list > 0 and m.state == "play" then
+		m.early = list
+		C_Timer.After(math.max(0, (m.wait or 0) - GetTime()) + 0.05, function() later.moves(m) end)
+	end
+end
+function on.W(_, m, _, n)
+	local r = m.roll
+	n = tonumber(n)
+	if not r or not n or n ~= math.floor(n) or n > #r.dice or n <= r[2] then return end
+	r[2] = n
+	if n == r.round and r.fell[2] < n then thrown(m, 2) end
+end
+function on.G(sender, m)
+	if m.state == "play" then finish(m, nil, "Verbindung verloren, ohne Wertung.") end
+end
+function on.N(sender, m)
+	if ns.MyTurn(m) then ns.Fire("NUDGED", m) end
+end
+function on.E(sender, m, _, n)
+	local e = ns.EMOTES[tonumber(n) or 0]
+	if e then ns.Fire("EMOTE", m, 2, e) end
+end
+
+function ns.Joining(id)
+	for _, a in pairs(ns.accepting) do if a.id == id then return true end end
+end
+local INGAME = { M = true, C = true, V = true, F = true, G = true, N = true, E = true, W = true }
+function ns.OnGameMessage(chan, sender, t)
+	local cmd, id = t[1], t[2]
+	if ns.OnCall and ns.CALLS[cmd] then if chan == "WHISPER" then ns.OnCall(sender, cmd, id, t[3], t[4]) end return end
+	if not on[cmd] or not id then return end
+	if INGAME[cmd] then
+		if chan ~= "WHISPER" then return end
+		local m = byId(id, sender)
+		if m then on[cmd](sender, m, id, t[3], t[4], t[5])
+		elseif not done[id] and not ns.Joining(id) and (cmd == "M" or cmd == "C" or cmd == "V" or cmd == "N") then
+			ns.Tell(sender, "G", id) -- Partie kennen wir nicht (z. B. nach /reload)
+		end
+	else
+		if cmd == "I" and chan ~= "WHISPER" then return end
+		on[cmd](sender, chan, id, t[3], t[4], t[5], t[6])
+	end
+end
+
+local function lost(name)
+	for _, g in ipairs(ns.GAMES) do
+		local m, p, a = ns.matches[g], ns.pending[g], ns.accepting[g]
+		if m and m.opp == name and m.state == "play" then finish(m, nil, m.oppName .. " ist offline, ohne Wertung.") end
+		if p and p.to == name then
+			ns.pending[g] = nil
+			ns.Fire("NOTICE", ns.Short(name) .. " ist nicht erreichbar.")
+			ns.Fire("MATCH", g)
+		end
+		if a and a.from == name then ns.accepting[g] = nil; ns.Fire("MATCH", g) end
+	end
+	for id, i in pairs(ns.incoming) do if i.from == name then dropIncoming(id) end end
+end
+ns.On("OFFLINE", lost)
+ns.On("RELOGGED", lost)
+-- Gilde gewechselt: Partien mit alten Gildenkameraden enden ohne Wertung, außer man ist befreundet
+ns.On("LEFTGUILD", function(name)
+	for _, g in ipairs(ns.GAMES) do
+		local m = ns.matches[g]
+		if m and m.opp == name and m.state == "play" then finish(m, nil, "Ihr seid nicht mehr in derselben Gilde.") end
+	end
+	lost(name)
+end)
+ns.On("GUILD", function()
+	for _, g in ipairs(ns.GAMES) do
+		local p = ns.pending[g]
+		if p and not p.to then ns.pending[g] = nil ns.Fire("MATCH", g) end
+	end
+end)

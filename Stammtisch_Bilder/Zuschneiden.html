@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hintergrund zuschneiden</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1a120c;color:#f0e2c4;font:16px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:32px 16px}
+main{display:flex;gap:40px;flex-wrap:wrap;justify-content:center;max-width:900px}
+.phone{position:relative;width:300px;height:625px;border:12px solid #5b3a1c;border-radius:42px;background:#0d0906;overflow:hidden;touch-action:none;cursor:grab;box-shadow:0 0 0 2px #d9a94a,0 18px 50px #000a}
+.phone.drag{cursor:grabbing}.phone.over{box-shadow:0 0 0 4px #ffc845}
+canvas{width:100%;height:100%;display:block}
+.drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:#c9b48c;pointer-events:none}
+.side{width:min(400px,100%)}
+h1{font:700 30px/1.2 Georgia,serif;color:#ffc845;margin:0 0 8px}
+p{margin:0 0 18px;color:#d8c7a2}
+label{display:block;margin:16px 0 6px;font-weight:600}
+input[type=range]{width:100%;accent-color:#c8301c}
+select,button,.file{font:inherit;font-weight:600;padding:12px 18px;border-radius:8px;border:2px solid #d9a94a;background:#3a2718;color:#ffe2a0;cursor:pointer;display:inline-block}
+select{width:100%}
+button.main{background:#a3200f;width:100%;margin-top:22px;font-size:18px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #ffc845;outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]:focus-visible+.file{outline:3px solid #ffc845}
+#msg{margin-top:16px;min-height:3em}
+</style></head><body><main>
+<div class="phone" id="phone"><canvas id="c" width="512" height="1024"></canvas><div class="drop" id="hint">Bild hier hineinziehen</div></div>
+<div class="side"><h1>Hintergrund zuschneiden</h1>
+<p>Bild laden, mit der Maus verschieben, mit Rad oder Regler vergrößern. Das Bild bleibt auf deinem Computer.</p>
+<input type="file" id="f" accept="image/*"><label class="file" for="f" style="margin:0">Bild auswählen</label>
+<label for="z">Größe</label><input type="range" id="z" min="0" max="100" value="0">
+<label for="n">Speicherplatz im Handy</label><select id="n"></select>
+<button class="main" id="s" disabled>Speichern</button>
+<div id="msg" role="status"></div></div></main>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),W=512,H=1024
+// Das Handy zeigt 288 x 600 Einheiten, die Datei ist 1:2. Alles wird passend gestaucht gespeichert.
+const VW=288/.96,VH=600;let im=null,x=0,y=0,k=1,k0=1
+for(let i=1;i<=10;i++)$('n').add(new Option('Eigenes Bild '+i,i))
+function clamp(){const w=im.width*k,h=im.height*k;x=Math.min(0,Math.max(VW-w,x));y=Math.min(0,Math.max(VH-h,y))}
+function draw(){g.fillStyle='#0d0906';g.fillRect(0,0,W,H);if(!im)return;clamp();g.imageSmoothingQuality='high';g.save();g.scale(W/VW,H/VH);g.drawImage(im,x,y,im.width*k,im.height*k);g.restore()}
+function zoom(v,cx=VW/2,cy=VH/2){const n=k0*(1+v/100*3),r=n/k;x=cx-(cx-x)*r;y=cy-(cy-y)*r;k=n;draw()}
+function load(file){if(!file||!file.type.startsWith('image/')){$('msg').textContent='Das ist kein Bild.';return}
+ const i=new Image;i.onload=()=>{im=i;k0=k=Math.max(VW/i.width,VH/i.height);x=(VW-i.width*k)/2;y=(VH-i.height*k)/2;$('z').value=0;$('hint').style.display='none';$('s').disabled=false;$('msg').textContent='';draw()};i.onerror=()=>$('msg').textContent='Dieses Bild lässt sich nicht öffnen.';i.src=URL.createObjectURL(file)}
+$('f').onchange=e=>load(e.target.files[0]);$('z').oninput=e=>im&&zoom(+e.target.value)
+const p=$('phone');addEventListener('dragover',e=>{e.preventDefault();p.classList.add('over')});addEventListener('dragleave',()=>p.classList.remove('over'));addEventListener('drop',e=>{e.preventDefault();p.classList.remove('over');load(e.dataTransfer.files[0])})
+let d=null;p.onpointerdown=e=>{if(im){d=[e.clientX-x*276/VW,e.clientY-y*601/VH];p.setPointerCapture(e.pointerId);p.classList.add('drag')}}
+p.onpointermove=e=>{if(d){x=(e.clientX-d[0])*VW/276;y=(e.clientY-d[1])*VH/601;draw()}};p.onpointerup=()=>{d=null;p.classList.remove('drag')}
+p.addEventListener('wheel',e=>{if(!im)return;e.preventDefault();const z=$('z');z.value=+z.value-Math.sign(e.deltaY)*3;const r=c.getBoundingClientRect();zoom(+z.value,(e.clientX-r.left)/r.width*VW,(e.clientY-r.top)/r.height*VH)},{passive:false})
+$('s').onclick=()=>{draw();c.toBlob(b=>{const n='bild'+$('n').value+'.jpg',a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();$('msg').textContent=n+' gespeichert. Leg die Datei in den Ordner Interface/AddOns/Stammtisch_Bilder und starte WoW neu.'},'image/jpeg',.92)}
+draw()
+</script></body></html>
